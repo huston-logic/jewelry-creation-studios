@@ -815,3 +815,38 @@ worktree, then review-code, review-a11y and review-security once on the whole br
 | Commits | 14 on the branch (this STATUS included) |
 | Time in checks | about 25 minutes: `check:fast` before every commit, `check` once, the full a11y suite once (2 minutes locally) and the booking and cart specs 3 times, Lighthouse on 13 pages (7 minutes) |
 | Time waiting on CI | about 35 minutes: GitHub queued the first runs late, then one full run (`a11y` 12m42s, `lighthouse` 10m34s) |
+
+## Record: For the master lines up to the launch (moved from STATUS.md unchanged, 2026-12-07)
+
+- The approved Gallery design is built on all ten pages of Jewelry Creation Studios.
+- Payments are PayPal, in Christian's own business account (Christian Tyler Designs), which is the name on customers' statements; guests pay by card without a PayPal account, and the Google Sheet is the only record.
+- Prices are exact to the cent from Christian's export, plus a $249 workshop fee per ring and 8.2% sales tax on materials only.
+- Three entry prices differ from the export on purpose: D-32 in 10K gold at $249, D-32 and DR-6658 in sterling silver at $0.
+- Customers choose designs into a cart (up to 6 rings) and book from it; party size (1 to 6 people) is separate from rings.
+- To book, customers pay at least the workshop fees; materials and tax are due 3 days before the first session.
+- Changing a date: call or email Christian 48 hours ahead for a new time; to cancel, call him and he works it out.
+- Guests must be 18 or older, or come with a parent or guardian.
+- Gift certificates are $249 and $498, with no expiry, and can pay at booking.
+- The site launches with stock photos in place of Christian's; his own replace them when they arrive.
+- Email is sent from hello@jewelrycreationstudios.com; notifications go to Christian's Choice Jewelers mailbox.
+- site-template has the same contact form bug (a form without business, tools or website never saves its Sheet row) and needs the same fix.
+
+## Record: contact form Sheet row fix (2026-12-03), moved from STATUS.md unchanged (2026-12-07)
+
+Grant asked for a fix on the launch PR (#14). One Opus session, test first, then review-code and review-security on
+the fix. No review-a11y or design critique: nothing visible changed.
+- **Bug:** on the preview, contact notes were emailed but the Sheet said "NOT saved". This site's contact form has no
+  business, tools or website fields, so `validateContact` (`src/lib/contact-validation.ts`) returned them as
+  `undefined`; the Sheet row carried `null`, and the Apps Script refuses any cell that is not text.
+- **Fix:** `validateContact` now returns "" for a text field the form does not have. A new Worker test uses a fake web
+  app that refuses non-text cells like the real one; two older tests that expected `null` now expect "". The
+  notification email, the automatic reply and the Pipeline lead already skip empty answers, and the tests check none
+  prints "undefined". The Apps Script and the secrets are unchanged.
+- **Moved:** the launch PR run's section to `docs/history/STATUS-history.md`, unchanged.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 30 minutes to the push |
+| Commits | 1 (this STATUS included) |
+| Time in checks | about 3 minutes: the two test files 3 times, `check:fast` once, `check` once |
+| Time waiting on CI | not counted here: CI runs after this commit is pushed; the result is in the summary to Grant |
