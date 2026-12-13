@@ -62,24 +62,20 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Port from huston-logic/site-template when Grant says: the four improvements (2026-12-07) and, once merged there, the search checks.
-    This site already has the contact form fix the template is getting.
+10. Template port (Grant said go, 2026-12-13): a DRAFT pull request holds it (template main at its #83: the four improvements, search checks, the launch-gate fix and Edit mode builds 1 to 9, every new feature off). Pages identical to main (341 of 341 by markup; one class swapped for its same-width token); payment, cart, booking and certificate files byte-identical; their tests pass. Your decisions before it can merge: (a) its `a11y` check fails, because the template's editor tests need this site's own blocks, header and footer marked for Edit mode: mark them (a later run) or scope those tests out until Edit mode is on (that changes a required check, so yours); (b) pages other than Home load about 2.7 KB more gzipped JavaScript after the port (no editor code in it); (c) run `npm run check:search -- jewelrycreationstudios.com` from your Mac for D3 and D4 (the session could not reach the site); (d) `npm run check:prices` needs the git-ignored export, so run it on your Mac.
 
 ## For the master
 
 Earlier lines were copied to their homes on 2026-12-07 (the master, the Business Facts Sheet's "As launched" section and the 09 doc)
 and moved to `docs/history/STATUS-history.md`.
 
-## Last run: status brought up to date after launch (2026-12-07)
+## Last run: template port, as a draft (2026-12-13)
 
-Docs only, from a cloud session (Claude Fable) during Grant's check of all five repos. This file still said the launch PR was open.
-- Current state and Needs Grant now match GitHub (#14 merged 2026-12-04) and the live site, read on 2026-12-07.
-- Moved to `docs/history/STATUS-history.md`, unchanged: the For the master lines and the contact form fix run's section.
-- Not changed: any code, setting, secret or page. Not checked: www to the bare domain, canonical tags, structured data.
+Cloud session, Grant's run of 13 December, stage 4. One draft pull request (never merged): the template port in Needs Grant 10. No price, payment, calendar, PayPal, Sheet or secret touched; no order placed. Worker routes changed: `/api/try-it/ask` (404 while off), the editor's `/owner`, `/mcp` and OAuth paths (404 while the editor is off), `/_sections/*` (never reaches the Worker); none is on the payment path. `npm run check`, `npm run build` and `npm run build:launch` pass.
 
 | Measure | This run |
 |---|---|
-| Wall-clock time | about 15 minutes |
-| Commits | 1 |
-| Time in checks | under 1 minute (`check:process`) |
-| Time waiting on CI | not waited |
+| Wall-clock time | about 1 hour (14:05 to 15:05 UTC) |
+| Commits | 3 plus this STATUS commit |
+| Time in checks | about 30 minutes |
+| Time waiting on CI | the draft's checks, see the PR |

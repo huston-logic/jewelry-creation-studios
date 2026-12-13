@@ -850,3 +850,17 @@ the fix. No review-a11y or design critique: nothing visible changed.
 | Commits | 1 (this STATUS included) |
 | Time in checks | about 3 minutes: the two test files 3 times, `check:fast` once, `check` once |
 | Time waiting on CI | not counted here: CI runs after this commit is pushed; the result is in the summary to Grant |
+
+## Last run: status brought up to date after launch (2026-12-07)
+
+Docs only, from a cloud session (Claude Fable) during Grant's check of all five repos. This file still said the launch PR was open.
+- Current state and Needs Grant now match GitHub (#14 merged 2026-12-04) and the live site, read on 2026-12-07.
+- Moved to `docs/history/STATUS-history.md`, unchanged: the For the master lines and the contact form fix run's section.
+- Not changed: any code, setting, secret or page. Not checked: www to the bare domain, canonical tags, structured data.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 15 minutes |
+| Commits | 1 |
+| Time in checks | under 1 minute (`check:process`) |
+| Time waiting on CI | not waited |
