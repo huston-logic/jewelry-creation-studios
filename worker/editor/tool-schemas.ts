@@ -21,9 +21,9 @@ export interface InputSchema {
 
 export const noArguments: InputSchema = { type: "object", properties: {}, required: [], additionalProperties: false };
 
-const pagePath = { type: "string", description: 'A page path such as "/hours".' };
+const pagePath = { type: "string", description: 'A page path such as "/hours", or "/services/residential" for a page under Services.' };
 const itemKey = { type: "string", description: 'An item as "<collection>/<slug>", such as "posts/new-inspection-service".' };
-const settingsName = { enum: ["business", "brand", "notice", "catalog", "pricing", "gift-cards", "booking"], description: "One of the settings files." };
+const settingsName = { enum: ["business", "brand", "notice", "catalog", "pricing", "gift-cards", "booking", "voice"], description: "One of the settings files." };
 const collectionName = { enum: ["posts", "videos", "episodes", "testimonials", "team", "catalog"], description: "One of the collections." };
 const formId = { type: "string", description: 'A form as its id, such as "quote-request". The contact form ("contact") is Huston Logic\'s and cannot be changed.' };
 const slug = { type: "string", description: "Lowercase words and digits joined by hyphens, 1 to 60 characters." };

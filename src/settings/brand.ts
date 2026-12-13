@@ -13,6 +13,8 @@ export type BrandData = {
   fonts: Record<FontRole, string>;
   /** Null means the business name is shown as text. */
   logo: Logo | null;
+  /** Colors from the site's style guide that Edit mode offers first (build 7); only Huston Logic writes them. */
+  approved?: { brand: string[]; accent: string[] };
 };
 
 export const LOGO_SRC_RE = /^\/images\/uploads\/[a-z0-9]{8}\.webp$/;
@@ -21,7 +23,9 @@ export const LOGO_MIN_HEIGHT = 80;
 export const LOGO_MAX_RATIO = 6;
 
 const WHERE = "brand.json";
-const KEYS = ["colors", "fonts", "logo"];
+const KEYS = ["colors", "fonts", "logo", "approved"];
+const REQUIRED_KEYS = ["colors", "fonts", "logo"];
+export const APPROVED_MAX = 8;
 const BRAND_TOKENS: readonly ColorToken[] = ["green", ...COMPANION_TOKENS];
 
 const ROLE_NAME: Record<Role, string> = { brand: "brand color", accent: "accent color" };
@@ -82,7 +86,10 @@ function fontProblems(fonts: unknown): string[] {
 const LOGO_IMAGE: Fields = { logo: { kind: "image", label: "Logo", shape: "3:2" } };
 const LOGO_KEYS = ["src", "alt", "width", "height"];
 
-function logoProblems(logo: unknown, repo: Repo): string[] {
+/** A fixed-brand site's own logo file: svg, png or webp straight under public/brand/ (Huston Logic's file, not an upload). */
+export const BRAND_FILE_RE = /^\/brand\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|png|webp)$/;
+
+function logoProblems(logo: unknown, repo: Repo, fixedBrand: boolean): string[] {
   if (logo === null) return [];
   if (!isRecord(logo)) return [`${WHERE}: "logo" must be null (the business name as text) or an uploaded image with its alt text and size.`];
   const out: string[] = [];
@@ -90,12 +97,21 @@ function logoProblems(logo: unknown, repo: Repo): string[] {
     if (!LOGO_KEYS.includes(key)) out.push(`${WHERE}: "logo" has "${key}", which a logo does not take. It accepts: ${LOGO_KEYS.join(", ")}.`);
   }
   const { src, alt, width, height } = logo;
-  if (typeof src === "string" && !LOGO_SRC_RE.test(src)) {
-    out.push(`${WHERE}: the logo "${src}" must be a photo from the owner's upload inbox, like /images/uploads/k3x9q2mz.webp.`);
+  const ownFile = fixedBrand && typeof src === "string" && BRAND_FILE_RE.test(src) && !src.includes("..");
+  if (typeof src === "string" && !LOGO_SRC_RE.test(src) && !ownFile) {
+    out.push(
+      `${WHERE}: the logo "${src}" must be a photo from the owner's upload inbox, like /images/uploads/k3x9q2mz.webp${fixedBrand ? ", or a file in public/brand/ (svg, png or webp), like /brand/logo.svg" : ""}.`,
+    );
   }
-  // Same rules as every image: the file exists, and the alt text describes it (not a file name or a generic word).
-  const image = checkFields(LOGO_IMAGE, { logo: { src, alt } }, WHERE, { repo, pages: null });
-  out.push(...image.filter((message) => !(typeof src === "string" && !LOGO_SRC_RE.test(src) && /is not an image under \/images\//.test(message))));
+  if (ownFile) {
+    // Same rules as every image, judged on a stand-in path (the image rule only knows /images/): the alt text describes it, and its own file exists.
+    out.push(...checkFields(LOGO_IMAGE, { logo: { src: "/images/uploads/standin1.webp", alt } }, WHERE, { repo: { ...repo, imageExists: () => true }, pages: null }));
+    if (!repo.imageExists(src)) out.push(`${WHERE}: the logo "${src}" is not a file in public/brand/. Add the file first.`);
+  } else {
+    // Same rules as every image: the file exists, and the alt text describes it (not a file name or a generic word).
+    const image = checkFields(LOGO_IMAGE, { logo: { src, alt } }, WHERE, { repo, pages: null });
+    out.push(...image.filter((message) => !(typeof src === "string" && !LOGO_SRC_RE.test(src) && /is not an image under \/images\//.test(message))));
+  }
   const sizeOk = Number.isInteger(width) && Number.isInteger(height) && (width as number) > 0 && (height as number) > 0;
   if (!sizeOk) {
     out.push(`${WHERE}: the logo needs "width" and "height" as whole numbers of pixels.`);
@@ -112,14 +128,39 @@ function logoProblems(logo: unknown, repo: Repo): string[] {
   return out;
 }
 
-/** Why `brand.json` is not acceptable, in plain words (the owner's terms); empty when it is. */
-export function validateBrand(data: unknown, repo: Repo): string[] {
+const LOWER_HEX_RE = /^#[0-9a-f]{6}$/;
+
+function approvedProblems(approved: unknown): string[] {
+  if (!isRecord(approved)) return [`${WHERE}: "approved" must be an object with "brand" and "accent" lists of colors.`];
+  const out: string[] = [];
+  for (const key of Object.keys(approved)) {
+    if (key !== "brand" && key !== "accent") out.push(`${WHERE}: "approved" has "${key}", which it does not take. It accepts: brand, accent.`);
+  }
+  for (const role of ["brand", "accent"] as const) {
+    const list = approved[role];
+    if (list === undefined) out.push(`${WHERE}: "approved" needs a "${role}" list of colors.`);
+    else if (!Array.isArray(list)) out.push(`${WHERE}: "approved.${role}" must be a list of colors.`);
+    else {
+      if (list.length > APPROVED_MAX) out.push(`${WHERE}: "approved.${role}" has ${list.length} colors; the most it takes is ${APPROVED_MAX}.`);
+      for (const value of list) {
+        if (typeof value !== "string" || !LOWER_HEX_RE.test(value)) out.push(`${WHERE}: the approved ${role} color ${JSON.stringify(value)} must be lower-case #rrggbb, like #1e4fa3.`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Why `brand.json` is not acceptable, in plain words (the owner's terms); empty when it is. `fixedBrand` is the site.config.ts
+ * setting of that name: the logo may then also be a committed file in public/brand/.
+ */
+export function validateBrand(data: unknown, repo: Repo, fixedBrand = false): string[] {
   if (!isRecord(data)) return [`${WHERE}: the file must be an object.`];
   const out: string[] = [];
   for (const key of Object.keys(data)) {
     if (!KEYS.includes(key)) out.push(`${WHERE}: "${key}" is not a brand setting. It accepts: ${KEYS.join(", ")}.`);
   }
-  for (const key of KEYS) if (data[key] === undefined) out.push(`${WHERE}: "${key}" is required.`);
+  for (const key of REQUIRED_KEYS) if (data[key] === undefined) out.push(`${WHERE}: "${key}" is required.`);
 
   const colors = data["colors"] === undefined ? [] : colorProblems(data["colors"]);
   out.push(...colors);
@@ -134,6 +175,7 @@ export function validateBrand(data: unknown, repo: Repo): string[] {
     for (const pair of failures) out.push(pairMessage(pair, palette, suggestions));
   }
   if (data["fonts"] !== undefined) out.push(...fontProblems(data["fonts"]));
-  if (data["logo"] !== undefined) out.push(...logoProblems(data["logo"], repo));
+  if (data["approved"] !== undefined) out.push(...approvedProblems(data["approved"]));
+  if (data["logo"] !== undefined) out.push(...logoProblems(data["logo"], repo, fixedBrand));
   return out;
 }

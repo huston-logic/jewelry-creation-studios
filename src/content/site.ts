@@ -16,7 +16,8 @@ export const siteConfig = {
   turnstileSiteKey: providers.turnstileSiteKey,
 } as const;
 
-export const SCHEDULER_FALLBACK_HREF = "/contact#book";
+/** Where the booking button goes while no scheduler is set (`contact.bookingFallbackPath`, which check:config keeps on the contact page). */
+export const SCHEDULER_FALLBACK_HREF: string = base.contact.bookingFallbackPath;
 
 /** The site's own address from site.config.ts, so a booking link that points back at this site can be an internal link. */
 export const OWN_ORIGIN = base.domain.url.replace(/\/+$/, "");

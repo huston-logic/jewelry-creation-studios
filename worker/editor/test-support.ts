@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { DEFAULT_UPLOADS, type EditorConfig } from "../config.ts";
+import { DEFAULT_ASK_SETTINGS } from "./edit-mode/ask/contract.ts";
 import { registry as libraryRegistry } from "../../src/blocks/definitions.ts";
 import type { AnyBlockDefinition } from "../../src/blocks/schema.ts";
 import { COLLECTION_KINDS } from "../../src/collections/schema.ts";
@@ -26,6 +28,9 @@ export const testEditorConfig = (overrides: Partial<EditorConfig> = {}): EditorC
   ignoredChecks: ["change-report", "change-scope", "Workers Builds"],
   productionBranch: "main",
   uploads: DEFAULT_UPLOADS,
+  fixedBrand: false,
+  editMode: true,
+  ask: DEFAULT_ASK_SETTINGS,
   ...overrides,
 });
 
@@ -38,6 +43,19 @@ interface StoredValue {
 export class FakeKv {
   readonly store = new Map<string, StoredValue>();
   readonly puts: { key: string; ttl: number | undefined }[] = [];
+  /** With `strict`, a second put or delete of one key before `resetRequest()` throws, as Workers KV can (one write per key per second). */
+  strict = false;
+  private readonly written = new Set<string>();
+
+  /** Starts a new request: the next write of any key is its first again. */
+  resetRequest(): void {
+    this.written.clear();
+  }
+
+  private mark(key: string): void {
+    if (this.strict && this.written.has(key)) throw new Error(`KV PUT failed: 429 Too Many Requests (a second write to ${key} in one request)`);
+    this.written.add(key);
+  }
 
   async get(key: string, type?: "json" | "text"): Promise<unknown> {
     const entry = this.store.get(key);
@@ -46,11 +64,13 @@ export class FakeKv {
   }
 
   async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
+    this.mark(key);
     this.store.set(key, { value, ttl: options?.expirationTtl });
     this.puts.push({ key, ttl: options?.expirationTtl });
   }
 
   async delete(key: string): Promise<void> {
+    this.mark(key);
     this.store.delete(key);
   }
 
@@ -86,7 +106,7 @@ const template = (path: string): string => readFileSync(new URL(path, REPO), "ut
 /** The template's settings files and example items, from fixtures/template. Posts are left out (see blogFiles). */
 function templateDocuments(): Record<string, string> {
   const files: Record<string, string> = {};
-  for (const name of ["business", "brand", "notice", "catalog", "pricing", "gift-cards", "booking"]) files[`src/content/${name}.json`] = template(`src/content/${name}.json`);
+  for (const name of ["business", "brand", "notice", "catalog", "pricing", "gift-cards", "booking", "voice"]) files[`src/content/${name}.json`] = template(`src/content/${name}.json`);
   files["src/content/forms/contact.json"] = template("src/content/forms/contact.json");
   files["src/content/forms/quote.json"] = template("src/content/forms/quote.json");
   files["src/content/forms/booking.json"] = template("src/content/forms/booking.json");
@@ -224,6 +244,7 @@ export interface TestEditor {
   kv: FakeKv;
   assets: FakeAssets;
   now: { value: Date };
+  config: EditorConfig;
 }
 
 /** An editor on a seeded site with ids p0000001, p0000002, ... and a movable clock. */
@@ -234,8 +255,9 @@ export function makeTestEditor(options: { github?: FakeGitHub; config?: Partial<
   const now = { value: new Date(TEST_NOW) };
   github.useClock(() => now.value.getTime());
   let counter = 0;
+  const config = testEditorConfig(options.config);
   const editor = createEditor({
-    config: testEditorConfig(options.config),
+    config,
     github,
     kv: kv.asNamespace(),
     assets,
@@ -245,5 +267,5 @@ export function makeTestEditor(options: { github?: FakeGitHub; config?: Partial<
     randomId: () => `p${String(++counter).padStart(7, "0")}`,
     ...options.deps,
   });
-  return { editor, github, kv, assets, now };
+  return { editor, github, kv, assets, now, config };
 }

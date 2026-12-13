@@ -1,0 +1,224 @@
+// Test support for the browser check of Edit mode (tests/a11y/edit-mode.spec.ts): the real `handleOwner` over the editor's fakes,
+// behind a faked Cloudflare Access sign-in. Not production code; nothing imports it from the Worker.
+import { DEFAULT_UPLOADS } from "../config.ts";
+import { resetAccessKeyCache } from "./access.ts";
+import { DEFAULT_ASK_SETTINGS } from "./edit-mode/ask/contract.ts";
+import { createAsk } from "./edit-mode/ask/service.ts";
+import { FakeGitHub } from "./fake-github.ts";
+import { handleOwner, type OAuthHelpersLike, type OwnerContext } from "./owner-routes.ts";
+import type { ThemeColors } from "./owner-page.ts";
+import { seedFiles } from "./test-support.ts";
+import type { AssetsLike } from "./types.ts";
+import { makeUploadsEditor, type UploadsEditor } from "./uploads-test-support.ts";
+
+export const RIG_SITE = "https://example.test";
+const TEAM = "example-team.cloudflareaccess.com";
+const AUD = "aud-tag-0123456789abcdef";
+const THEME: ThemeColors = { white: "#ffffff", ink: "#1c1917", ink2: "#44403c", silver: "#f5f5f4", silver2: "#e7e5e4", green: "#1e4fa3", greenDeep: "#173b7a", rust: "#9a3412", line: "#d6d3d1", tint: "#e8eefa" };
+const RS256 = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) } as const;
+const b64json = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+let keys: Promise<{ pair: CryptoKeyPair; jwk: JsonWebKey }> | null = null;
+function accessKeys(): Promise<{ pair: CryptoKeyPair; jwk: JsonWebKey }> {
+  keys ??= (async () => {
+    const pair = (await crypto.subtle.generateKey(RS256, true, ["sign", "verify"])) as CryptoKeyPair;
+    return { pair, jwk: { ...((await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey), kid: "k1", use: "sig", alg: "RS256" } };
+  })();
+  return keys;
+}
+
+export async function accessToken(email = "owner@example.test"): Promise<string> {
+  const { pair } = await accessKeys();
+  const head = b64json({ alg: "RS256", typ: "JWT", kid: "k1" });
+  const now = Date.now() / 1000;
+  const body = b64json({ iss: `https://${TEAM}`, aud: [AUD], email, nbf: now - 600, exp: now + 3600 });
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
+  return `${head}.${body}.${Buffer.from(sig).toString("base64url")}`;
+}
+
+/** A 200 reply from the Messages API with one tool call, and numbers like a real small ask. */
+export function toolReply(name: string, input: unknown): Response {
+  return anthropicReply([{ type: "tool_use", id: "toolu_test", name, input }], "tool_use");
+}
+
+/** A 200 reply with any content blocks. The usage is what a real ask of this size reports. */
+export function anthropicReply(content: unknown[], stop: string): Response {
+  return Response.json({
+    id: "msg_test",
+    type: "message",
+    role: "assistant",
+    model: "claude-haiku-5-5",
+    content,
+    stop_reason: stop,
+    usage: { input_tokens: 1200, output_tokens: 60, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  });
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The user message a request body carries. */
+export function userMessageOf(body: unknown): string {
+  const messages = isRecord(body) && Array.isArray(body.messages) ? body.messages : [];
+  const first = messages[0];
+  if (!isRecord(first)) return "";
+  if (typeof first.content === "string") return first.content;
+  // A request with pictures sends the text as the first of its content blocks.
+  const block = Array.isArray(first.content) ? first.content[0] : undefined;
+  return isRecord(block) && typeof block.text === "string" ? block.text : "";
+}
+
+/** The owner's words in a request body the ask service sent (the user message's <owner_ask> JSON). */
+export function askTextOf(body: unknown): string {
+  const found = /<owner_ask>(.*?)<\/owner_ask>/s.exec(userMessageOf(body));
+  if (!found) return "";
+  const parsed: unknown = JSON.parse(found[1]);
+  return typeof parsed === "string" ? parsed : "";
+}
+
+/** The ids of the fields the request offered, in order (the <page_data> JSON). */
+function offeredFields(body: unknown): { id: string; label: string }[] {
+  const found = /<page_data>(.*?)<\/page_data>/s.exec(userMessageOf(body));
+  if (!found) return [];
+  const data: unknown = JSON.parse(found[1]);
+  const blocks = isRecord(data) && Array.isArray(data.blocks) ? data.blocks : [];
+  return blocks.flatMap((block) => (isRecord(block) && Array.isArray(block.fields) ? block.fields : [])).filter(isRecord).map((field) => ({ id: String(field.id), label: String(field.label) }));
+}
+
+/** The headline's id when one is offered, else the first field's; and the field after it. */
+function headlineAndNext(body: unknown): [string, string] {
+  const fields = offeredFields(body);
+  const at = Math.max(0, fields.findIndex((field) => field.label === "Headline"));
+  return [fields[at]?.id ?? "f1", fields[at + 1]?.id ?? "f2"];
+}
+
+const suggestTools = (body: unknown): boolean => isRecord(body) && Array.isArray(body.tools) && body.tools.some((tool) => isRecord(tool) && tool.name === "offer_options");
+
+/**
+ * The fake AI's answer to a suggestion request (build 5, P6), worked out from the field in <page_data> and the style in
+ * <instruction>: two options for shorter, friendlier and punchier, one for typos, and "cannot" when the words hold "notypos".
+ * Every option fits the field's limits and differs from the current words, so a test or a browser can rely on them.
+ */
+export function suggestionReply(body: unknown): Response {
+  const user = userMessageOf(body);
+  const instruction = /<instruction>(.*?)<\/instruction>/s.exec(user)?.[1] ?? "";
+  const data: unknown = JSON.parse(/<page_data>(.*?)<\/page_data>/s.exec(user)?.[1] ?? "null");
+  const field = isRecord(data) && isRecord(data.field) ? data.field : {};
+  const current = typeof field.current === "string" ? field.current : "";
+  const max = typeof field.max === "number" ? field.max : 40;
+  const fit = (text: string): string => (text.length <= max ? text : text.slice(0, max).trim());
+  const words = current.split(/\s+/).filter((word) => word !== "");
+  const style = instruction.startsWith("Fix spelling") ? "typos" : instruction.includes("shorter") ? "shorter" : instruction.includes("friendlier") ? "friendlier" : "punchier";
+  if (style === "typos") {
+    if (current.includes("notypos")) return toolReply("cannot_do_here", { reason: "No typos found." });
+    const tidy = current.replace(/\s+/g, " ").trim();
+    return toolReply("offer_options", { options: [fit(tidy !== current ? tidy : tidy.endsWith(".") ? tidy.slice(0, -1) : `${tidy}.`)] });
+  }
+  const label = style === "shorter" ? "Short" : style === "friendlier" ? "Friendly" : "Punchy";
+  const first = fit(`${label}: ${words.slice(0, 3).join(" ")}`);
+  const second = fit(`${label}, ${words.slice(0, 2).join(" ")}`);
+  return toolReply("offer_options", { options: first === second ? [first] : [first, second] });
+}
+
+const planTools = (body: unknown): boolean => isRecord(body) && Array.isArray(body.tools) && body.tools.some((tool) => isRecord(tool) && tool.name === "make_plan");
+
+/** The plan call's fake answer (build 9): new words for the first two text fields of the home page, and with "partial" a step that is not allowed. */
+function planReply(body: unknown): Response {
+  const user = userMessageOf(body);
+  const outline: unknown = JSON.parse(/<site_outline>(.*?)<\/site_outline>/s.exec(user)?.[1] ?? "{}");
+  const pages = isRecord(outline) && Array.isArray(outline.pages) ? outline.pages.filter(isRecord) : [];
+  const home = pages.find((page) => page.page === "/") ?? pages[0] ?? {};
+  const sections = Array.isArray(home.sections) ? home.sections.filter(isRecord) : [];
+  const fields = sections.flatMap((section) => (Array.isArray(section.fields) ? section.fields.filter(isRecord) : [])).filter((field) => field.kind === "text");
+  const none = { field: null, text: null, upload: null, section: null, after: null, to: null, type: null, variant: null, list: null, item: null, name: null, title: null, description: null, menu: null };
+  const step = (action: string, extra: Record<string, unknown>) => ({ action, page: "/", ...none, ...extra });
+  const steps = [step("change_text", { field: fields[0]?.id, text: "A fresh headline" }), step("change_text", { field: fields[1]?.id, text: "A fresh second line" })];
+  const partial = askTextOf(body).toLowerCase().includes("partial");
+  return toolReply("make_plan", { steps: partial ? [...steps, step("set_theme", {})] : steps, left_out: partial ? ["a link to Instagram"] : [] });
+}
+
+/** The fake AI: replies by keywords in the owner's ask, so a browser or a test can walk every outcome without a key. */
+function scripted(body: unknown): Response {
+  if (suggestTools(body)) return suggestionReply(body);
+  if (planTools(body)) return planReply(body);
+  const ask = askTextOf(body).toLowerCase();
+  // Build 9: "make over" is a medium ask (said back, then Build); "calculator" is big and "payments" needs Huston Logic.
+  if (ask.includes("make over")) return toolReply("size_up", { size: "medium", understood: ["You want fresh words on the home page."], needs: "", pages: ["/"], photos: [] });
+  if (ask.includes("calculator")) return toolReply("size_up", { size: "big", understood: ["You want a price calculator."], needs: "A new calculator section.", pages: [], photos: [] });
+  if (ask.includes("payments")) return toolReply("size_up", { size: "huston", understood: ["You want to take card payments."], needs: "A payment account.", pages: [], photos: [] });
+  const [first, second] = headlineAndNext(body);
+  if (userMessageOf(body).includes("<earlier>")) return toolReply("change_text", { changes: [{ field: first, text: "Closed on the days you named" }] });
+  if (ask.includes("shorter")) return toolReply("change_text", { changes: [{ field: first, text: "A shorter headline" }] });
+  if (ask.includes("closed")) return toolReply("change_text", { changes: [{ field: first, text: "Closed December 24 and 25" }, { field: second, text: "We reopen on the 26th." }] });
+  if (ask.includes("which")) return toolReply("ask_owner", { question: "Which days are you closed?" });
+  if (ask.includes("new page") || ask.includes("add a section")) return toolReply("cannot_do_here", { reason: "Adding a section is not something Edit mode can do yet." });
+  if (ask.includes("break")) return anthropicReply([{ type: "text", text: "I could not work that out." }], "end_turn");
+  return toolReply("change_text", { changes: [{ field: first, text: "A new headline" }] });
+}
+
+type Replier = (body: unknown) => Response | Promise<Response>;
+
+export interface RigOptions {
+  /** Turns the ask box on with a fake AI and these credits (defaults 100 a month, 30 a day). */
+  ai?: { monthlyCredits?: number; dailyCredits?: number };
+  /** Makes the fake KV refuse a second write to one key within a request, as Workers KV can. */
+  strictKv?: boolean;
+  /** The Worker's static assets; with none, Edit mode's section pieces are not found. */
+  assets?: AssetsLike;
+}
+
+export interface OwnerRig {
+  t: UploadsEditor;
+  ctx: OwnerContext;
+  /** Runs a request the way the Worker would, signed in as the owner. */
+  handle(request: Request): Promise<Response>;
+  /** The request bodies the fake AI received, in order. */
+  requests: unknown[];
+  /** The x-api-key header of each request the fake AI received, in order. */
+  keys: (string | null)[];
+  /** Replies used before the keyword script, first in first out (a test scripts a failure or an attack with these). */
+  queue: Replier[];
+  /** The ask box's clock: starts at the editor's own start time, then follows real time; `advance` jumps it. */
+  clock: { advance(ms: number): void };
+}
+
+/** The editor on a site made of `pages` (path of the page file in the repo to its JSON text), with uploads and Edit mode on. */
+export async function makeOwnerRig(pages: Record<string, string>, options: RigOptions = {}): Promise<OwnerRig> {
+  const { jwk } = await accessKeys();
+  resetAccessKeyCache();
+  const files = Object.fromEntries(Object.entries(seedFiles()).filter(([path]) => !path.startsWith("src/content/pages/")));
+  const ai = options.ai;
+  const ask = { ...DEFAULT_ASK_SETTINGS, enabled: ai !== undefined, ...(ai?.monthlyCredits !== undefined ? { monthlyCredits: ai.monthlyCredits } : {}), ...(ai?.dailyCredits !== undefined ? { dailyCredits: ai.dailyCredits } : {}) };
+  const t = makeUploadsEditor({
+    github: new FakeGitHub({ ...files, ...pages }),
+    config: { access: { teamDomain: TEAM, aud: AUD }, uploads: { ...DEFAULT_UPLOADS, enabled: true }, editMode: true, ask, workersSubdomain: "rig-account" },
+  });
+  if (options.strictKv === true) t.kv.strict = true;
+  const requests: unknown[] = [];
+  const apiKeys: (string | null)[] = [];
+  const queue: Replier[] = [];
+  const started = { real: Date.now(), at: t.now.value.getTime(), jump: 0 };
+  const clock = { advance: (ms: number): void => void (started.jump += ms) };
+  const fakeAi = (async (_url: unknown, init?: RequestInit) => {
+    const body: unknown = JSON.parse(String(init?.body ?? "null"));
+    requests.push(body);
+    apiKeys.push(new Headers(init?.headers).get("x-api-key"));
+    const next = queue.shift();
+    return next ? next(body) : scripted(body);
+  }) as typeof fetch;
+  const now = (): Date => new Date(started.at + (Date.now() - started.real) + started.jump);
+  const ctx: OwnerContext = {
+    editor: t.editor,
+    config: t.config,
+    kv: t.kv.asNamespace(),
+    oauth: {} as OAuthHelpersLike,
+    theme: THEME,
+    ...(options.assets ? { assets: options.assets } : {}),
+    fetch: (async () => Response.json({ keys: [jwk] })) as typeof fetch,
+    ...(ai ? { ask: createAsk({ editor: t.editor, kv: t.kv.asNamespace(), settings: ask, timeZone: t.config.timeZone, env: { ANTHROPIC_API_KEY: "test-key" }, fetch: fakeAi, now }) } : {}),
+  };
+  return { t, ctx, handle: async (request) => {
+      t.kv.resetRequest();
+      return handleOwner(request, ctx);
+    }, requests, keys: apiKeys, queue, clock };
+}
+

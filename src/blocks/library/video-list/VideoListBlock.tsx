@@ -2,6 +2,8 @@ import { Container } from "@/components/hl/Container";
 import { Text } from "@/components/ui/Text";
 import { parseVideoUrl } from "@/blocks/embeds";
 import { itemText } from "@/blocks/list-format";
+import { itemKey } from "@/edit-mode/doc-keys";
+import { clientMarks, docMark, field } from "@/edit-mode/markers";
 import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
 import { VideoFacade } from "@/components/hl/on-demand";
@@ -17,11 +19,11 @@ export function VideoListBlock({ content, variant, anchor, headingId, items }: B
   return (
     <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
       <Container>
-        <h2 id={headingId} className="font-ui text-h2 font-bold">
+        <h2 id={headingId} className="font-ui text-h2 font-bold" {...field("/heading")}>
           <Text>{content.heading}</Text>
         </h2>
         {content.intro ? (
-          <p className="mt-4 max-w-intro text-blurb">
+          <p className="mt-4 max-w-intro text-blurb" {...field("/intro")}>
             <Text>{content.intro}</Text>
           </p>
         ) : null}
@@ -31,8 +33,8 @@ export function VideoListBlock({ content, variant, anchor, headingId, items }: B
             const title = itemText(item.data, "title");
             if (!video || title === undefined) return null;
             return (
-              <li key={item.slug}>
-                <VideoFacade video={video} title={title} caption={itemText(item.data, "caption")} />
+              <li key={item.slug} {...docMark(itemKey("videos", item.slug))}>
+                <VideoFacade video={video} title={title} caption={itemText(item.data, "caption")} {...clientMarks({ title: field("/title"), caption: field("/caption") })} />
               </li>
             );
           })}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { CONTACT_PATH, REQUIRED_LIVE, RESERVED_PATHS, THANKS_PATH } from "./schema.ts";
 import type { Fields } from "./schema.ts";
 import { validateFields, validatePages, validateRegistry } from "./validate.ts";
 import type { Context } from "./validate.ts";
@@ -106,10 +107,30 @@ describe("body field", () => {
     has(body([...parts, para("b")]), "40,000");
   });
 
+  it("keeps the thanks page one fixed address after the contact page, reserved and linkable without a section", () => {
+    assert.equal(THANKS_PATH, `${CONTACT_PATH}/thanks`);
+    assert.ok(REQUIRED_LIVE.includes(CONTACT_PATH));
+    assert.ok(RESERVED_PATHS.includes(THANKS_PATH));
+    const withPages: Context = { repo, pages: new Map([["/contact", { status: "live", anchors: new Set<string>() }]]) };
+    assert.deepEqual(body([para([{ text: "x", href: THANKS_PATH }])], withPages), []);
+    has(body([para([{ text: "x", href: `${THANKS_PATH}#top` }])], withPages), "thanks page");
+  });
+
   it("refuses a javascript: link, a data: link and an http: link", () => {
     has(body([para([{ text: "x", href: "javascript:alert(1)" }])]), "javascript");
     has(body([para([{ text: "x", href: "data:text/html,hi" }])]), "data");
     has(body([para([{ text: "x", href: "http://example.com" }])]), "http");
+  });
+
+  it("allows <page path>?try-it, judged like the page path, and nothing else after the path", () => {
+    const withPages: Context = { repo, pages: new Map([["/", { status: "live", anchors: new Set(["top"]) }], ["/contact", { status: "live", anchors: new Set<string>() }]]) };
+    for (const href of ["/?try-it", "/contact?try-it"]) assert.deepEqual(body([para([{ text: "x", href }])], withPages), [], href);
+    has(body([para([{ text: "x", href: "/missing?try-it" }], )], withPages), "not a page on this site");
+    has(body([para([{ text: "x", href: "/contact?try-it#top" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/contact#top?try-it" }])], withPages), "not lowercase");
+    has(body([para([{ text: "x", href: "/contact?try-it=1" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/contact?other" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/Contact?try-it" }])], withPages), "not a page address");
   });
 
   it("refuses a link to an archived page", () => {
@@ -164,7 +185,7 @@ const hero = (onlyOn?: string): AnyBlockDefinition => ({
 const first: AnyBlockDefinition = { ...hero(), type: "first", placement: { position: "first", maxPerPage: 1, rhythm: "hero" } };
 const page = (path: string, file: string, type: string) => ({
   file,
-  data: { path, title: "t", description: "d", status: "live", blocks: type === "first" ? [{ type, content: { heading: "x" } }] : [{ type: "first", content: { heading: "x" } }, { type, content: { heading: "x" } }] },
+  data: { path, title: `t ${path}`, description: `d ${path}`, status: "live", blocks: type === "first" ? [{ type, content: { heading: "x" } }] : [{ type: "first", content: { heading: "x" } }, { type, content: { heading: "x" } }] },
 });
 
 describe("placement.onlyOn", () => {

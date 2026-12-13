@@ -6,7 +6,7 @@ import type { CatalogSettings, PricingTable } from "../catalog/schema.ts";
 import { validateCatalogLinks, validateCatalogSettings, validatePricing } from "../catalog/validate.ts";
 import { BOOKING_BLOCK, BOOKING_FORM_ANSWER_CHARS, BOOKING_FORM_ID } from "../booking/schema.ts";
 import { validateBooking } from "../booking/validate.ts";
-import { buildPageIndex, validatePages } from "../blocks/validate.ts";
+import { buildPageIndex, duplicateSeoProblems, liveSeoEntries, validatePages } from "../blocks/validate.ts";
 import type { Context, PageFile, Repo } from "../blocks/validate.ts";
 import type { AnyBlockDefinition } from "../blocks/schema.ts";
 import { DEFAULT_FORM_SETTINGS } from "../forms/schema.ts";
@@ -17,6 +17,8 @@ import { validateGiftCards } from "../gift-cards/validate.ts";
 import { validateBrand } from "../settings/brand.ts";
 import { validateBusiness } from "../settings/business.ts";
 import { validateNotice } from "../settings/notice.ts";
+import { validateVoice } from "../settings/voice.ts";
+import { itemFilePath } from "./schema.ts";
 import type { ItemFile, ItemStatus, LoadedItem } from "./schema.ts";
 import { BLOG_PATH } from "../lib/blog.ts";
 import { collectionFor } from "./definitions.ts";
@@ -42,6 +44,7 @@ export type SiteInput = {
   pricing: unknown;
   "gift-cards": unknown;
   booking: unknown;
+  voice: unknown;
   /** Why a settings file could not be read (bad JSON), by name. */
   settingsErrors?: Partial<Record<SettingsName, string>>;
 };
@@ -57,6 +60,8 @@ export type SiteExtra = {
   paymentsOn?: boolean;
   /** Whether site.config.ts has `booking` set (the calendar is connected). Missing means off: booking cannot be turned on, no service can be offered and no booking block may be live. */
   calendarOn?: boolean;
+  /** Whether site.config.ts has `fixedBrand` set. Missing means off: the logo can only be an upload. */
+  fixedBrand?: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -101,7 +106,8 @@ function catalogPageProblems(input: SiteInput, items: readonly { slug: string; s
   const holders = catalogPages(input.pages);
   const live = holders.filter((page) => page.live);
   for (const page of live) {
-    if ((CATALOG_FORBIDDEN_PATHS as readonly string[]).includes(page.path)) out.push(`${page.file}: the catalog block cannot be on ${page.path}; put the catalog on a page of its own, like /catalog.`);
+    if (page.path.split("/").length > 2) out.push(`${page.file}: the catalog block cannot be on ${page.path}; a piece would be three levels deep. Put the catalog on a page with one word, like /catalog.`);
+    else if (CATALOG_FORBIDDEN_PATHS.includes(page.path)) out.push(`${page.file}: the catalog block cannot be on ${page.path}; put the catalog on a page of its own, like /catalog.`);
   }
   if (live.length > 1) out.push(`${live.map((page) => page.file).join(" and ")} both hold a catalog block; a site has one catalog page, so archive one of them.`);
   const liveItems = items.filter((item) => item.status === "live");
@@ -189,12 +195,13 @@ export function validateSite(input: SiteInput, registry: readonly AnyBlockDefini
     const data = input[name];
     if (failed !== undefined) out.push(`${where} ${failed}`);
     else if (data === undefined) out.push(`${where} is missing. Every site has this file.`);
-    else if (name === "brand") out.push(...validateBrand(data, repo));
+    else if (name === "brand") out.push(...validateBrand(data, repo, extra.fixedBrand === true));
     else if (name === "business") out.push(...validateBusiness(data, ctx));
     else if (name === "catalog") out.push(...catalogProblems);
     else if (name === "pricing") out.push(...pricingProblems);
     else if (name === "gift-cards") out.push(...validateGiftCards(data, { paymentsOn }));
     else if (name === "booking") out.push(...validateBooking(data, { calendarOn, paymentsOn }));
+    else if (name === "voice") out.push(...validateVoice(data, ctx));
     else out.push(...validateNotice(data, ctx));
   }
 
@@ -205,6 +212,13 @@ export function validateSite(input: SiteInput, registry: readonly AnyBlockDefini
   out.push(...catalogPageProblems(input, catalogItems, forms, repo));
   out.push(...giftCardPageProblems(input.pages, paymentsOn));
   out.push(...bookingPageProblems(input, forms, calendarOn));
+
+  // Catalog pieces are left out: they are product pages, and their description is cut to 170 characters when rendered.
+  const livePosts = input.items.flatMap(({ kind, slug, data, error }) =>
+    kind === "posts" && error === undefined && isRecord(data) && data["status"] === "live" ? [{ file: itemFilePath(kind, slug), title: data["title"], description: data["description"] }] : [],
+  );
+  const livePages = liveSeoEntries(input.pages).map((entry) => ({ ...entry, file: `src/content/pages/${entry.file}` }));
+  out.push(...duplicateSeoProblems(livePages, livePosts));
 
   if (hasLivePost(input.items) && !blogHasPostIndex(input.pages)) {
     out.push(`A post is live, so ${BLOG_PATH} must be a live page with a "${POST_INDEX_BLOCK}" block (src/content/pages/blog.json); without it the posts have no list.`);

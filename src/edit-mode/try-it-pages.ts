@@ -1,0 +1,76 @@
+// The page files try-it mode serves (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md, T4): for one live page
+// file, the editable blocks and each field's value, in the shape build 1's state answer gives (worker/editor/edit-mode/drafts.ts).
+// Only what a visitor can already see on the page, plus the public limits. Import-free apart from the block schema and the
+// field rules, so scripts/finish-build.mjs, the Worker and the tests share it.
+import type { TryItLayoutEntry, TryItList, TryItPage } from "../../worker/editor/edit-mode/try-it/contract.ts";
+import { fileForPath } from "../blocks/schema.ts";
+import type { AnyBlockDefinition } from "../blocks/schema.ts";
+import { editableFields, valueAt } from "./fields.ts";
+import { ITEM_ADD, ITEM_WORD, TESTIMONIAL_WHY } from "./item-forms.ts";
+import { mustKeep } from "./sections.ts";
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Where the page's blocks sit and which must stay (contact page, catalog page); given, the page also lists every block in `layout`. */
+export type TryItLayoutContext = { contactPath: string; catalogPath: string | null };
+
+/**
+ * The page's editable blocks, or null unless the file is a live page with at least one editable block. A block with no editable
+ * field is left out. With `context` (build 4: sections), every live page gets a file, even one with no editable block, and the
+ * file lists each block in `layout` so the demo can move and remove sections.
+ */
+export function tryItPage(file: unknown, registry: readonly AnyBlockDefinition[], context?: TryItLayoutContext): TryItPage | null {
+  if (!isRecord(file) || file["status"] !== "live" || typeof file["path"] !== "string" || !Array.isArray(file["blocks"])) return null;
+  const blocks: TryItPage["blocks"] = [];
+  const layout: TryItLayoutEntry[] = [];
+  const lists: TryItList[] = [];
+  const collections: NonNullable<TryItPage["collections"]> = [];
+  const path = file["path"];
+  file["blocks"].forEach((block: unknown, index) => {
+    if (!isRecord(block) || typeof block["type"] !== "string") return;
+    const type = block["type"];
+    const definition = registry.find((entry) => entry.type === type);
+    if (!definition) return;
+    if (context !== undefined) {
+      const variant = typeof block["variant"] === "string" ? block["variant"] : (definition.variants[0]?.name ?? "default");
+      const { maxPerPage } = definition.placement;
+      layout.push({
+        index,
+        type,
+        variant,
+        title: definition.title,
+        position: definition.placement.position,
+        ...(typeof maxPerPage === "number" ? { maxPerPage } : {}),
+        keep: mustKeep({ page: path, type, index, contactPath: context.contactPath, catalogPath: context.catalogPath }),
+      });
+    }
+    const content = block["content"];
+    // The collection a list block shows, and what the New screen offers there (the same words the Worker gives).
+    const word = definition.collection === undefined ? undefined : ITEM_WORD[definition.collection];
+    if (definition.collection !== undefined && word !== undefined) {
+      const form = ITEM_ADD[definition.collection];
+      collections.push({ block: index, kind: definition.collection, word, canAdd: form !== undefined, ...(form === undefined ? { why: TESTIMONIAL_WHY } : {}), fields: form?.fields ?? [] });
+    }
+    // The lists of objects the demo may add to and take from (never a collection's block); the same rule as listSpecs in the Worker.
+    if (definition.collection === undefined && isRecord(content)) {
+      for (const [name, field] of Object.entries(definition.fields)) {
+        const items = content[name];
+        if (field.kind === "list" && field.of.kind === "object" && /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && Array.isArray(items)) {
+          lists.push({ block: index, pointer: `/${name}`, label: field.label, itemLabel: field.of.label, min: field.min, max: field.max, live: items.length });
+        }
+      }
+    }
+    const fields = editableFields(definition.fields, block["content"]);
+    if (fields.length === 0) return;
+    blocks.push({ index, type, fields: fields.map((field) => ({ ...field, value: valueAt(block["content"], field.pointer) })) });
+  });
+  // A page with nothing to change gets no file, so the demo says the page can't be edited here.
+  const extra = { ...(lists.length > 0 ? { lists } : {}), ...(collections.length > 0 ? { collections } : {}) };
+  if (context !== undefined) return { path, blocks, layout, ...extra };
+  return blocks.length === 0 ? null : { path, blocks, ...extra };
+}
+
+/** The served file name for a page path: "/" is "home", "/a" is "a", "/a/b" is "a--b" (a page file's name without ".json"). */
+export function tryItFileName(path: string): string {
+  return fileForPath(path).replace(/\.json$/, "");
+}

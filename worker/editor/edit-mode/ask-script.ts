@@ -1,0 +1,407 @@
+// The ask box's browser code (docs/superpowers/specs/2026-12-10-edit-mode-build-2-design.md, A12; build 5, P6). Spliced into build 1's
+// script at ASK_MARKER (contract.ts) only while the ask box is on; with it off the marker is removed and nothing ships.
+// It runs inside build 1's function, so it sees `ui`, `st`, `api`, `el`, `button`, `say`, `ingest`, `sh`, `showView` and the rest, and
+// plugs in by wrapping ingest, update, buildUi and noEdit (function declarations, which can be reassigned) and by filling ASKHOOK,
+// which the sheet reads: whether asking is on, the credits left, the free ask's view and the suggestion call.
+// Same rules as script.ts: plain ES2020, no backticks or dollar-brace, every node built with createElement and textContent.
+
+export const ASK_SCRIPT = String.raw`  /* ---------- the ask box ---------- */
+
+  var ASK = BOOT.ask || null;
+  var ask = { credits: null, last: null, answering: false, spent: false, cur: null, dropping: false };
+  var askBaseBuildUi = buildUi;
+  buildUi = function () {
+    askBaseBuildUi();
+    if (ASK) askBuildUi();
+  };
+  var askBaseIngest = ingest;
+  ingest = function (res) {
+    askBaseIngest(res);
+    if (ASK && res.ask) {
+      ask.credits = res.ask.credits;
+      ask.last = res.ask.lastAsk || null;
+    }
+  };
+  var askBaseUpdate = update;
+  update = function () {
+    askBaseUpdate();
+    if (ASK) askRender();
+  };
+  var askBaseNoEdit = noEdit;
+  noEdit = function () {
+    askBaseNoEdit();
+    if (ASK) ui.slot.hidden = true;
+  };
+  if (ASK) {
+    ASKHOOK = {
+      on: function () { return !noAskHere; },
+      credits: function () { return ask.credits; },
+      view: askView,
+      suggest: askSuggest
+    };
+  }
+
+  /* The bar keeps only Drop last ask; asking itself is in the sheet. */
+  function askBuildUi() {
+    ui.drop = button("Drop last ask", "", dropLast);
+    ui.drop.hidden = true;
+    ui.slot.appendChild(ui.drop);
+  }
+  function askRender() {
+    if (!ui.drop) return;
+    ui.drop.hidden = !ask.last;
+    fitBody();
+  }
+
+  /* One suggestion: the AI offers options for one field; nothing is saved until the owner picks one. */
+  function askSuggest(slot, style) {
+    return api("POST", "/owner/edit/ask/suggest", { page: pagePath, pointer: slot.full, style: style }).then(function (res) {
+      if (res && res.credits) { ask.credits = res.credits; askRender(); }
+      return res;
+    });
+  }
+
+  /* The free ask, as a view in the sheet: aimed at a section (block is its page-file index) or at the whole page (null). */
+  function askView(aim) {
+    ask.answering = false;
+    ask.spent = false;
+    var token = {};
+    ask.cur = token;
+    var max = ASK && ASK.maxAskChars ? ASK.maxAskChars : 500;
+    var box = el("textarea", "");
+    box.id = "hl-ask-text";
+    box.setAttribute("maxlength", String(max));
+    box.setAttribute("rows", "4");
+    /* The result area describes the box, so a question back or a problem is read with the field it is about. */
+    box.setAttribute("aria-describedby", "hl-ask-status hl-ask-hint");
+    var boxLabel = el("label", "fld", "What would you like to change?");
+    boxLabel.setAttribute("for", box.id);
+    var HINT = "You can type or use your phone's microphone key.";
+    var hint = el("p", "help", HINT);
+    hint.id = "hl-ask-hint";
+    var count = el("p", "help");
+    var live = el("div", "sr");
+    live.setAttribute("aria-live", "polite");
+    var status = el("div", "askstatus");
+    status.id = "hl-ask-status";
+    status.setAttribute("role", "status");
+    var level = 0;
+    var sendUs = null;
+    var busy = false;
+    var sendBtn = button("Send", "primary", function () { send(); });
+    /* Also here (build 6, D5): the typed words can go to Huston Logic instead, through the sheet's own request route. */
+    var sendReq = button("Send this to Huston Logic", "", function () { sendToUs(); });
+    var acts = el("div", "acts");
+    acts.appendChild(sendBtn);
+    acts.appendChild(sendReq);
+    /* The say-back, the big view and the partial message (build 9): one block under the status line, in place of the acts. */
+    var sayBox = el("div", "sayback");
+    sayBox.hidden = true;
+    var sayUp = false;
+    var buildShort = false;
+    var alive = function () { return ask.cur === token && sh.open; };
+    /* A busy or spent Send keeps focus and says why (aria-disabled), instead of dropping focus as a disabled button does. */
+    function sendOff(off) {
+      if (off) { sendBtn.setAttribute("aria-disabled", "true"); sendBtn.setAttribute("aria-describedby", "hl-ask-status"); }
+      else { sendBtn.removeAttribute("aria-disabled"); sendBtn.removeAttribute("aria-describedby"); }
+    }
+    function show(lines, problems) {
+      clear(status);
+      lines.forEach(function (line) { if (line) status.appendChild(el("p", "", line)); });
+      if (problems && problems.length) {
+        var ul = el("ul", "");
+        problems.forEach(function (p) { ul.appendChild(el("li", "", p)); });
+        status.appendChild(ul);
+      }
+    }
+    /* While a say-back is shown the words are read-only, and the hint (which describes the box) says what to do. */
+    function lock(on) {
+      box.readOnly = on;
+      hint.textContent = on ? "Build, change or cancel this ask first." : HINT;
+    }
+    function updateCount() {
+      var n = box.value.length;
+      count.textContent = n >= max * 0.8 ? n + " of " + max : "";
+      var now = n >= max ? 2 : n >= max * 0.8 ? 1 : 0;
+      if (now > level) {
+        live.textContent = "";
+        live.textContent = now === 2 ? "That's the most you can ask at once." : n + " of " + max + " characters.";
+      }
+      level = now;
+    }
+    box.addEventListener("input", function () { box.removeAttribute("aria-invalid"); updateCount(); });
+
+    function forget() {
+      sayUp = false;
+      api("POST", "/owner/edit/ask/cancel", {}).catch(function () {});
+    }
+    function sayLines(head, lines) {
+      clear(sayBox);
+      var h = el("p", "sayhead", head);
+      h.setAttribute("tabindex", "-1");
+      sayBox.appendChild(h);
+      var ul = el("ul", "");
+      (lines || []).forEach(function (line) { ul.appendChild(el("li", "", line)); });
+      sayBox.appendChild(ul);
+      return h;
+    }
+    function showActs() {
+      lock(false);
+      sayUp = false;
+      sayBox.hidden = true;
+      acts.hidden = false;
+      box.focus();
+    }
+    /* A medium ask: said back with its price; nothing more is spent until Build. */
+    function showSay(res) {
+      var head = sayLines("Here is what I think you want:", res.understood);
+      var cost = res.cost || 5;
+      var more = cost - 1;
+      var credits = res.credits || ask.credits;
+      var left = credits ? Math.min(credits.left, credits.dailyLeft) : more;
+      buildShort = left < more;
+      sayBox.appendChild(el("p", "", "This uses " + cost + " of your credits. Build it?"));
+      var buildBtn = button("Build", "primary", function () { doBuild(buildBtn); });
+      var row = el("div", "acts");
+      row.appendChild(buildBtn);
+      row.appendChild(button("Change my ask", "", function () { forget(); showActs(); }));
+      row.appendChild(button("Cancel", "", function () { forget(); closeSheet({}); }));
+      if (buildShort) {
+        var why = el("p", "help", "Build needs " + more + " more asks, and you have " + left + " left.");
+        why.id = "hl-ask-short";
+        sayBox.appendChild(why);
+        buildBtn.setAttribute("aria-disabled", "true");
+        buildBtn.setAttribute("aria-describedby", "hl-ask-short");
+      }
+      sayBox.appendChild(row);
+      sayBox.hidden = false;
+      acts.hidden = true;
+      sayUp = true;
+      lock(true);
+      head.focus();
+    }
+    function doBuild(buildBtn) {
+      if (busy || buildShort) return;
+      busy = true;
+      buildBtn.setAttribute("aria-disabled", "true");
+      show(["Building your changes..."]);
+      api("POST", "/owner/edit/ask/build", {}).then(function (res) {
+        busy = false;
+        buildBtn.removeAttribute("aria-disabled");
+        onBuilt(res, buildBtn);
+      }).catch(function (err) {
+        busy = false;
+        buildBtn.removeAttribute("aria-disabled");
+        if (isSignin(err)) { closeSheet({ noFocus: true }); signedOut(); } else if (alive()) { show([NETWORK]); buildBtn.focus(); }
+      });
+    }
+    function onBuilt(res, buildBtn) {
+      if (res.credits) { ask.credits = res.credits; askRender(); }
+      var open = alive();
+      var landed = (res.changed ? res.changed.length : 0) + (res.did ? res.did.length : 0);
+      if (res.outcome === "done") {
+        if (landed > 0) ask.last = { count: res.count || landed };
+        askRender();
+        if (open) closeSheet({});
+        askRefresh(function () { announce(res.message); });
+        return;
+      }
+      if (res.outcome === "partial") {
+        ask.last = { count: res.count || landed || 1 };
+        askRender();
+        sayBox.hidden = true;
+        sayUp = false;
+        askRefresh(function () {
+          if (!alive()) return;
+          show(["Done: " + plural(landed, "change") + ", not yet published.", res.message], res.notDone);
+          acts.hidden = true;
+          var fin = button("Done", "primary", function () { closeSheet({}); });
+          clear(sayBox);
+          sayBox.appendChild(fin);
+          sayBox.hidden = false;
+          fin.focus();
+        });
+        return;
+      }
+      if (!open) return;
+      /* A plan that landed nothing, or a say-back that has run out, ends here: the next Send starts a new ask. */
+      if (res.outcome === "refused") {
+        show([res.message], res.problems);
+        showActs();
+        return;
+      }
+      show([res.message || "That did not work. Try again."]);
+      if (res.outcome === "no-credits") { buildShort = true; buildBtn.setAttribute("aria-disabled", "true"); }
+      buildBtn.focus();
+    }
+    /* A big ask, or one for Huston Logic: said back, then sent as a write-up. */
+    function showBig(res) {
+      var head = sayLines("Here is what I think you want:", res.understood);
+      if (res.needs) sayBox.appendChild(el("p", "", res.needs));
+      sayBox.appendChild(el("p", "", res.message || "This needs Huston Logic to build."));
+      var sending = false;
+      var sendBig = button("Send this to Huston Logic", "primary", function () {
+        if (sending) return;
+        sending = true;
+        sendBig.setAttribute("aria-disabled", "true");
+        api("POST", "/owner/edit/ask/send", {}).then(function (r) {
+          sending = false;
+          if (r.ok) { lock(false); sayBox.hidden = true; sayUp = false; acts.hidden = false; box.value = ""; updateCount(); box.focus(); } else sendBig.removeAttribute("aria-disabled");
+          show([r.message || (r.ok ? "Sent." : "That could not be sent. Try again.")]);
+        }).catch(function (err) {
+          sending = false;
+          sendBig.removeAttribute("aria-disabled");
+          if (isSignin(err)) { closeSheet({ noFocus: true }); signedOut(); } else show([NETWORK]);
+        });
+      });
+      var row = el("div", "acts");
+      row.appendChild(sendBig);
+      row.appendChild(button("Change my ask", "", function () { forget(); showActs(); }));
+      sayBox.appendChild(row);
+      sayBox.hidden = false;
+      acts.hidden = true;
+      sayUp = true;
+      lock(true);
+      head.focus();
+    }
+    function removeSendUs() {
+      if (sendUs) sendUs.remove();
+      sendUs = null;
+    }
+    function onAnswer(res) {
+      if (res.credits) { ask.credits = res.credits; askRender(); }
+      var open = alive();
+      if (res.outcome === "done") {
+        var n = res.changed ? res.changed.length : 0;
+        ask.answering = false;
+        if (n > 0 || res.layout) ask.last = { count: n > 0 ? n : 1 };
+        askRender();
+        if (open) closeSheet({});
+        askRefresh(function () { announce(n > 0 ? "Done: " + plural(n, "change") + ", not yet published." : res.message); });
+        return;
+      }
+      /* The question back has run out (it is kept 15 minutes): the next Send starts a new ask. */
+      if (res.outcome === "refused" && ask.answering && !(res.problems && res.problems.length)) {
+        ask.answering = false;
+        boxLabel.textContent = "What would you like to change?";
+      }
+      if (!open) return;
+      if (res.outcome === "say-back") { show([]); showSay(res); return; }
+      if (res.outcome === "big") { show([]); showBig(res); return; }
+      ask.spent = res.outcome === "no-credits";
+      sendOff(ask.spent);
+      var focusOn = box;
+      if (res.outcome === "question") {
+        ask.answering = true;
+        boxLabel.textContent = "Your answer";
+        box.value = "";
+        updateCount();
+        show([res.question || res.message]);
+      } else if (res.outcome === "needs-us") {
+        show(["That needs something Edit mode can't do yet.", res.reason || res.message]);
+        var sending = false;
+        sendUs = button("Send to Huston Logic", "sendus", function () {
+          if (sending) return;
+          sending = true;
+          sendUs.setAttribute("aria-disabled", "true");
+          api("POST", "/owner/edit/ask/send", {}).then(function (r) {
+            sending = false;
+            if (r.ok) { box.focus(); removeSendUs(); } else sendUs.removeAttribute("aria-disabled");
+            show([r.message || (r.ok ? "Sent." : "That could not be sent. Try again.")]);
+          }).catch(function (err) {
+            sending = false;
+            if (sendUs) sendUs.removeAttribute("aria-disabled");
+            if (isSignin(err)) { closeSheet({ noFocus: true }); signedOut(); } else show([NETWORK]);
+          });
+        });
+        sendUs.setAttribute("aria-describedby", "hl-ask-status");
+        /* Right under the reason it acts on, before Send. */
+        status.parentNode.insertBefore(sendUs, status.nextSibling);
+        focusOn = sendUs;
+      } else if (res.outcome === "refused") {
+        show([res.message], res.problems);
+      } else {
+        show([res.message || "That did not work. Try again."]);
+      }
+      focusOn.focus();
+    }
+    function sendToUs() {
+      var text = box.value.trim();
+      if (busy) return;
+      if (text.length < 1) { show(["Type what you need first."]); box.setAttribute("aria-invalid", "true"); box.focus(); return; }
+      busy = true;
+      sendReq.setAttribute("aria-disabled", "true");
+      show(["Sending"]);
+      sendRequest(text.slice(0, 1000), sh.ctx ? whatOf(sh.ctx) : "").then(function (res) {
+        busy = false;
+        sendReq.removeAttribute("aria-disabled");
+        if (res && res.ok) { box.value = ""; updateCount(); }
+        show([(res && (res.message || words(res.problems))) || "That could not be sent. Try again."]);
+      }).catch(function (err) {
+        busy = false;
+        sendReq.removeAttribute("aria-disabled");
+        if (isSignin(err)) { closeSheet({ noFocus: true }); signedOut(); } else if (alive()) { show([NETWORK]); box.focus(); }
+      });
+    }
+    function send() {
+      var text = box.value.trim();
+      if (busy || ask.spent) return;
+      if (text.length < 2) { show(["Type what you would like to change first."]); box.setAttribute("aria-invalid", "true"); box.focus(); return; }
+      removeSendUs();
+      busy = true;
+      sendOff(true);
+      show(["Working on it"]);
+      var body = { page: pagePath, block: aim.block, ask: text, answering: ask.answering };
+      api("POST", "/owner/edit/ask", body).then(function (res) {
+        busy = false;
+        sendOff(false);
+        onAnswer(res);
+      }).catch(function (err) {
+        busy = false;
+        sendOff(false);
+        if (isSignin(err)) { closeSheet({ noFocus: true }); signedOut(); } else if (alive()) { show([NETWORK]); box.focus(); }
+      });
+    }
+    var title = aim.block === null && aim.text.indexOf("whole page") >= 0 ? "Change this page" : aim.text === "About: this section" ? "Change this section" : "Something else";
+    return {
+      id: "ask",
+      title: title,
+      sub: aim.text,
+      nodes: [boxLabel, box, hint, count, live, status, sayBox, acts].concat(EXTRA.nodes()),
+      focus: box,
+      onLeave: function () {
+        if (sayUp) forget();
+        if (ask.cur === token) ask.cur = null;
+        ask.answering = false;
+        ask.spent = false;
+      }
+    };
+  }
+
+  /* After the AI changed the draft, or the last ask was dropped: read the draft again and paint the page. */
+  /* The editor's own refresh: the words, and the sections an ask added, moved or removed. */
+  function askRefresh(then) {
+    if (showBefore) toggleBefore();
+    loadPieces().then(refresh).then(function () { if (then) then(); }).catch(function (err) { failed(err); });
+  }
+  function dropLast() {
+    if (ask.dropping) return;
+    say("");
+    ask.dropping = true;
+    ui.drop.setAttribute("aria-disabled", "true");
+    api("POST", "/owner/edit/ask/drop", {}).then(function (res) {
+      ask.dropping = false;
+      ui.drop.removeAttribute("aria-disabled");
+      if (!res.ok) { say(res.message); return; }
+      ui.heading.focus();
+      ask.last = null;
+      askRender();
+      askRefresh(function () { say(res.message, true); });
+    }).catch(function (err) {
+      ask.dropping = false;
+      ui.drop.removeAttribute("aria-disabled");
+      failed(err);
+    });
+  }
+
+`;

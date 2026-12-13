@@ -1,5 +1,6 @@
 // The catalog: types, limits and the few paths every part of it shares (docs/superpowers/specs/2026-11-27-catalog-and-quotes-design.md,
 // R1 to R6). Import-free, so the build, the browser, Node scripts and the Worker all load it.
+import { CONTACT_PATH } from "../blocks/schema.ts";
 
 export const CURRENCIES = ["USD", "CAD", "GBP", "EUR", "AUD", "NZD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -55,7 +56,7 @@ export const PRICING_PATH = "src/content/pricing.json";
 /** The block type of the gallery. */
 export const CATALOG_BLOCK = "catalog";
 /** Pages that may never hold the gallery. */
-export const CATALOG_FORBIDDEN_PATHS = ["/", "/blog", "/contact"] as const;
+export const CATALOG_FORBIDDEN_PATHS: readonly string[] = ["/", "/blog", CONTACT_PATH];
 
 export type CatalogFilter = { id: string; name: string; values: { id: string; label: string }[] };
 export type CatalogSettings = { itemWord: { singular: string; plural: string }; filters: CatalogFilter[]; /** Budget limits for the budget filter, ascending whole currency amounts. */ budgets?: number[]; /** The most rings a cart holds (1 to 20). */ cartMax?: number };

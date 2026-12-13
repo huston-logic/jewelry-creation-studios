@@ -1,3 +1,4 @@
+import type { FieldMark } from "@/edit-mode/markers";
 import { ArrowLabel } from "./Arrow";
 import { HlLink } from "./HlLink";
 
@@ -9,6 +10,8 @@ type ButtonProps = {
   /** White on a photo or a dark band, black everywhere else. */
   tone?: "ink" | "paper";
   className?: string;
+  /** Edit mode mark for the label: it lands on the label text, never on the arrow. */
+  mark?: FieldMark;
 };
 
 const TONES = {
@@ -17,14 +20,14 @@ const TONES = {
 } as const;
 
 /** Primary button (§7.10): solid, square, uppercase, 54px tall. Hover and focus draw an underline; no color change. */
-export function Button({ href, children, fullWidthOnMobile = false, tone = "ink", className = "" }: ButtonProps) {
+export function Button({ href, children, fullWidthOnMobile = false, tone = "ink", className = "", mark }: ButtonProps) {
   const width = fullWidthOnMobile ? "w-full md:w-auto" : "";
   return (
     <HlLink
       href={href}
       className={`inline-flex min-h-13.5 items-center justify-center rounded-btn px-7.5 py-3 text-center font-ui text-btn font-semibold ${TONES[tone]} ${width} ${className}`}
     >
-      <ArrowLabel>{children}</ArrowLabel>
+      <ArrowLabel mark={mark}>{children}</ArrowLabel>
     </HlLink>
   );
 }
