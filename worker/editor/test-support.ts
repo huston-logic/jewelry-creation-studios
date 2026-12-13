@@ -100,7 +100,8 @@ export class FakeAssets implements AssetsLike {
 }
 
 /** The template's own seed files, copied into fixtures/template so these tests do not follow whichever client site the code is in. */
-const REPO = new URL("fixtures/template/", import.meta.url);
+// Built from the working directory, not import.meta, because Playwright loads this file too (it cannot read import.meta).
+const REPO = pathToFileURL(`${process.cwd()}/worker/editor/fixtures/template/`);
 const template = (path: string): string => readFileSync(new URL(path, REPO), "utf8");
 
 /** The template's settings files and example items, from fixtures/template. Posts are left out (see blogFiles). */
