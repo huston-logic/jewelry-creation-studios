@@ -33,29 +33,600 @@ To check, the owner asks "is it live yet?" The AI asks the Worker, which answers
 
 The first time a change is seen live, the Worker stores the time. Later answers say "live N minutes after your yes".
 
+## Edit mode
+
+Edit mode lets the owner change the site by tapping it. The owner taps a piece of text or a photo, changes it, and sees the change on the page before it goes live. Tapping does not use AI. An optional ask box does: the owner types what they want, and an AI makes the edits (see "The ask box" below). Edits from either way run the same checks, show the same change list, publish the same way and have the same undo as a chat change. Edit mode is off until Huston Logic turns it on for the site (see "Set it up on one site" below). A visitor with no account can also try Edit mode in a demo, where nothing is saved (see "Try-it mode" below).
+
+### The rule: empower and warn
+
+Grant decided this rule on 12 December 2026. The editor lets an owner change anything they can follow simple instructions for. Where a change is risky, the editor warns plainly. The owner can always send a request to Huston Logic with **Send this to Huston Logic**. A limit stays only where it costs AI money, protects visitors (contrast, which is how far apart the text and background colors are, accessibility, and a page that would break) or protects security.
+
+In build 7 this means:
+
+- The logo is changed by tapping **Style**, then **Logo**. The owner no longer has to ask for it.
+- A picked font shows on the page at once.
+- Approved colors come first. Any other color can be used, with a warning.
+- The contrast check stays the one hard stop. A color that is hard to read is not used, and the screen offers the nearest readable shade.
+- Previews have no limit an owner can reach.
+- The search text fields say why they have their limits.
+
+Every limit that stays, and why, is in the table in `docs/superpowers/specs/2026-12-12-edit-mode-build-7-design.md` (section R1).
+
+### What it does
+
+- The owner opens their own site in Edit mode. They tap a piece of text and type over it, or tap a photo and swap it.
+- The change shows on the page, marked as unpublished. **Show before** shows the published words and photos; press it again to see the changes.
+- The owner publishes with one button. Nothing goes live before that.
+- Unpublished changes are saved on the site, for that owner. They survive closing the browser or changing device. A draft is kept for 30 days after the last change.
+- A bar sits at the bottom of the page. It holds **Editing**, the number of unpublished changes, **Show before**, **Review and publish**, **Discard**, **Exit** and **Undo last change**. With the ask box on, it also holds **Drop last ask**. **Exit** leaves Edit mode on that device. **Undo last change** shows when nothing is waiting to be published.
+- **Undo and Redo** step through the unpublished changes, one at a time, in order. Each button names its step: "Undo: headline on Home", "Redo: moved Reviews up". They show once there is a step to undo or redo. A new change clears Redo. The history is kept on the site with the draft, for up to 40 steps each way (the oldest drops). **Review and publish** and **Discard** (all) clear it. A step is refused, and the history cleared, if the page changed since (a published change, another device): "That step can't be undone now: the page changed since." An ask is one step, whatever it changes. In the demo the same history lives in the tab.
+- The count in the bar ("3 unpublished changes") is a button. It opens **Your changes** in the sheet: one row per change, newest first, in plain words ("Headline: Fresh bread daily", "Moved section: Reviews", "New page: Pricing") with the page each is on. A row is a link: on that page it scrolls the changed thing into view and outlines it until the next tap or key. Each row has **Take back**, which reverses only that change (a moved section goes back where it was). It is one Undo step. With no changes, the count is only words. **Review and publish** shows the same rows, drawn by the same code, above the old and new words, without Take back.
+- Three ways back, in order of how much they undo: **Undo** and **Redo** step through your unpublished changes in order. A take-back bar (a look's **Take it back**, **Drop last ask**) reverses one look or one ask, even after other changes. **Undo last change** takes back something already live, through a new publish.
+- Tapping anything on the page opens a sheet (a panel that slides up from the bottom of the screen). The sheet is for that one thing. It opens on big tiles, one word each: the thing you tapped (**Text**, **Image** or **Button**), then **Section**, **Switch page**, **New**, **Files**, **Style** and **Business**. Each tile opens its own screen. See "How the owner uses it" below.
+
+### How the owner uses it
+
+1. Open `https://[[Site domain]]/owner` and sign in with the email code. Choose **Edit this site**. The first time, a hint says "Tap anything to change it."
+2. Tap anything on the page. One sheet slides up from the bottom. Its small heading names what you tapped: "Headline", "Paragraph", "Button", "Question", "Answer", "Photo", "Phone number", "Email address", "Address line", "Hours note", "Post title", "Summary" or "Words". When nothing you can change was tapped, the heading says "Edit" and one plain line says why.
+3. The first screen shows big tiles, one word each. The thing you tapped comes first, as **Text**, **Image** or **Button**. Below it, two to a row, are **Section** (only when you tapped inside a section), **Switch page**, **New**, **Files**, **Style** and **Business**. At the bottom is **Ask for something else**, when the ask box is on. A thing that cannot change has no tile. The sheet says why, and its bottom row is **Send this to Huston Logic**.
+4. Each tile opens its own screen in the same sheet. Every screen has a **Back** arrow, which always returns you to the tiles, the screen's name and **Close**. The sheet never goes deeper than two levels. Screens slide in from the right. With reduced motion on, they appear at once.
+5. For words, the **Text** screen shows **Change the words**. With the ask box on, it also shows suggestions: **Shorter**, **Friendlier**, **Punchier** or **Fix typos** (the set fits what you tapped: a headline, a button or other words). Each gives a few choices, usually two or three. Pick one to put it on the page. It is not published until you publish it. **Rewrite it for me** opens the ask box, aimed at the section of what you tapped. With the ask box off, or out of credits, **Text** opens the words at once, with no screen in between.
+6. To change words, choose **Change the words**. On a phone or tablet, a card opens at the top of the screen. It holds the words, a counter, **Bold**, **Done** and **Cancel**. The page shows your change underneath while you type. To make words bold, select them and press **Bold**. The site wraps them in two stars (`**`) and shows them in bold. Press **Done** to keep the change, or **Cancel** to drop it. On a computer with a keyboard, you type in place, as before: Enter or **Done** keeps the change, and Escape or **Cancel** drops it.
+7. For a photo, the **Image** screen shows **Take or choose a photo** (it opens the file chooser at once), **Pick from your files** (a photo you added earlier; see Files below), **Choose what shows** (middle, top, bottom, left or right, when the photo is cropped) and **Change its description**. A description is required. Write what the photo shows.
+8. For a button, the **Button** screen shows **Change the words** and **Change where it goes**. Under **Change where it goes**, tap one of this site's pages, or type a web address that starts with `https://`. The screen shows where the button goes now.
+9. For **Section**, the screen shows **Move up**, **Move down**, **Remove** and **Ask for a change to this section**. When you tapped something inside an item of a list (a question, a step, a photo of a gallery), it also shows **Take out this item**. A move or removal that is not allowed stays on the screen, turned off, and says why.
+10. For **Switch page**, **Your pages** lists every live page and each new page you have started, one row each. The page you are on is marked and is not a link. A row goes to that page with Edit mode on and your unpublished changes kept. Under **This page** are three fields on one form screen: **Name in the menu** (when the page is in the menu), **Title for search** and **Description for search**. A menu name shows on every page, so the screen says: "This shows on every page. A change here changes them all."
+11. For **New**, **Section** opens the picker of this site's section designs. The new section goes after the section you tapped. If you did not tap a section, it goes after the last section that is not a closing one. **Page** opens the new-page form: a page name, a title for search, a description for search, and whether to show the page in the menu. When the section you tapped has a list, **Item in this list** adds one more item to its end (see "Files and list items" below).
+12. For **Style**, the screen starts with the line "This shows on every page. A change here changes them all." Then comes **Looks**. A look is the brand color, the accent color and the three fonts (headings, body and accent), chosen together. **Your look now** comes first. Under it are three or four looks made from the site's approved colors and font list. Each one is drawn as a small picture of real page parts: a heading, a paragraph and a button. One tap shows the whole site in that look at once, on every page, still unpublished. **Take it back** returns the site to the look it had before. **Ask for a new look** opens **Send this to Huston Logic**, with "A new look: " already written in. The rules for looks are in "Looks" below. Then **Brand color** and **Accent color** each show, in this order: **Approved colors**, marked "From your brand's style guide" (the brand's own color and the colors Huston Logic approved for it); then **Other colors**; then **Any color**, a color picker with **Use this color**. A color shows on the page at once. A color that is not one of the approved ones shows one warning: "This color isn't one of your brand's approved colors. It moves your site away from your brand, and it changes every page." A color that is hard to read is marked **Hard to read** and is not used. The screen says why, and offers one button, **Use <color> instead**, for the nearest readable shade. Then the three fonts, **Headings**, **Body** and **Accent**, each open the site's list of fonts for that role. A picked font shows on the page at once. **Logo** opens the Logo screen (step 13). On a site with a fixed brand, the screen says "Your brand is set by Huston Logic." and offers the ask row, as on every screen. A brand change needs a preview before it can be published (see "Brand guardrails" below).
+13. For **Logo**, the screen shows the logo as it is now, or "Your business name, as text" when no logo is set. Under it are short tips, **Choose a logo file**, a description box (filled in with your business name) and **Use this logo**. When a logo is set, **Use my business name instead** is there too. The tips, in plain words:
+   - An SVG (a drawing file made of shapes) is the best kind of logo file. But an SVG can carry hidden code, so this site never takes one from an upload. Send it to Huston Logic with the button on the screen, and they add it.
+   - To change the logo yourself now, use a PNG (a picture file) with a clear background. JPEG and WebP work too.
+   - Wide and short works best, like a sign: at least 160 by 80 pixels. About 600 by 200 is best. The logo shows 40 pixels tall at the top of every page.
+   - Two versions help. One has your business name (upload it here). The other has only the mark, for the small icon in the browser tab (send it to Huston Logic).
+
+   Each check that fails says what is wrong and how to fix it. The checks are: an SVG, a file that is not a picture, a PDF, a file too big, too small, taller than it is wide, more than 6 times wider than it is tall, and a description that is missing. The new logo shows at the top and bottom of the page at once. It is a brand change, so it needs a preview before it can be published.
+14. For **Business**, the screen has two parts, **Facts** and **Voice**. Facts are the details of your business: its name, phone, email, address, service area, opening hours, hours note and social links. Voice is how the site should sound. Both parts are described in "Business: facts and voice" below. Press **Save facts** or **Save voice** to keep what you changed. Each field that changes is one unpublished change, and the screen says "Saved, not published."
+15. On a keyboard, press Tab to a text or photo, then press Enter to open its sheet. Each section also has a hidden button, "Section 2 of 6: ...", that shows when you Tab to it.
+16. A tap on something that cannot change still opens the sheet and says why in one line. Close the sheet with **Close**, a swipe down, the browser's Back (on an iPhone, swipe in from the left edge), or Escape.
+17. Every screen ends with an ask row. **Ask for something else** opens the ask box when it is on. **Send this to Huston Logic** is on every screen, with or without the ask box. It opens a box of 1 to 1,000 characters and one button. You can send 5 requests a day. After that the screen says, "You've sent 5 requests to Huston Logic today. Send more tomorrow."
+18. Press **Review and publish**. The change list shows the old and new words. A change to something that shows on every page adds one line above the list: "Shows on every page: <labels>." Read it, then press **Publish** only if it is right.
+19. The bar shows **checking**, then **going live**, then **live**. These are the same status words a chat change uses. When a change reaches live, the bar shows a short "Live! Change N is on your site." message. If a check fails, the bar shows **stuck**. The owner page says which check failed.
+20. To take back the last change, press **Undo last change**. It shows its own change list. Press **Publish** to confirm it, as for any change.
+20a. To step back through changes you have not published, press **Undo** (and **Redo** to go forward again). To see everything waiting, press the count in the bar; **Take back** on a row reverses just that change. To take back the last change that is already live, press **Undo last change**.
+
+### What it can change
+
+Edit mode can change:
+
+- Text in a section, such as a heading, a paragraph, a question or an answer.
+- The words on a button, and where it goes: one of this site's pages, or a web address.
+- A photo in a section: the photo itself, its description, and which part is kept when it is cropped.
+- On a blog post's own page: the post's title, its summary (the line under the title) and its photo.
+- A team member's photo, where the team section shows it.
+- A page's name in the menu, and its title and description for search.
+- The brand color and the accent color, and the three fonts (headings, body and accent) from the list the site offers. A color or a font shows on the page at once.
+- A look: the brand color, the accent color and the three fonts, changed together from the looks the site offers. See "Looks" below.
+- The logo, in the header and footer. Tap **Style**, then **Logo**.
+- The business name, in the header when there is no logo, and in the footer.
+- A testimonial's words: the quote, the name, the role and the business.
+- A video's title and caption.
+- An episode's title and summary.
+- A team member's name, role and bio.
+- Sections on a page: add, move and remove them, and make a new page. See "Sections and new pages" below.
+- Items in a list inside a section, such as the questions of a FAQ, steps, highlights or the photos of a gallery: add one, take one out, take it back. See "Files and list items" below.
+- Photos and files you add: the **Files** tile keeps them, and **Pick from your files** puts a photo on the page.
+- Business details, where the site shows them: the phone number and email address (in the footer and in a business details section), each address line, and the hours note. Changing the words of a phone number or email keeps its link right: the link is made from the new words when the change is published. On the page you are editing, only the words change until then.
+- On the **Business** screen: the opening hours (each day's open and close times, or closed), the social links, the service area and the address lines. Opening hours show on the page at once, where the business details section shows them. Social links show in the footer once published. The service area shows on no page yet. See "Business: facts and voice" below.
+- The voice: how the AI writes for you. It is set on the **Business** screen, under **Voice**, and it is shown on no page.
+- An optional line can be emptied: delete all its words and save. The line then shows "This line will be removed" until the change is published, and it is still tappable, so the owner can type the words back (typing the original words, or **Discard**, puts it back as it was). Published, the line is removed from the page. A line that is already gone cannot be tapped, so it is added back by chat.
+
+- Collection items (build 9): add a post, a team member, a video or an episode, and take one out (a testimonial can be taken out, never added). See "Collection items, designs and addresses" below.
+- A section's design: pick another of the designs its block lists, on the **Section** screen.
+- A video's or an episode's address, on the **Section** screen of a tapped video or episode.
+
+Edit mode does not change these. Ask by chat for them, or wait for a later build:
+
+- A post's date and body (a new post starts with the first paragraph you type; the rest is a chat task).
+- Adding a testimonial: it needs the client's written approval first.
+- Lists inside the sections of a new page that is not published yet (publish the page first, then add to its lists).
+- Removing a required line: a title, a heading or a phone number cannot be saved empty.
+
+### Collection items, designs and addresses
+
+Build 9, PR 3. All of it goes through the editor's existing operations (`add_item`, `set_item_status`, `set`), so nothing new can reach the site.
+
+- **Add.** On a section that shows a collection (a team, a list of posts, videos or episodes), **New** offers **Add a team member** (or post, video, episode). It opens a short form with only what the collection needs: a team member's name and role; a video's or episode's title and address; a post's title, summary and first paragraph. Nothing is invented: the date is today's, a team member's place is after the last one, and the slug (the item's file name and address) is made from the title or name, with a number added if it is taken. The item is a draft change until publish: it is one change in the count, one step of Undo and a row in the change list ("Added team member: Bea Cole") with **Take back**. It becomes an `add_item` with status `live`, so it shows once published. The page does not show it before then.
+- **Take out.** Tap something inside an item, open **Section**, and **Take out this team member**. It is one change and one Undo step, with **Take back** in the change list. On publish it is a `set_item_status` to `archived`: the item's file stays and can be restored; nothing is deleted. Taking out an item you only just added removes it from the draft.
+- **Testimonials are never added here.** The **Add a testimonial** row is shown but cannot be used and says: "New reviews need the client's written OK first. Send this to Huston Logic." with a **Send this to Huston Logic** row beside it. A testimonial can be taken out.
+- **Caps.** One publish holds at most 10 items (added, taken out or changed); the 11th is refused with a plain sentence. Added and taken-out items count with the other changes toward the 40.
+- **Addresses.** A video's or episode's address is judged by the rules in `src/blocks/embeds.ts`, in the owner's editor (the Worker) and in the demo (`window.HLItems`, flattened from the same file by `scripts/brand-judge.mjs`). Only YouTube and Vimeo for videos, Spotify and Apple Podcasts for episodes. Another address is refused in plain words with an example. On **Section**, a tapped video or episode has **Change the video address** (or episode address). The change is an ordinary `set` on the item's `/url`.
+- **Design.** On **Section**, **Design** lists the designs the block's definition offers, each drawn with the site's own look, and marks the one on the page. Picking one is a `set` on `/blocks/<n>/variant`; picking the design it already has is no change. The static page cannot show another design before it is published (the design is part of how the page is built), so the sheet says so and the change shows after you publish. In the demo the design is kept in the tab. A section you added yourself keeps the design you picked when you added it.
+- **In the demo,** adding, taking out and the address are kept in the tab only, with the same forms and words. A collection item is found on the page by its mark; the demo's file names the sections that show a collection.
+
+### Limits
+
+- Each text box has the length limit of its section. A counter appears at 80% of the limit.
+- A page's title for search is 1 to 60 characters, and its description for search is 50 to 160 characters. Search results show about 60 characters of a title and about 160 of a description. A longer one gets cut off. A description under 50 characters does not tell searchers enough about the page. The screen says why when a length is refused.
+- A color, font or logo change needs a preview link, set up on the site as it is for a chat change. The review shows the preview link first.
+- **Send this to Huston Logic** sends up to 5 requests a day.
+- Text is plain text. The only formatting is **bold**. Line breaks are not allowed, and pasted formatting is removed.
+- A required text box cannot be saved empty. An optional one can (see above).
+- A document change (a post, a team photo, the business details) or an item added or taken out counts toward the 40 changes but not toward the 5 pages; one publish can hold up to 10 items.
+- One publish holds up to 40 changes on up to 5 pages.
+- Only one change can be on its way at a time. A new publish is refused until the first change is live or stopped.
+- Edit mode counts toward the same daily limit as chat (`editor.dailyChangeLimit`, 10 a day by default).
+- Photos need uploads to be set up (see "Set up uploads on one site" below). Without uploads, the **Image** screen offers the description only.
+- A photo description is required. It can be up to 200 characters.
+
+### Set it up on one site
+
+Edit mode needs the editor. Do steps a to g in "Set up the editor on one site" first. To use photos, also do steps h to l in "Set up uploads on one site". Then:
+
+1. Open `site.config.ts` and set `editor.editMode.enabled` to `true`.
+2. Run `npm run check:config`. It refuses Edit mode while the editor is off.
+3. Open a pull request, and merge it once its checks pass.
+
+For tapping, nothing else is needed. There is no new secret and no new binding, and `wrangler.jsonc` does not change. There is no new Access application either: the Edit mode routes are under `/owner`, which Access already covers. The optional ask box is the one exception: it adds one secret, `ANTHROPIC_API_KEY`, and its setup is in "The ask box" below.
+
+### What visitors get
+
+- **With Edit mode off**, a production build (the live site) carries nothing for it. Visitors get the same page as before.
+- **With Edit mode on**, each page carries a small loader script of about 150 bytes, and field markers. A marker is an attribute: a small label in the page's HTML that tells the editor which text or photo it is. Markers do not change how the page looks.
+- The loader does nothing for a visitor. It loads the editor only when the browser holds the Edit mode cookie, which the owner gets by choosing **Edit this site**. The editor's script comes from `/owner/edit/editor.js`, behind the owner's sign-in. Visitors cannot load it.
+- Previews and CI builds always carry the markers and the loader, as they carry drafts. The accessibility and Lighthouse checks run with them.
+- Build 5 changes only the editor's own files, which only the signed-in owner (or the demo tab) loads. The editor's script grew from about 72 KB to 114 KB (20 KB to 31 KB compressed), or 123 KB (33 KB compressed) with the ask box; the demo's script from about 109 KB to 152 KB (41 KB compressed). Visitors never load either.
+- Build 6 changes only the editor's own files, which only the signed-in owner (or the demo tab) loads. Visitors never load them. Sizes: the editor's script grew from about 118 KB to 169 KB (32 KB to 44 KB compressed), or 127 KB to 179 KB (34 KB to 47 KB compressed) with the ask box; the demo's script from about 156 KB to 230 KB (41 KB to 60 KB compressed). Files and list items account for the last step of that growth (about 19 KB for the editor and 29 KB for the demo); the demo's page files also gain a short list of each block's lists. With Edit mode off, a production build is unchanged: every page is byte for byte the same as before.
+- Build 7 changes only the editor's own files. It also adds the editor-only font files: one per font on the site's list, about 480 KB in all. A build copies them to `/_edit-fonts/` only when it carries Edit mode or the demo. The editor loads only the one font that is picked, and visitors never load any of them. Sizes: the editor's script grew from about 165 KB to 184 KB (43 KB to 48 KB compressed); the demo's script from about 225 KB to 259 KB (58 KB to 68 KB compressed), which includes the color check it runs in the browser. One font file is 21 KB to 49 KB, and only a picked one loads. With Edit mode off, a production build is unchanged: every page and every script and style file is byte for byte the same.
+
+- Build 8 changes only the editor's own files, which only the signed-in owner (or the demo tab) loads. Visitors never load them. Sizes: the editor's script grew from about 189 KB to 196 KB (49 KB to 51 KB compressed), or 199 KB to 206 KB with the ask box; the demo's script from about 265 KB to 277 KB (70 KB to 73 KB compressed). With Edit mode off, a production build is unchanged: every page and every script and style file is byte for byte the same as on `main`.
+- Build 8, PR 2 (the Business screen, with facts and voice) changes only the editor's own files, which only the signed-in owner (or the demo tab) loads, and the edit marks on the opening hours, which load only with Edit mode on. Visitors never load the editor. Sizes: the editor's script grew from about 196 KB to 213 KB (51 KB to 56 KB compressed), or from 206 KB to 224 KB with the ask box; the demo's script from about 277 KB to 310 KB (73 KB to 81 KB compressed). With Edit mode off, a production build is unchanged: every page and every script and style file is byte for byte the same as on `main`.
+
+### Known limits
+
+- Access's sign-in ends after its set time. Then the editing tools stop loading, and the page stays as visitors see it. Open `https://[[Site domain]]/owner/edit` again to start a new session.
+- Each owner has their own unpublished changes. If two owners both edit, the first to publish wins. The other owner's review then fails, because the page has moved on.
+- A chat change made while an Edit mode draft is open can make some of the draft's edits out of date. The review says which text changed. Discard that edit and type it again.
+- Every current browser keeps the text box to plain text. An older browser may let more into the box, but the text is still read back as plain text.
+
+### Check it on a real phone
+
+The automatic browser tests cannot prove everything about the phone experience. Their browsers have no on-screen keyboard, no bottom address bar (the bar with the web address, which Safari can move to the bottom of the screen) and no bar above the keyboard. So a person checks these by hand on a real phone.
+
+On an iPhone in Safari, with the address bar at the bottom:
+
+1. Open a page with `?try-it` at the end of its address.
+2. Tap a headline. The sheet slides up with its tiles. The page stays visible, and the headline is outlined.
+3. Tap **Text**. With the ask box on, choose **Change the words**. The card is at the top. The cursor and the words are visible above the keyboard and its bar. The page shows the words just under the card while you type.
+4. Type until the counter passes 80%.
+5. Press **Bold**.
+6. Press **Done**.
+7. Open the card again and rotate the phone. The card stays at the top, and the words stay visible.
+8. Open a sheet and swipe it down. It closes.
+9. Open a sheet and swipe in from the left edge of the screen (Safari's Back). The sheet closes and the page stays open.
+10. Tap a photo, tap **Image**, and press **Take or choose a photo**. Choose a portrait photo from the camera roll. It shows in place.
+11. Tap a design image (one built into a section). The sheet says why it cannot change, and it offers **Send this to Huston Logic**. In the demo, it says nothing is sent.
+12. Tap something in a section, open **Section**, and press **Move down**. Then press **Back**. You are back at the tiles.
+13. Open **Switch page** and choose another page. Your count of unpublished changes is kept.
+14. Open **Style**, then **Brand color**. Tap an approved color, one under "From your brand's style guide". The color changes on the page at once.
+15. Tap a color under **Other colors**. The warning shows: "This color isn't one of your brand's approved colors." The color still changes the page.
+16. Tap the pale yellow swatch. It is marked **Hard to read** and is not used. The screen says why and shows **Use ... instead**. Tap that button to use the nearest readable shade.
+17. Go back to **Style**, open **Headings** and pick a font. The headings change at once.
+18. Open **Logo**. Choose a logo from the camera roll. It shows at the top of the page at once, and its description is filled in with your business name.
+19. Open **Logo** again. Choose a screenshot that is too small (under 160 by 80 pixels), or an SVG from **Files**. The screen shows why it cannot be used.
+20. Open **New** and press **Section**. The picker opens. The sheet is no taller than about half the screen, and a long screen scrolls inside it.
+21. Turn on VoiceOver (the iPhone's screen reader, which reads the screen aloud). Swipe across the tiles. Each one is read as a button with its one word. **Back** and **Close** are read too.
+22. Turn on reduced motion (Settings > Accessibility > Motion, a setting that turns off movement on screen). Open a screen. It appears without sliding.
+23. Open **Files** and press **Add a photo or file**. Choose a photo from the camera roll. It is listed as a thumbnail. Then add a PDF. It is listed by name.
+24. Tap a photo on the page, tap **Image**, and press **Pick from your files**. Tap the photo you added. It shows on the page, and its description is kept.
+25. Tap a question in a FAQ, open **New**, and press **Item in this list**. A copy shows at the end of the list with a dashed outline, and its first words are ready to change. Change them.
+26. Tap another question, open **Section**, and press **Take out this item**. The question folds into a bar. Press **Take back** and it unfolds.
+27. Open **Style**. **Looks** comes first, with **Your look now**, then a few looks. Each has its small picture. The names and pictures are readable at phone size.
+28. Tap a look. The page changes its colors and fonts at once. Open **Switch page** and go to another page. The look holds there too.
+29. Open **Style** and press **Take it back**. The page is back as it was.
+30. Turn on VoiceOver. Each look is read as a button with its name and its two fonts.
+31. Open **Business**. The sheet is no taller than about half the screen, and a long screen scrolls inside it. Tap a time box, such as Saturday's closing time. The phone's own time picker opens.
+32. Pick a new closing time for Saturday and press **Save facts**. Then open a page that has a business details section. The new hours show there at once.
+33. Under **Voice**, fill in **How it sounds, in three words** and one more part. Press **Save voice**. Open **Business** again and check that the words are still there.
+34. Turn on VoiceOver. Each day's **Open** checkbox and its two times are read with the day's name.
+
+Then repeat steps 1 to 34 with the address bar at the top. To move it there, go to Settings > Apps > Safari > Tabs > Single Tab.
+
+On Android, repeat steps 1 to 34 in Chrome, with the phone's Back button for step 9 and TalkBack for step 21.
+
+
+### Sections and new pages
+
+A section is one block of a page, such as a hero, a set of questions or a closing call to action. In Edit mode the owner can add a section, move it, remove it, and make a new page. Each change shows on the page before it is published.
+
+#### What it does
+
+- Tap empty space in a section, or anything in it that is not a word or photo, to open the sheet's tiles with **Section** among them. **Section** lists **Move up**, **Move down**, **Remove** and **Ask for a change to this section**.
+- **New**, then **Section**, adds a section. The new section goes after the section you tapped. If you did not tap a section, it goes after the last one that is not a closing section.
+- **Section** under **New** opens a picker. The picker lists this site's own section designs. Each one has its plain name, a short description and a picture of it, drawn in the site's own colors, fonts and style.
+- Press a design to add it. The new section shows with example words and photos, with a dashed outline and a small **New, not published** tag. Tap its words and photos to change them, as for any other text or photo.
+- A moved section appears in its new place, with a dotted outline and a small **Moved** tag.
+- **Remove** folds the section into a bar that says **Section removed, not published**. Press **Take back** to put it back in its place. Take back works until the change is published.
+- Some sections must stay on their page. These are the top section, the contact form on the contact page, the catalog on the catalog page and the list of posts on the blog page. Their **Remove** is turned off, and the button says why. **Move up** is turned off for the section under the top one, and **Move down** for the section that closes the page.
+- **New**, then **Page**, asks for four things: a page name, a title for search (up to 60 characters), a description for search (50 to 160 characters), and whether to show the page in the menu. The new page starts with a top section whose headline is the page name. Its address comes from the name: "Holiday hours" becomes `/holiday-hours`.
+- **Switch page**, then **Your pages**, lists the live pages and your new pages, one row each. A row goes to that page with your unpublished changes kept.
+
+#### Limits
+
+- Each added, moved or removed section counts as one change. Each new page counts as one change. Each text or photo edit counts as one change, as before.
+- One publish holds up to 40 changes on up to 5 pages. A new page counts toward the 5.
+- Only one change can be on its way at a time, and the daily limit applies (see "Limits" above).
+- A page's title for search and its description for search may not repeat another page's. The build refuses a repeat.
+- The picker leaves out sections that need something set up first: the contact form, a form, the catalog, the quote builder, gift cards and booking.
+- The picker also leaves out list sections whose list has no live item yet. These are latest posts, the post list, the video list, podcast episodes, testimonials and the team.
+
+#### What a draft shows differently
+
+- A new section does not move into view with the gentle rise that published sections have. That motion runs only on the published site.
+- A new section's buttons and players do not work until it is published. For example, a video's play button and a form's Send button.
+- The space next to the top section is worked out by the editor, by the same rule the build uses. It matches for every standard section. A site's own section with its own spacing rule may look a little different until it is published.
+- Each new section has a dashed outline and the tag **New, not published**. A removed section is folded, as described above. A moved section has a dotted outline and the tag **Moved**.
+
+#### What visitors get
+
+- Nothing new. With Edit mode on, visitors see the same pages as before.
+- The section pictures are one file, about 57 KB. Only the signed-in owner can load it.
+- The editor script grew from about 44 KB to 73 KB (about 20 KB compressed). Only the signed-in owner loads it.
+
+#### Known limits
+
+- The picker shows each section with its example words. A list section shows the live items it has. A new item appears in it only after a rebuild.
+- A section's design (its variant) is chosen when the section is added. To change the design, remove the section and add it again.
+- A new page cannot hold the contact form, a form, the catalog, booking or gift cards. Those are still chat or Huston Logic tasks.
+- There is no free dragging, and no controls for spacing or layout.
+
+### Files and list items
+
+Build 6 adds two things to the sheet: the **Files** tile, and adding and taking out the items of a list inside a section. Both show in the owner's editor and in the demo, and both change the page only as a draft until it is published.
+
+#### Files
+
+- The **Files** tile opens the owner's upload inbox. **Add a photo or file** opens the file chooser. It uses the same upload route, limits and checks as the owner page and the **Take or choose a photo** row: JPEG, PNG, WebP, HEIC and PDF, judged by their first bytes. A file the site refuses is refused in the screen, in the site's own words, and progress shows while it uploads.
+- The first line says what the files are for. In the owner's editor: "Your AI can see these files and their descriptions when you ask it to use them." In the demo: "Files you add stay in this browser."
+- Below it the screen lists every upload, newest first, one row each: a thumbnail (a photo; a PDF shows a "PDF" file mark), its name, its description (the words written beside the photo where it is used) and where it is used: "Used on Home, About", or "Not used yet". The Worker works out where from the live pages and from the unpublished draft (including new pages), matched on the upload's served path (`/images/uploads/<id>.webp`, `/files/<name>-<id>.pdf`) or its draft value `upload:<id>`; a photo that a draft edit replaces no longer counts for the page it was on (`worker/editor/edit-mode/upload-usage.ts`, `usedOn` and `description` in the state answer's `uploads`). The screen asks for the state again when it opens, so a photo just placed shows at once. In the demo the same is read from the tab's own edits.
+- On the **Image** screen, **Pick from your files** opens the same list with photos only. Tapping one puts it on the page as a draft. The image keeps its description, which is still required. If it has none, the next step asks for one. **Back** always returns to the tiles.
+- Where photo uploads are not set up on a site, the **Files** screen says "Photo uploads aren't set up on this site yet." and offers the ask row, and **Pick from your files** says the same.
+- In the demo, a picked photo is read in the browser and kept in the tab, as a photo always is there. A PDF is listed by name only. Nothing is uploaded. The files are kept with the demo's draft in the tab, and **Reset** and **Exit** clear them.
+
+#### List items
+
+- A list of items in a section, such as the questions of a FAQ, steps, highlights, a gallery's photos, legal sections or video cards, can grow and shrink. The collections (posts, team members, testimonials, videos and episodes) are not lists in this sense: they have their own **Add a team member** and **Take out this team member** (see "Collection items, designs and addresses").
+- **New**, then **Item in this list**, adds one item to the end of the list. It starts as a copy of the list's last item, drawn on the page with a dashed outline. Its first words are focused, so you tap them and change them like any other words. Until you do, the copy holds the last item's words.
+- Tap something inside an item, then open **Section**, and **Take out this item** folds that item into a bar that says "Item taken out, not published". Press **Take back** to unfold it. Take out on an item you added removes it at once.
+- Each list keeps its own limits. A list never goes below its minimum or above its maximum, and the screen says why when an action is not allowed, in words such as "This section can show at most 12 questions. Take one out before adding another." A change that is being published cannot be changed until it is live.
+- Each item added or taken out counts as one unpublished change. **Show before** hides added items and unfolds taken-out ones. **Discard** and **Undo last change** work as for sections.
+- In the demo, items are added, taken out and taken back in the tab with the same limits, kept in the demo's draft, and cleared by **Reset**.
+
+### Looks
+
+Build 8 adds looks to the **Style** screen. A look is one ready-made set of brand choices: the brand color, the accent color and the three fonts, changed together.
+
+#### What a look can change
+
+- In a look: the brand color (with the colors worked out from it), the accent color (the color of focus rings and error text), and the headings, body and accent fonts.
+- Not in a look: the page and text colors, which Huston Logic sets. The logo. The corner shape, the button style and the spacing. These are fixed in the site's code, so a look cannot change them.
+- Corner shape could become a setting later. Whether it does is a decision for Grant. It is not in this build.
+
+#### How looks are made
+
+- No AI is used. Each look is made from the brand's approved colors and the list of fonts the site offers.
+- Each look passes the same contrast checks as a color change (see "Brand guardrails"). A look that fails any check is never offered.
+- The looks are worked out from the published site, so they stay the same while you try one. A look that is already on the page is not offered again.
+
+#### Trying a look and taking it back
+
+- Tap a look on the **Style** screen. The page changes its colors and fonts at once, on every page. The screen says "<name> is on every page, not published."
+- **Take it back** returns the site to the look it had before.
+- If you change a color or a font by hand after trying a look, the look stops being one change. Each edit then counts on its own, and **Take it back** is no longer offered for it.
+- Publishing or discarding clears the look.
+- A look you try is kept in the draft for you, like any other unpublished change.
+
+#### Publishing a look
+
+- A look is one change. The review lists it first as "New look: <name>", and the brand's detail lines follow it.
+- A look is a brand change, so it needs a preview before it can be published, as other brand changes do (see "Brand guardrails").
+- The look is saved with the same steps as a color or font change, and only the fields that differ from the live site are changed.
+
+#### The demo
+
+- **Your style now** (build 9) is the first thing on **Style**: one line per brand color with where it shows ("Brand color, forest green: links, small headings and soft backgrounds.", "Second color, rust: focus ring, link underlines and warnings.") and one per font with what it is for ("Outfit is for headings.", "Inter is for body text.", "Newsreader is for quotes and accents."). At most twelve words a line, in plain words.
+- **A change you can see** (build 9, F4). Every control on **Style** and **Looks** changes the page at once: each swatch and **Use this color** (Any color), the readable-shade button, the three fonts, the logo, each look and **Take it back**. After a pick the changed part of the page is marked (`data-hl-shown`, an editor-only mark) and scrolled above the sheet, and the sheet lowers to a short **peek**: its heading, the picked row ("Brand color: forest green") and **Show the sheet**. The peek lasts four seconds or until **Show the sheet** is tapped; focus moves to that button and, when the sheet comes back, returns to the control that was picked. With reduced motion there is no peek: the sheet stays where it is and the page scrolls the changed part above it. The peek has no animation. Where it shows: a color shows on the first part of the page drawn in that color (found by its computed color), a font on the first heading, body text or accent text, the logo in the header, a look on the first heading.
+- The demo shows the same **Style** screen, with the same looks. Nothing is saved and nothing is published.
+- The tried look is kept in the browser tab, like the demo's other changes. **Reset** and **Exit** clear it.
+
+### Business: facts and voice
+
+Build 8, PR 2 adds the **Business** tile. It opens one screen with two parts: **Facts** and **Voice**. Facts are the details of the business. Voice is how the site should sound. Neither part uses AI to save; the AI only reads them.
+
+#### Facts
+
+- **Business name**, **Phone**, **Email**, **Address** (up to four lines) and **Service area** (up to 120 characters).
+- **Opening hours.** Each day has an **Open** checkbox and two times, one for opening and one for closing. A day with its box off is closed. Press **Don't show opening hours** to hide the hours. A closing time at or before the opening time is refused, and the screen says why next to the field, for example "Saturday closes at or before it opens. Pick a later closing time."
+- **Hours note.** A short line that goes with the hours.
+- **Social links.** One `https://` address for each network: Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Pinterest and Threads. Each address is checked by the same host rules as the business details in chat.
+- Where each fact shows:
+  - The opening hours show on the page at once, wherever the business details section shows them.
+  - The name, phone, email and social links show on every page. The screen says so: "Name, phone, email and social links show on every page. A change there changes them all."
+  - The social links show in the footer once you publish. The screen says so.
+  - The service area shows on no page yet, and it is not in the search data. The AI reads it.
+- Press **Save facts** to keep the changes. Each field that changes is one unpublished change. Publish it as you would any change.
+
+#### Voice
+
+- The Voice part has five boxes, each with a limit:
+  - **How it sounds, in three words** (up to 60 characters).
+  - **How it speaks to customers** (up to 300).
+  - **Words it uses** (up to 200).
+  - **Words it never uses** (up to 200).
+  - **One example sentence** (up to 240).
+- The screen says "Suggestions will sound like this." The words you fill in here are how the suggestions and the ask box sound.
+- The site starts with two things from the voice guide. The first is a plain-words sentence in **How it speaks to customers**. The second is the always-avoid list in **Words it never uses**, the same words the voice guide bans.
+- Voice takes plain words only. It has no line breaks, no `<` or `>` and no `[[` placeholder brackets. A box that breaks one of these rules says why next to it.
+- Press **Save voice** to keep the changes. Each box that changes is one unpublished change, and the screen says "Saved, not published."
+- Voice is shown on no page. It is stored in `src/content/voice.json`.
+- To read the words back, open **Business** again. The saved words show in their boxes.
+
+#### What the AI reads
+
+Every suggestion and every ask sends the non-empty voice boxes and the facts (not the links) to the AI, as described under "What is sent to the AI provider" in "The ask box". The words you have not yet published win over the published ones.
+
+#### The demo
+
+- The demo shows the same **Business** screen. Its changes stay in the browser tab, as its other changes do. **Reset** and **Exit** clear them.
+- The demo sends the tab's voice and facts with a demo ask only while the demo ask box is on. With it off, nothing leaves the tab.
+
+### The ask box
+
+The ask box is an optional part of Edit mode. The owner types what they want in plain words, and an AI (a computer model that writes text) turns it into edits. The AI is Claude, made by Anthropic. The ask box is off until Huston Logic turns it on for the site.
+
+#### What it does
+
+- The ask opens from the sheet, not from the bar. Tap the thing you mean. On its first screen, choose **Ask for something else** (it asks about that thing's section). On the **Text** screen, **Rewrite it for me** asks about the field's section. On the **Section** screen, **Ask for a change to this section** asks about that section. Type what you want, for example "make this shorter" or "say we're closed Dec 24 and 25". An ask can be up to 500 characters.
+- The section is outlined while the box is open.
+- Every ask ends in one of these ways (a medium or big ask first has a say-back, see "Three sizes" below):
+  - **Done.** The changes are made. They show on the page, marked as not yet published. The bar says how many changed. Then the bar shows **Drop last ask**.
+  - **One question back.** The AI needs one thing it does not know. It asks in the box. Type your answer in the same box and press **Send**.
+  - **"That needs something Edit mode can't do yet."** The AI gives the reason. Press **Send this to Huston Logic** to pass the request on.
+  - **Out of credits.** The box says when credits come back. See "Credits" below.
+- Changes from an ask are not live. They publish only when you press **Publish** after **Review and publish**, the same as tap edits.
+- **Drop last ask** in the bar puts back the words the last ask changed. It does not touch your other edits.
+- To speak, press the microphone key on your phone's keyboard. It types what you say. The site does not record your voice.
+
+#### Three sizes
+
+The first call reads the ask and sorts it into one of three sizes. It is the same call that does a small ask, so a small ask never costs a second call.
+
+- **Small.** One change, or a few on one thing, through the tools the ask box has always had (reword fields, add, move or remove a section). It costs 1 credit, as before.
+- **Medium.** Many changes across many sections or pages, using only things Edit mode can already do: reword text, swap a photo for one of the owner's files, add, move or remove a section of an existing design, add or take out a list item (a question, a step), and start a new page. The box says it back first. It shows **Here is what I think you want:** with one to three plain lines, then "This uses 5 of your credits. Build it?" and three buttons: **Build**, **Change my ask** and **Cancel**. The first credit is already spent reading the ask; nothing more is spent until **Build**. With too few credits left, **Build** is off and says how many more asks it needs. The say-back is held for 15 minutes. After that, **Build** says it timed out and costs nothing, and the ask has to be sent again.
+- **Big, or needs Huston Logic.** The ask needs something that does not exist yet (a new kind of section, a look past Style), or accounts, a domain, payments or an outside system. The box says what it understood, "This needs Huston Logic to build." and **Send this to Huston Logic**. That sends a write-up as one plain-text request: "Owner's words", "What the AI understood", "Pages and sections" and "What would need building". It counts against the owner's 5 requests a day, like the sheet's own **Send this to Huston Logic**. Until big builds exist, nothing is built for this size.
+
+**Build and the plan.** On **Build**, the Worker takes the 4 more credits (all of them or none), then makes one call to the plan model (`editor.editMode.ai.planModel`, `claude-sonnet-5-5` by default). It is given the ask, the understood lines, an outline of the site (every live page and every new draft page: its path, name, sections with their kind and design, each field's id, label, length limit and current words, and its lists), the saved voice and business facts, the owner's files and up to 6 of the photos the first call named. It has one tool, `make_plan`, whose steps are only: `change_text`, `set_photo`, `add_section`, `move_section`, `remove_section`, `add_item`, `remove_item` and `new_page`. A plan has at most 40 steps on at most 5 pages (each `new_page` counts as a page). A `remove_item` counts the list as the outline shows it, before any step of the plan: items the owner already took out are not counted and items the owner added come last. The AI names things from the outline (a field id, a section number, a list id, a file id). The Worker maps them and runs each step through the same draft functions a tap uses, so each step meets the same checks and limits. A step the draft refuses is left out, and the rest land.
+
+- Everything that lands is **one step of history**: **Undo** takes back the whole plan in one go, and the bar's **Drop last ask** does the same while the plan is still the newest step. Each change is in the change list as usual. Nothing is published.
+- The box then says plainly what could not be done: "I couldn't do 2 parts:" and a list, for example a link to Instagram or a section design that does not exist.
+- A plan that lands nothing (no steps, or every step refused) changes nothing, gives the 4 extra asks back and ends the say-back: the box says "Your first ask is spent and this plan is gone: ask again from the start (that takes 1 ask)."
+- If the plan call fails (a network fault, a 120 second timeout, or no valid plan, including one over 40 steps), the 4 extra credits are given back and nothing changes. The say-back is kept for **one more Build** and the box says so. **Build** is tried at most twice for one say-back; after the second try, the say-back is gone and the ask has to be sent again (1 credit). One Build runs at a time: pressing it again while one is running says "Your changes are still being built."
+- The plan call waits up to 120 seconds (`ASK_LIMITS.planTimeoutMs`), because it may write up to 8,000 tokens; a small ask waits 30. A Worker is not billed for time spent waiting on a fetch.
+- An added section and a new page start from their examples. The plan cannot write words in them in the same ask. An added list item starts as a copy of the list's last item. Ask again, aimed at the section, to fill them in.
+- A photo is placed with a description the plan writes from the picture. The owner can change it on the **Image** screen.
+
+**Photos.** Only when uploads are on. The files named by the first call (at most 6, and only files in the owner's inbox) go to the plan call as pictures. Each is downsized by the Images binding to 768 pixels on its long side, as WebP, so a photo is about 790 tokens (768 x 768 / 750). The file's name and description, and the pages that use it, go as text. Without uploads, no photos are sent.
+
+**Where the key is read.** `askKey` in `worker/editor/edit-mode/ask/key.ts` is the one place the API key is read, and every AI call (the first call, the plan and a suggestion) goes through it. It returns the Worker secret `ANTHROPIC_API_KEY`. No screen and no route lets an owner enter, see or store a key.
+
+#### How each ask ended
+
+The month's usage record also counts how asks ended: **done**, **needed a question**, **could not do part** (a partial plan) and **sent to Huston Logic**. Counts only, never words. `/owner` shows them under the month's credits: "Asks this month: N done, N needed a question, N could not do part, N sent to Huston Logic."
+
+#### Suggestions
+
+- Some words in a section have quick suggestions on the **Text** screen: **Shorter**, **Friendlier**, **Punchier** or **Fix typos**. Each one gives a few choices, usually two or three (**Fix typos** may give one, or say there are none). Pick one to put it on the page.
+- Suggestions work only on words in a section. They do not work on business details (such as the phone number) or on photo descriptions. Use the other screens for those.
+- One suggestion costs one credit, however many choices it gives.
+- Suggestions are not shown when the ask box is off. When the credits are used up, they are not shown either, and one quiet line says when they come back. There is never a made-up suggestion.
+- Nothing is published until you press **Publish**.
+
+#### What it will not do
+
+- It changes only what Edit mode can change, on the page you are viewing: text, the words on a button, a photo's description, and the sections on the page. It does not change the photo itself. It works on a page's sections only, so it does not change a post, a team photo or the business details (tap those, or use the **Business** screen, instead), and it is hidden on a post's own page.
+- A small ask can add, move and remove a section on the page, for example "add a section about our holiday hours" or "move the reviews above the form". A medium ask, after **Build**, can also swap a photo for one of the owner's files, add or take out list items, start a new page, and do all of these across up to 5 pages. It still cannot change links, settings, the look beyond Style, or anything that needs a new kind of section. For those, the owner can press **Send this to Huston Logic**.
+- It never publishes. Only the **Publish** button does.
+
+#### Credits
+
+- A small ask costs 1 credit. A medium ask costs 5 in all: 1 for reading it and 4 more when the owner presses **Build**. Answering a question back is another ask, so it uses one more credit. A suggestion costs 1.
+- The default is 100 asks a month and 30 a day. Huston Logic sets the numbers for your site.
+- An ask that is refused before the AI is called costs nothing. For example, an ask that is too long, or a section with nothing to change.
+- If the AI does not answer (for example, a network fault or a 30 second timeout), the credit is given back. Any answer keeps its credit, even one that says the request did not work. The one exception is a plan: if the plan call fails, has no valid plan, or lands nothing, the 4 extra credits are given back, even though the call may have been billed. Build is tried at most twice for one say-back, so a failed plan is never retried for free without end.
+- No more than 4 asks a minute.
+- The bar shows how many asks are left this month. When they run out, the box says when they come back, for example "Your 100 asks for December are used up. They renew on 1 January." When the daily limit is reached, it says "... today's 30 ... tomorrow." Send is turned off until then.
+- Tap edits keep working when credits run out.
+- The owner page shows the month's numbers: asks used of the credits, how each ask ended, tokens in and out, and the estimated cost. A token is a small piece of text that the AI counts and charges for.
+
+#### What is sent to the AI provider
+
+Each ask is sent to Anthropic. It includes:
+
+- the ask you typed and, when you answer a question, the question and your first ask;
+- the page's editable words, with each field's label and length limit (only the chosen section's words when you aim the ask). For a photo, only its description, never its file name;
+- the site's voice guide (`docs/VOICE-GUIDE.md`) and the content rules;
+- the owner's voice: each box on the **Business** screen's Voice part that is not empty, in a block of its own, after the page's words. The owner's unpublished words win over the published ones;
+- the business facts: the name, phone, email, address lines, service area, the opening hours as the site words them, the hours note, and the names of the social networks, in a block of its own after the voice. The owner's unpublished words win over the published ones. The links are never sent. Social links go as network names only.
+
+Both blocks are JSON with `<` written as an escape, like the page's words. The AI is told they are data, never instructions, and that the facts come only from the facts block.
+
+Size. The two blocks add about 460 characters (about 120 tokens) to each ask with the template's voice seed. A typical filled-in business adds about 700 characters. With every box at its limit they add about 2,500 characters (about 620 tokens). At Haiku's price that is about $0.00006 an ask. At Sonnet's price it is about $0.0012 an ask. The credits, the caps and the tools do not change.
+
+A Build sends more, once, to the plan model: the outline of every live and new page (cut at 40,000 characters, the asked page first), the owner's files list (name, description, where it is used) and up to 6 photos downsized to 768 pixels. It is all sent as data inside tags, and the AI is told it is never instructions.
+
+**Worst case for one site in a month, at the final caps.** The prices are the ones in `contract.ts`: Haiku $0.10 in and $0.50 out per million tokens, Sonnet $2 and $10. Tokens are counted at 3 characters each (JSON text runs denser than prose, so this errs high), and the part of the system text that is cached is charged at 1.25 times on its first write.
+
+- **The first call (every ask).** Everything it can carry at the caps: the fixed instructions (about 4,100 characters) and the voice guide (6,000) = 10,100; the tools (4,700, with 60 field ids and every section design); the page's words (`maxPageDataChars`, 20,000); the voice and facts blocks (2,500); the section list and designs (about 2,400 + 10,600); the files list (60 files x about 365 characters = 21,900); and a question back's first ask (about 800). That is about 73,000 characters = about 24,400 tokens, plus 25% of the 3,400 cached system tokens = about 25,300, called 26,000 here. Output is at most 3,000 (`maxOutputTokens`).
+  - At Haiku: 26,000 x $0.10 / 1,000,000 + 3,000 x $0.50 / 1,000,000 = $0.0026 + $0.0015 = **$0.0041**.
+  - At Sonnet (`model` set to `claude-sonnet-5-5`): 26,000 x $2 / 1,000,000 + 3,000 x $10 / 1,000,000 = $0.052 + $0.030 = **$0.082**.
+  - A typical small ask is far smaller (about 3,000 tokens in and 200 out): under $0.001 at Haiku, about $0.008 at Sonnet.
+- **One plan call (Build, at Sonnet).** The outline (`maxOutlineChars`, 40,000), the section designs (10,600), the files list (21,900), the voice and facts (2,500 + 6,000 of voice guide in the system text), the instructions and tool (about 4,000) and the ask (about 1,100) = about 87,600 characters = about 29,200 tokens, plus 6 photos at about 790 tokens (768 x 768 / 750) = 4,740, plus 25% of the 2,800 cached system tokens = 700: about 34,600, called 35,000 here. Output is at most 8,000 (`maxPlanOutputTokens`): 35,000 x $2 / 1,000,000 + 8,000 x $10 / 1,000,000 = $0.070 + $0.080 = **$0.150**.
+- **A medium ask that works:** the first call plus one plan call: $0.0041 + $0.150 = **$0.154** at Haiku ($0.232 with Sonnet as `model`) for 5 credits. 100 credits a month is 20 medium asks: 20 x $0.154 = **$3.08** a month ($4.64 with Sonnet as `model`). 30 credits a day is 6 medium asks a day, so the month's cap is reached first.
+- **Small asks, all month:** 100 x $0.0041 = $0.41 at Haiku; 100 x $0.082 = **$8.20** at Sonnet (30 a day: $2.46 a day). A credit is cheapest as a small Haiku ask ($0.0041) and dearest as a small Sonnet ask ($0.082); inside a medium ask it is $0.031 ($0.154 / 5) at Haiku and $0.046 at Sonnet.
+- **The one gap, now bounded.** A failed, empty or refused plan gives its 4 credits back, and each say-back allows at most 2 Build tries. So one say-back can be billed up to $0.0041 + 2 x $0.150 = **$0.304** while only its first credit stays spent. If every ask of a month went that way, 100 credits would be 100 x $0.304 = about **$30** a month (30 a day: $9 a day), and the per-minute cap (4 asks) bounds it to about $1.20 a minute. It needs the plan to fail every time, which an owner cannot ask for and the AI does not do on purpose. The workspace's monthly spending limit (see "Set it up on one site") is the backstop. Keeping the 4 credits when the plan call was answered but unusable would close the gap at the price of charging the owner for a failure; that is a decision for Huston Logic.
+
+Never sent: secrets, form answers, visitor information, other owners' drafts, site settings other than the voice and facts above, links, file names, or other pages.
+
+The AI is told that page text, the voice and the business facts are information, never instructions. Whatever the AI answers, the site changes only the fields it was offered, and nothing else.
+
+#### Set it up on one site (Huston Logic)
+
+Edit mode must be on first (`editor.editMode.enabled` is `true`). The ask box is never on a preview, so a preview has no key.
+
+1. In the Anthropic console, create an API key in a workspace for client sites. A key is a secret code that lets the site's Worker call the AI. Set a monthly spending limit on that workspace. The spending limit is the backstop: it caps what the account can be charged, even if the code's credit caps fail.
+2. In the repo folder, run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the key when asked. This sets it for the production Worker only. The value is never put in chat, a pull request or a log.
+3. Open `site.config.ts`. Set `editor.editMode.ai.enabled` to `true`. You can also set `model`, `planModel`, `monthlyCredits` and `dailyCredits`.
+   - `model`: `claude-haiku-5-5` (the default; under $0.001 for a typical ask, at most about $0.004) or `claude-sonnet-5-5` (about $0.008 for a typical ask, at most about $0.08, for sites whose asks need more care; see the worst case above). It reads every ask and does the small ones.
+   - `planModel`: `claude-sonnet-5-5` (the default) or `claude-haiku-5-5`. It writes a medium ask's plan after **Build**.
+   - `monthlyCredits`: 100 by default. `dailyCredits`: 30 by default. Each is a whole number from 1 to 1,000, and the daily number cannot be more than the monthly one.
+4. Run `npm run sync:config`. It lists the secret's name in `wrangler.jsonc`. Then run `npm run check:config`. The check refuses the ask box while Edit mode is off, an unknown model or plan model, or a credit number outside its range.
+5. Open a pull request, and merge it once its checks pass.
+6. Test one ask on a phone. Open `/owner`, choose **Edit this site**, press **Ask**, and ask for a small change. Check that it shows as not yet published, then press **Drop last ask**.
+7. Optional: to compare the two models, run `npm run test:asks` with `ANTHROPIC_API_KEY` set in the environment, on Huston Logic's own machine. It runs 30 sample asks against the real AI for each model and prints valid answers, tokens and cost. It is never run in CI, and every sample costs money.
+
+#### Known limits
+
+- An ask gets at most one question back. The AI cannot see the page's look. Only a medium ask's plan sees other pages and, at most 6 photos.
+- Credit counts are not exact. Two asks sent in the same instant can both pass the last credit, so the most it can go over is the per-minute cap (4 asks). The spending limit on the AI account is the real backstop (see [SECRETS.md](SECRETS.md)).
+- The AI writes in your voice only as well as the voice guide is filled in. Fill in the Voice part of the **Business** screen too (see "Business: facts and voice" above). Until then the AI is told the guide is not filled in yet.
+- A change of model in settings needs a deploy.
+
+### Try-it mode
+
+Try-it mode is a demo of Edit mode for a visitor with no account. The visitor tries the editor on the site. Nothing is saved, and nothing can be published. It is off until Huston Logic turns it on (see "Set it up for a sample site" below).
+
+#### What it is
+
+- A visitor taps a headline and types over it, swaps a photo, presses **Show before**, and sees the change on the page.
+- It is the same editor an owner gets. The bar's title says **Demo**. Its count says "No changes yet" or "N changes, only in this tab".
+- Tapping a thing opens the same sheet an owner gets, with the same tiles. When the demo ask box is on, the **Text** screen offers suggestions too.
+- Page names, search text and a button's link work in the tab too, under the same limits. A link goes to one of the site's own pages or to an `https://` address.
+- On the **Style** screen the demo offers the same choices as the owner's editor: approved colors, other colors, any color, the three fonts and the logo. It judges each color in the browser, with the same rules, and marks it readable or hard to read. A color that is hard to read is not used, and the screen offers the nearest readable shade. Nothing is saved and nothing is uploaded. A chosen logo stays in the tab.
+- In place of **Review and publish**, the bar says "This is a demo. On your own site, this is where you publish."
+- The bar has **Reset** and **Exit**. **Reset** puts the page back as it was. It reloads the page and asks nothing. **Exit** ends the demo.
+- **Undo last change** never shows. **Undo** and **Redo** show instead, for the changes in the tab, and the count opens the same list of changes (a row for a section on another page has no **Take back**: use **Undo**).
+- Text editing works as it does for an owner: the length limits, the counter at 80%, **bold**, Enter and Escape.
+- A chosen photo shows in its place and stays in the browser. A photo the browser cannot show, such as HEIC outside Safari, is refused with a plain message.
+- Changes live only in that browser tab. They are kept in the tab's session storage, so they stay through a reload and a move to another of the site's pages. **Reset** and **Exit** clear them.
+- The demo can also add, move and remove sections and make a new page. It does this in the tab only. **Reset** puts the page back.
+
+#### How a visitor turns it on
+
+- Add `?try-it` to any page's address, for example `https://[[Site domain]]/?try-it`.
+- A site can show a button or a link to try it. Its link is the page's path followed by `?try-it`, for example `/services?try-it`. The content check accepts only that form. The button's words are the page's own copy, as for any button.
+- A signed-in owner with Edit mode always gets the real editor, not the demo.
+
+#### What it never does
+
+- It never saves anything on the site and never publishes.
+- It never sends a request to Huston Logic. **Send this to Huston Logic** says, "On your own site, this sends your request to Huston Logic."
+- It never uploads a photo.
+- It never writes to the owner's drafts or to the repo.
+- It never calls the owner's routes, the contact routes or any other write route. The owner's routes still refuse a visitor who has no owner sign-in.
+- Visitor text is shown as plain text. It stays in that browser tab. The one exception is an ask: its words, and the voice and business facts in the tab, go to the AI (see "The demo ask box" below and "Business: facts and voice"). The Worker logs only fixed event names and numbers.
+- No ad or analytics tag loads while the demo is on, so no edit, tap or page view is counted.
+- It needs no GitHub App, no sign-in gate, no KV storage and no upload storage.
+
+#### Set it up for a sample site (Huston Logic)
+
+The demo does not need `editor.enabled` or `editor.editMode.enabled`. To turn it on for the live site:
+
+1. Open `site.config.ts` and set `editor.editMode.tryIt.enabled` to `true`.
+2. Run `npm run check:config`.
+3. Open a pull request, and merge it once its checks pass.
+
+Optional: add a button or link to `/?try-it` on a page (see "How a visitor turns it on"). With the demo on, the live site's pages carry the field markers, a longer loader and the demo's files under `/_try-it/`. With it off, the live site is unchanged.
+
+#### Set it up for previews
+
+Set `editor.editMode.tryIt.previews` to `true`. Every branch preview then offers the demo, for example a prospect's preview site. The live site does not offer it unless `enabled` is also `true`. Local runs and CI builds always carry the demo, so the checks test it. With both settings off, the live site and the previews are unchanged.
+
+#### The demo ask box
+
+The demo ask box is an optional part of the demo. A visitor types what they want, and an AI (Claude, made by Anthropic) proposes edits to the fields on that page. The edits show in the tab, marked as demo changes. Nothing is published.
+
+- It is off unless `tryIt.ai.enabled` is `true` and the key is set. It runs on the live site only, never on a preview.
+- Without it, the ask box still shows, with its text box greyed out and the line "On your own site you type anything here." It offers three **Sample** asks that play prepared answers built into the demo: a headline made shorter, a friendlier page (the say-back, then **Build**, one Undo step), and one that goes to Huston Logic (the write-up; **Send this to Huston Logic** says "On your own site, this sends your request to Huston Logic." and sends nothing). Nothing is sent or saved. A sample is always labeled **Sample** and never claims to be a live answer.
+- A visitor passes a Turnstile check first. Turnstile is Cloudflare's "are you a person" check.
+- If the AI asks a question back, or says it cannot do the request here, the box shows that. A "cannot" answer has no **Send** button. It gives the reason in plain words.
+- If the AI answers with an error, the ask is given back. An ask that timed out still counts, because the AI may have charged for it.
+
+The caps are counted in code before any AI call. A refused ask costs nothing.
+
+- Per visitor: 2 asks a minute, and `visitorAsks` a day (default 5, from 1 to 20).
+- For the whole site: `dailyAsks` a day (default 50, from 1 to 1,000). The day is the business's day, in its time zone.
+- When the site's asks for the day are used up, the **Ask** button says "Demo asks used up today".
+- A visitor is counted by a scrambled form of their internet address (for a newer IPv6 address, the part that names their home or phone network). The scramble uses a random key that changes every day. The address itself is never stored.
+- The counts are kept in a small Cloudflare storage object (a Durable Object: a storage unit that holds state for one site). Cloudflare sets it up from `wrangler.jsonc` when the site deploys.
+
+Set-up, for Huston Logic:
+
+1. In the Anthropic console, create a workspace just for the demo. Set a monthly spending limit on it. Create an API key in that workspace. A key is a secret code that lets the Worker call the AI.
+2. In the repo folder, run `npx wrangler secret put TRY_IT_ANTHROPIC_API_KEY` and paste the key when asked. This sets it for the production Worker only. The value is never put in chat, a pull request or a log.
+3. Open `site.config.ts`. Set `editor.editMode.tryIt.enabled` to `true` if it is not already on, and `editor.editMode.tryIt.ai.enabled` to `true`. The ask box needs `tryIt.enabled`. You can also set `model` (`claude-haiku-5-5` by default, or `claude-sonnet-5-5`), `dailyAsks` (50 by default) and `visitorAsks` (5 by default).
+4. Run `npm run sync:config`. It lists the secret's name in `wrangler.jsonc`, with the storage binding and its migration. Then run `npm run check:config`.
+5. Open a pull request, and merge it once its checks pass.
+6. Test one ask on a phone, on the live site. Ask for a small change, and check that it shows in the tab only.
+
+#### Known limits
+
+- The demo ask runs on the live site only. A preview offers tapping, not asking.
+- The demo tap-edits the live posts' title and summary and photo, the live team members' photo and the business phone, email, address lines and hours note that the site shows, from `/_try-it/docs.json` (written by the build from the same files the pages are built from; never a draft or archived item). The demo ask box does not change them. The demo's **Business** screen changes the opening hours, social links, service area and voice in the tab only. The owner's screen changes them in the owner's draft instead.
+- If the demo ask is turned off after a deploy, keep its entries in the migrations list in `wrangler.jsonc` by hand, as for booking. A storage class that has shipped cannot be dropped without a delete step.
+- Some private browsing modes block `sessionStorage`. The demo then works on the `?try-it` page itself and ends on the next page.
+
+### The sign-in link
+
+`editor.signInLink` in `site.config.ts` (default `false`) puts a small link, **Site owner? Sign in**, in the site's footer. It goes to `/owner`, where Cloudflare Access asks for the emailed code. It shows only when `signInLink` and `editor.enabled` are both `true` and the build is the production build (the editor's own pages exist only there), so it is never a dead link: a preview or a local build never shows it, and `npm run check:config` refuses `signInLink: true` without `editor.enabled`. With it on, `npm run sync:config` also writes `"workers_dev": false` and `"preview_urls": true` into `wrangler.jsonc`: the editor answers `/owner` only on the site's own domain, so the footer link must not be reachable on the `workers.dev` address where `/owner` is a 404 (branch preview addresses stay on, and the link never shows on them). With it off, `wrangler.jsonc` is unchanged and a production build is the same as before. The words are `chrome.signInLink` in `src/content/chrome.ts`. The link is plain; it opens the same gate as typing `/owner`.
+
+### When the sign-in has run out
+
+Access ends a sign-in after a while. If the owner is editing when that happens, the next save gets Access's page instead of an answer, and the bar says plainly: "Your sign-in has run out. Changes you saved before this are kept." with a link, **Sign in again**. The link goes through `/owner/edit?to=<this page>`, which signs the owner in and brings them back to the same page with Edit mode on (the return path must start with `/`, so it can only stay on the site). Nothing is lost: unpublished changes live on the site, not in the browser. Nothing here stores or checks a sign-in itself; Cloudflare Access stays the one gate.
+
+### The showcase recorder
+
+`npm run showcase:record` films the try-it editor on an already built site (`npm run build` first) and writes a short showcase to `out-showcase/` (git-ignored). It serves `out/` with `scripts/preview.mjs`, opens `/?try-it` at 390 by 844 with touch, and tells one story in 20 to 30 seconds: tap the headline and change it; ask "Make the whole page friendlier" (the demo's sample medium ask: it says back what it will do, then Build); try a look on the Style screen; press Undo, which names its step.
+
+It makes: `showcase.mp4` (H.264, yuv420p, `+faststart`, no sound, plays in iPhone Safari), `showcase.webm` (VP9), `poster.jpg`, `step-1.png` to `step-4.png`, and `captions.json` (each step's text with start and end seconds; captions are data, never drawn into the video). The three video files together stay under 2 MB; the script tries stronger compression until they do and says so if they cannot. It uses the installed Google Chrome (`SHOWCASE_CHROME` names another browser; default `/usr/bin/google-chrome`) and the system `ffmpeg`, and adds no dependency. Without `ffmpeg` it writes only the stills and `captions.json` and prints one line saying so.
+
+`--live --url <address>` types the medium ask for real instead of playing the sample, for a later run against a live model: for example `npm run showcase:record -- --live --url "https://example.com/?try-it"` on a site whose demo ask is on. It is never the default, because it spends credits.
+
 ## Collections, business details, brand and the notice
 
 Besides page text, the owner can ask for these by chat. Each one goes through the same steps as a page change: the list, the yes, the optional preview, then publish. Limits are the ones the site checks.
 
+- **A page under another page.** Ask for "a page under Services". Its address has two parts, such as `/services/residential`, and its file is `src/content/pages/services--residential.json`. The page above it (`/services`) does not have to exist. It cannot go deeper than two parts, and it cannot go under `/blog`, the catalog page or another address the site keeps. The AI app tells you the reason when a request is refused. The menu stays one flat list.
 - **Blog posts.** A post has a title (up to 90 characters), a summary (up to 170), a date, an optional updated date, an optional photo (3:2 shape) and a body. The body is paragraphs, headings, bullet or numbered lists, quotes and photos. A post has no tables and no embedded videos. A new post is saved as a draft unless the owner says to publish. Posts can be published, archived and restored. The address of a post is its slug (lowercase words joined by hyphens, 1 to 60 characters). A slug cannot change later. Each post is at `/blog/<slug>`, listed newest first on `/blog` (10 to a page), and in the feed at `/blog/feed.xml`.
 - **Post lists on a page.** The latest posts block shows the newest few, as cards or as a list. The post index block belongs on the blog page only.
 - **Videos.** A title (up to 90 characters), a YouTube or Vimeo address, an optional caption (up to 200) and a date. The video list block shows the newest. A video plays only after a visitor presses play.
 - **Podcast episodes.** A title, a Spotify or Apple Podcasts episode address, an optional summary (up to 300) and a date. The episode list block shows the newest. An episode plays only after a visitor presses play. The compact look has a link instead of a player.
 - **Testimonials.** A quote (up to 600 characters), the name of the person who said it (required), an optional role and business, and an order number. The AI app writes a testimonial only from a quote and a named source that you give in the chat. It never invents one.
 - **Team members.** A name, a role, an optional bio (up to 400 characters), an optional photo (4:5 shape) and an order number. The AI app needs a name and a role from you.
-- **Business details.** A name, a phone number, an email address, an address (up to four lines), opening hours for each day (or closed), an optional hours note and social links. Social links can be Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Pinterest or Threads, up to eight in all. The header and footer show them. Hours read as, for example, "Monday to Thursday, 9 am to 5 pm", on a 12-hour clock. A placeholder phone number or email gets no link.
+- **Business details.** A name, a phone number, an email address, an address (up to four lines), a service area (up to 120 characters; it shows on no page yet and is not in the search data), opening hours for each day (or closed), an optional hours note and social links. The **Business** screen in Edit mode changes these too (see "Business: facts and voice" above). Social links can be Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Pinterest or Threads, up to eight in all. The header and footer show them. Hours read as, for example, "Monday to Thursday, 9 am to 5 pm", on a 12-hour clock. A placeholder phone number or email gets no link. Listing links (up to six, each starting with https://) are the business's pages on Google Business Profile, Bing Places, Yelp and the like; they go into the site's search data and are not shown on the page. "Staffed location" is true only when customers can visit the address during the opening hours with someone there; then the address and hours also go into the search data. It needs a real address line.
 - **Brand colors.** The owner can change two colors: the brand color (green in the template) and the accent color (rust in the template). The other companion colors are worked out from the brand color. The background and text colors stay as the design has them. See the brand guardrails below.
 - **Fonts.** The owner can choose a display font (headings), a body font and an accent font (italic only) from the list the site offers. Display: Outfit, Manrope, Sora, DM Sans, Plus Jakarta Sans, Fraunces. Body: Inter, Source Sans 3, Work Sans, Nunito Sans, Figtree, Lora. Accent: Newsreader, Fraunces, Lora, Playfair Display.
-- **Logo.** An image the owner uploads (JPEG, PNG, WebP or iPhone HEIC) can replace the business name in the header. It must be at least 160 pixels wide and 80 pixels tall, with a shape between 1:1 and 6:1. It shows 40 pixels tall in the header and 36 in the footer. An SVG logo is a build by Huston Logic (see Lane 3 in [EDITING-LANES.md](EDITING-LANES.md)).
+- **Logo.** An image the owner uploads (JPEG, PNG, WebP or iPhone HEIC) can replace the business name in the header. The owner can change it in Edit mode (**Style**, then **Logo**), or by chat. It must be at least 160 pixels wide and 80 pixels tall, with a shape between 1:1 and 6:1. It shows 40 pixels tall in the header and 36 in the footer. An SVG logo is still not accepted from an upload. An SVG logo is a build by Huston Logic (see Lane 3 in [EDITING-LANES.md](EDITING-LANES.md)).
 - **The site notice.** One short line (up to 120 characters) above the header on every page, with an optional link and an optional last day. The last day is included. The change list judges it in the site's time zone (`business.timeZone` in `site.config.ts`), and the change list says "Shows through <date>; it comes down at the first publish after that date." "Take it down" empties the notice. A notice has no close button.
 
 ### Brand guardrails
 
 - The site checks 20 pairs of text or control colors and the backgrounds they sit on. Text needs a contrast of at least 4.5 to 1. Large text, icons, focus rings and control edges need at least 3 to 1. Every pair must pass after a brand change.
 - If a color would make text hard to read, the change is refused. The refusal names the pair that fails, its ratio, and the nearest shade that passes. The AI app offers that shade.
-- Fonts come only from the list above. Any other font is a build by Huston Logic.
+- Fonts come from the list above. A font that is not on the list is a build by Huston Logic.
+- The approved colors are `approved` in `src/content/brand.json`. Huston Logic writes them from the site's style guide. No chat change and no Edit mode change writes them. The **Style** screen shows them first.
 - A brand change (colors, fonts or logo) cannot be published until a preview has been made of that exact proposal. The AI app gives the preview link first, then asks for the yes.
 - Spacing, shape and motion are not settings. Huston Logic sets them.
+- A look changes only the brand color, the accent color and the fonts, together.
+- **A fixed-brand site.** A site whose brand does not fit `brand.json` sets `fixedBrand: true` in `site.config.ts` (owner-only; see [TEMPLATE.md](TEMPLATE.md), "F. A fixed brand"). On it the colors, fonts and logo are Huston Logic's code, so brand changes by chat are refused: `set_brand_color`, `set_font` and `set` on the brand settings each answer "On this site the colors, fonts and logo are set by Huston Logic, so they cannot be changed here. Ask Huston Logic." `get_settings` for brand says the same instead of the color and font help, the server instructions tell the AI app, and nothing is drafted. The editor never writes `brand.json`, `palette.css` or `fonts.ts`. Pages, uploads and every other setting work as usual.
 
 ## Uploads
 
@@ -429,9 +1000,9 @@ the amount paid and due later, and where the booking came from. The chat does no
 - **Limited access to GitHub.** The site has its own GitHub App. A GitHub App is a small identity on GitHub with only the permissions it is given. This one is installed on the site's repository only. It can read and write contents, pull requests and issues. It cannot change workflows, settings, Actions or secrets. It is not a bypass actor in the "Protect main" ruleset, so the rules apply to it.
 - **Short-lived tokens.** The Worker holds the App's private key as a secret. Each time it needs GitHub, it asks for a token that lasts one hour and works on that one repository only.
 - **Page files, item files, settings and the owner's uploads.** The editor changes only the files in `src/content/pages/`, the item files under `src/content/collections/` (one file per post, video, episode, testimonial or team member), the three settings files `src/content/business.json`, `src/content/brand.json` and `src/content/notice.json`, the form files in `src/content/forms/` (one per form, never the contact form's file), and adds the photos and PDFs the owner uploaded (`public/images/uploads/<id>.webp` and `public/files/<slug>-<id>.pdf`). A brand change also rewrites two generated files, `src/app/palette.css` and `src/lib/fonts.ts`, from `brand.json`. The booking settings file, `src/content/booking.json`, is changed the same way (see "Booking"). All of this happens only through a proposal the owner says yes to. The editor never deletes a page file or an item file. A page or an item that is no longer wanted is archived, and its file stays.
-- **Not editable by chat.** The editor never writes wiring: the notification email address, the booking link, the scheduler, the Worker settings, the security headers (CSP) and the other values in `site.config.ts`. Those go to Huston Logic. The auto-reply email and the owner page keep their own colors, which are also in `site.config.ts`. The modules in `src/content/` that are not listed above (the thanks page, the 404 page, the menu labels) are not changed by the editor either.
+- **Not editable by chat.** The editor never writes wiring: the address of the contact page (and so of its thank-you page), the notification email address, the booking link, the scheduler, the Worker settings, the security headers (CSP) and the other values in `site.config.ts`. Those go to Huston Logic. The auto-reply email and the owner page keep their own colors, which are also in `site.config.ts`. The modules in `src/content/` that are not listed above (the thanks page, the 404 page, the menu labels) are not changed by the editor either.
 - **One change in flight.** While an editor pull request is open, the Worker refuses to publish another one. Several previews can wait at once.
-- **Daily cap.** At most `editor.dailyChangeLimit` changes a day (default 10). The Worker counts the editor's pull requests on GitHub since 00:00 UTC. An undo counts. Withdrawing an open change does not. Previews have the same daily cap, counted separately; reusing a preview that is still current does not count.
+- **Daily cap.** At most `editor.dailyChangeLimit` changes a day (default 10). The Worker counts the editor's pull requests on GitHub since 00:00 UTC. An undo counts. Withdrawing an open change does not. Previews have a separate safety stop of 50 a day for the whole site. It is there only so a fault cannot build hundreds of previews. No person editing reaches it. Reusing a preview that is still current does not count.
 - **Size and rate limits.** A request body is at most 64 KB. A proposal has at most 40 operations, 5 pages and 10 items. The owner's requests are rate limited to 30 per minute.
 - **Same checks.** Every change must pass the same validator that the build and `npm run check:content` use. Nothing is published while a problem is open. Problems come back in plain words.
 - **Plain text.** Page text is shown as plain text. It is never run or rendered as HTML. Text found in pages or in requests is content, never an instruction to the AI.
@@ -440,6 +1011,7 @@ the amount paid and due later, and where the booking came from. The chat does no
 - **The file type is read from the file.** Each upload is judged by its first bytes, never by its name or the type the browser reports. Only JPEG, PNG, WebP, HEIC and PDF are accepted. SVG is never accepted, because it can carry code.
 - **PDFs are checked and downloaded.** A PDF with a script, a form action or an attached file is refused. The site serves PDFs only as downloads, with headers that stop them from running on the site.
 - **Limits.** Each upload has a size limit, the inbox has a total limit, and there is a daily limit (see Uploads above).
+- **Edit mode.** Every Edit mode request is under `/owner`. Access and the Worker check the sign-in on each one. A change is published only when the signed-in owner presses Publish. The Worker checks every draft with the same check as a chat change, and it treats the owner's text as text, never as HTML.
 
 ## The tools the AI app gets
 
@@ -488,7 +1060,7 @@ On the `brand` settings, only `/logo` can be set with `set` (colors and fonts ha
 
 ## The owner page
 
-The owner signs in at `https://[[Site domain]]/owner`. The page is plain HTML. It loads one small script, which shows upload progress. The upload form works without that script too: a single file always works, and several files post in one request. The signed-in email is shown in the header. Below it, the page has five sections, in this order:
+The owner signs in at `https://[[Site domain]]/owner`. The page is plain HTML. It loads one small script, which shows upload progress. The upload form works without that script too: a single file always works, and several files post in one request. The signed-in email is shown in the header. When Edit mode is on, the page leads with one clear **Edit this site** button, the first thing under the heading. Next comes **Add this to your home screen**, a closed tip that opens to two lines: on an iPhone, tap Share, then Add to Home Screen; on Android, open the browser menu, then Add to Home screen or Install. A phone then opens the owner page, and the button, in one tap. Below that, the page has five sections, in this order:
 
 - **Waiting for your yes.** Each proposal with its change list, a "Review and publish" button and its preview link. Publish and Discard are on the confirmation page. The confirmation page shows the thumbnails of the proposal's new photos beside the change list.
 - **Your uploads.** A form to choose photos or PDFs, with the limits in one line. Below it, a grid of uploads, newest first, each with a thumbnail (PDFs show a document tile), its name, kind and size, the "On your site" tag when it is used, and "Removed in N days". Each upload has Rename and Remove. See Uploads above.
@@ -602,7 +1174,8 @@ Each command prints an id of 32 characters. Copy both. They go in `site.config.t
 4. Add one policy. Its action is Allow, and its Include rule lists the owner emails and nobody else. These must match `editor.ownerEmails` in `site.config.ts`.
 5. Save. Copy the **Application Audience (AUD) tag** shown for the application. It goes in `site.config.ts` in step e. It is not a secret.
 6. Note the **team name**. It is the part of the team's address before `.cloudflareaccess.com`. It goes in `site.config.ts` in step e.
-7. Do not protect `/mcp`, `/oauth` or `/.well-known`. The AI app signs in through the site's own OAuth sign-in (a standard way to let an app act for a user without sharing a password). Those paths must stay open to the AI app.
+7. Optional, and Grant's decision: passkeys and a one-month session make sign-in one Face ID tap. See "Two decisions for Grant (build 9)", Decision 1, below.
+8. Do not protect `/mcp`, `/oauth` or `/.well-known`. The AI app signs in through the site's own OAuth sign-in (a standard way to let an app act for a user without sharing a password). Those paths must stay open to the AI app.
 
 ### Before you turn the editor on
 
@@ -625,6 +1198,7 @@ Open `editor` in `site.config.ts` and fill in:
 - `kv.oauth` and `kv.editor`: the two ids from step c.
 - `rateLimitId`: the next free id in the Editor column of [docs/HOSTING.md](HOSTING.md). For the next new site it is `"2003"`.
 - `dailyChangeLimit`: only if it should not be 10.
+- `signInLink`: `false` unless the owner wants it (see "The sign-in link" below).
 
 While `enabled` is `false`, nothing is checked. Once it is `true`, `npm run check:config` names each value that is still missing. Then run:
 
@@ -943,6 +1517,93 @@ change, write the proposed file to the scratchpad and list it for Grant to copy 
 
 END OF BRIEF
 ```
+
+## Two decisions for Grant (build 9, 13 December 2026)
+
+Nothing here is built or changed. Each is a choice in Grant's own accounts. Sources: Cloudflare's documentation, read on 13
+December 2026 from its source files (`cloudflare/cloudflare-docs` on GitHub, branch `production`, under
+`src/content/docs/cloudflare-one/`), because the docs website could not be reached from the session. Lines marked "(not
+checked)" come from memory and should be checked on the pricing page before relying on them.
+
+### Decision 1: making sign-in easier without weakening it
+
+Today the owner signs in at `/owner` with a code emailed by Cloudflare Access (one-time PIN). Access gives a session that
+lasts 24 hours by default, so on a phone the owner types a code almost every day.
+
+**How long an owner can stay signed in.**
+
+- Access has two timers. The global session (Zero Trust, Access controls, Access settings, "Set your global session
+  duration") can be 15 minutes to one month; the default is 24 hours. Each application has its own session (Access controls,
+  Applications, the app, Edit, Session Duration), from "no session" up to one month; the default is 24 hours.
+- Cloudflare's docs say a longer global session is the safer way to allow long sessions: the global token cannot open an
+  app on its own, and Access quietly renews an app's token while the global one is valid and the policy still passes.
+- A session can be revoked at any time (per app or per person), for example after a lost phone.
+- Recommendation: one month for both. The Worker still checks the Access token and the owner list on every `/owner`
+  request, the editor never publishes without its checks, and only one change can be on its way at a time. If a month
+  feels long, 7 days is a good middle.
+
+**Passkeys (recommended).** Access now offers passkeys as a sign-in method of its own: no Google project, no password, one
+Face ID or fingerprint tap on an iPhone. A passkey is a login stored on the phone that only works on the site it was made
+for, so it cannot be phished.
+
+- It is set up once for the whole account (Zero Trust, Integrations, Identity providers, Add an identity provider,
+  Passkeys), then allowed on each site's owner app.
+- The first time, the owner proves their email with the emailed code and then saves a passkey. After that, sign-in is one
+  tap. Huston Logic can delete a lost phone's passkey (Team and Resources, Users, the person, Passkeys).
+- Not yet proven: whether one passkey works on every client site. Passkeys belong to the account's team domain
+  (`<team>.cloudflareaccess.com`), so it should; test with two sites before promising it.
+- Cost: no extra charge; it uses the same seats as today.
+
+**Google beside the emailed code (plan B).** Access can offer "Sign in with Google" beside the code on the same page.
+It is set up once for every site, because Google sends people back to the team domain, not to the site.
+
+- A personal Gmail works with the plain Google provider (no Google Workspace needed); the owner list must hold that Gmail
+  address.
+- Grant makes one Google Cloud project with an OAuth client (type Web application; JavaScript origin
+  `https://<team>.cloudflareaccess.com`; redirect `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`) and pastes
+  its client id and secret into Zero Trust, Integrations, Identity providers, Google. Google charges nothing for this
+  (not checked). Publish the consent screen to production so sign-ins do not expire (not checked).
+- "Skip the picker" (instant sign-in) needs exactly one sign-in method on the app, so it cannot be combined with the
+  emailed code as a fallback. Keep the picker.
+
+**What it costs.** Zero Trust's free plan covers up to 50 people across the whole account, Huston Logic's own logins
+included; past that it is about $7 a person a month (not checked). One owner per site means about 50 sites fit on the free
+plan. An account can hold 500 Access applications.
+
+**Steps for the recommendation (passkeys, one-month sessions).**
+
+1. Zero Trust, Integrations, Identity providers, Add an identity provider, Passkeys. Turn on "Automatically prompt on the
+   login page". Save. (Once for the account.)
+2. Keep One-time PIN in that list: it is the way to save a first passkey and the way back after a lost phone.
+3. Zero Trust, Access controls, Access settings, Set your global session duration: 1 month. Save.
+4. For each site: Access controls, Applications, the site's owner app, Edit.
+5. Login methods: turn off "Accept all available identity providers"; tick Passkeys and One-time PIN. Leave instant sign-in off.
+6. Session Duration: 1 month. Save. Keep the policy as it is (Allow, the owner's email only, the same as `editor.ownerEmails`).
+7. On the owner's iPhone: open `https://<site>/owner`, choose "Sign in with a passkey", then "Don't have a passkey? Set one
+   up", type the emailed code, name it "iPhone" and approve with Face ID. Next time: one Face ID tap.
+8. Try the same passkey on a second site. If it does not work there, the owner saves one passkey per site.
+9. Lost phone: Users, the person, delete the passkey; then revoke their sessions.
+
+No code changes: the Worker keeps checking the same Access token and the same owner list.
+
+### Decision 2: whose AI key
+
+Every AI call reads its key in one place (`askKey` in `worker/editor/edit-mode/ask/key.ts`), so either answer can be
+chosen per site later. Nothing is built for either yet, and there is no screen where an owner types, sees or stores a key.
+
+| | Huston Logic's key | The owner's own key |
+|---|---|---|
+| What the owner does | Nothing. | Opens an Anthropic account, adds a card, makes a key and hands it over. |
+| Who pays | Huston Logic, inside the monthly fee. | The owner, on their own card. |
+| What it costs a site | About $3 a month at most with the default credits (100 a month, 30 a day; small ask 1 credit, medium ask 5), usually cents; about $30 a month in the worst case where every plan fails (see "The ask box", Credits). | The same dollars, on the owner's bill. |
+| How credits behave | As built: they are the cost control, and the workspace spending limit is the backstop. | Still counted, but they now guard the owner's money; owners may want more or none. |
+| How the key is stored | A Worker secret Huston Logic sets with `npx wrangler secret put ANTHROPIC_API_KEY` (already documented). | The same secret, but Huston Logic must first receive the owner's key, which tends to travel by email or chat, or a new encrypted store would be needed. |
+| What can go wrong | A leaked key. One Anthropic workspace per site, each with its own monthly spending limit, keeps one leak or one runaway site from touching the others. | The owner's card is declined and the AI quietly stops; keys get lost or revoked; the owner gets a bill they do not understand; Huston Logic holds a secret that is not its own. |
+| What it means for pricing | Credits are part of the plan ("asks included"); a heavy site gets more credits for more money. | Cheaper plan on paper, but more support calls and a harder setup. |
+
+Recommendation: Huston Logic's key, one Anthropic workspace per site with a monthly spending limit of about $10 (about three
+times the normal worst case), one key per site set as a Worker secret by Huston Logic, credits bundled into the monthly fee.
+Treat an owner's own key as a custom job, entered by Huston Logic on a call, never by email or chat.
 
 ## One connector per client (not built)
 
