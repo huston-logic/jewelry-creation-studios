@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { activate, assets, axeClean, headline, openScreen, openSheet, ownerSession, sheet } from "./edit-sheet-support";
+import { activate, assets, axeClean, headline, HEADLINE_LABEL, openScreen, openSheet, ownerSession, sheet } from "./edit-sheet-support";
 
 // Asks in three sizes (build 9, PR 2) in a real browser at 390 wide, signed in as the owner, with the rig's scripted fake AI: "make over"
 // is a medium ask (said back, then Build), "calculator" is big and "payments" needs Huston Logic, "partial" makes the plan hold a step
@@ -17,7 +17,7 @@ async function start(page: Page, context: Parameters<typeof ownerSession>[1], br
 
 /** The ask view of the sheet, opened from the headline: tap or Enter on it, then the "Something else" row. */
 async function openAskView(page: Page, touch: boolean): Promise<Locator> {
-  const dlg = await openSheet(page, headline(page), touch, "Headline");
+  const dlg = await openSheet(page, headline(page), touch, HEADLINE_LABEL);
   const text = await openScreen(page, dlg, "Text", touch);
   await activate(page, text.getByRole("button", { name: "Rewrite it for me", exact: true }), touch);
   const view = sheet(page, "Something else");
@@ -79,6 +79,8 @@ test.describe("asks in three sizes, signed in, at 390 wide", () => {
     await expect(view.getByText("Here is what I think you want:")).toBeVisible();
     if (!touch) {
       await page.keyboard.press("Tab");
+      await expect(view.getByRole("button", { name: "Switch to the whole site", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(view.getByRole("button", { name: "Build", exact: true })).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(view.getByRole("button", { name: "Change my ask", exact: true })).toBeFocused();
@@ -135,6 +137,7 @@ test.describe("asks in three sizes, signed in, at 390 wide", () => {
     expect((await view.boundingBox())!.height).toBeLessThanOrEqual(844 * 0.6);
     await axeClean(page);
     await activate(page, view.getByRole("button", { name: "Send this to Huston Logic" }), touch);
+    await activate(page, view.getByRole("button", { name: "Skip", exact: true }), touch);
     await expect(view.getByText(/Recorded for Huston Logic as request 1/)).toBeVisible();
   });
 

@@ -35,7 +35,8 @@ const COOKIE = "hl_edit=1; Path=/; Secure; SameSite=Lax; Max-Age=28800";
 const PUBLISH_WORDS = "Published from Edit mode by the signed-in owner.";
 const NOT_FOUND = "There is nothing at this address.";
 
-const POSTS = new Set(["draft", "revert", "discard", "review", "publish", "undo", "layout", "page", "page/drop", "request", "history"]);
+const POSTS = new Set(["draft", "revert", "discard", "review", "publish", "undo", "layout", "page", "page/drop", "request", "history", "same"]);
+const BIG_ROUTES = new Set(["start", "status", "accept", "drop"]);
 const ASK_POSTS = new Set(["ask", "ask/drop", "ask/send", "ask/suggest", "ask/build", "ask/cancel"]);
 
 /** A same-site path: one leading slash, no "//", no backslash, printable ASCII only, at most 200 characters. */
@@ -46,8 +47,8 @@ export function sameSitePath(value: string | null): string | null {
 
 /** The boot line: JSON on one line, with "<" and the two line separators escaped. No secrets. */
 function bootLine(ctx: EditRouteContext): string {
-  const ask: { ask: AskBoot } | Record<string, never> = askService(ctx) ? { ask: { maxAskChars: ASK_LIMITS.maxAskChars } } : {};
-  const boot = { colors: ctx.theme, uploadsOn: ctx.config.uploads.enabled, photoBytes: ctx.config.uploads.maxPhotoBytes, altMax: ALT_MAX, ...ask };
+  const ask: { ask: AskBoot } | Record<string, never> = askService(ctx) ? { ask: { maxAskChars: ASK_LIMITS.maxAskChars, ...(askService(ctx)?.big ? { big: true } : {}) } } : {};
+  const boot = { colors: ctx.theme, uploadsOn: ctx.config.uploads.enabled, photoBytes: ctx.config.uploads.maxPhotoBytes, altMax: ALT_MAX, ...(ctx.config.fixedMenu ? { fixedMenu: true } : {}), ...ask };
   const json = JSON.stringify(boot).replace(/</g, "\\u003c").replace(new RegExp("[" + String.fromCharCode(0x2028, 0x2029) + "]", "g"), (c) => "\\u" + c.charCodeAt(0).toString(16));
   return `var HL_EDIT_BOOT = ${json};\n`;
 }
@@ -106,12 +107,12 @@ async function postAsk(name: string, body: Record<string, unknown>, ask: AskServ
       : name === "ask/suggest"
         ? await ask.suggest(owner, body)
         : name === "ask/build"
-          ? await ask.build(owner)
+          ? await ask.build(owner, body)
           : name === "ask/cancel"
             ? await ask.cancel(owner)
             : name === "ask/drop"
               ? await ask.drop(owner)
-              : await ask.send(owner);
+              : await ask.send(owner, body);
   // An ask, a build or a drop changes the draft: the answer carries the new Undo and Redo words (build 9, F1).
   if (done.status === 200 && (name === "ask" || name === "ask/build" || name === "ask/drop") && isObject(done.body)) return jsonResponse(200, { ...done.body, history: await editor.historyLabels(owner) });
   return jsonResponse(done.status, done.body);
@@ -141,7 +142,11 @@ async function postRoute(name: string, body: Record<string, unknown>, ctx: EditR
     case "request":
       return ctx.kv ? postRequest(body, typeof body.page === "string" ? sameSitePath(body.page) : null, editor, ctx.kv, owner, (ctx.now ?? (() => new Date()))()) : no(404, NOT_FOUND);
     case "draft":
+      // "Everywhere" (build 10, E1): the same words in several places, saved all or none as one step of history.
+      if (body.targets !== undefined) return answer(await editor.editSaveGroup(owner, { targets: body.targets, value: body.value, was: body.was }));
       return answer(await editor.editSave(owner, { page: body.page, pointer: body.pointer, value: body.value }));
+    case "same":
+      return answer(await editor.editSame(owner, { value: body.value, page: body.page, pointer: body.pointer }));
     case "revert":
       return answer(await editor.editRevert(owner, { page: body.page, pointer: body.pointer }));
     case "history": {
@@ -230,6 +235,22 @@ export async function handleEditMode(
     const docs = (params.get("docs") ?? "").split(",").filter((key) => key !== "");
     const state = await ctx.editor.editState(owner, params.get("path") ?? "/", docs.slice(0, MAX_DOC_KEYS));
     return answer(state, await askExtra(ctx, state));
+  }
+  if (sub.startsWith("ask/big/")) {
+    const big = askService(ctx)?.big;
+    const route = sub.slice("ask/big/".length);
+    if (!big || !BIG_ROUTES.has(route)) return no(404, NOT_FOUND);
+    if (method !== (route === "status" ? "GET" : "POST")) return no(405, "That is not something this page does.", {});
+    if (route === "status") {
+      // A HEAD never asks the runner: it answers as an empty GET would.
+      if (request.method === "HEAD") return jsonResponse(200, { ok: true });
+      const found = await big.status(owner);
+      return jsonResponse(found.status, found.body);
+    }
+    const sent = await readJson(request, ctx.config);
+    if (sent instanceof Response) return sent;
+    const done = route === "start" ? await big.start(owner) : route === "accept" ? await big.accept(owner) : await big.drop(owner);
+    return jsonResponse(done.status, done.body);
   }
   const ask = ASK_POSTS.has(sub) ? askService(ctx) : undefined;
   if (!POSTS.has(sub) && !ask) return no(404, NOT_FOUND);

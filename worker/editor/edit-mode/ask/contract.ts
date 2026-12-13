@@ -13,9 +13,19 @@ export interface AskSettings {
   planModel: AskModel;
   monthlyCredits: number;
   dailyCredits: number;
+  /** Big builds (a new section design built in the open; design 2026-12-13-edit-mode-big-asks-design.md). `perMonth` 0 is off. */
+  bigAsks: BigAsksSettings;
 }
 
-export const DEFAULT_ASK_SETTINGS: AskSettings = { enabled: false, model: "claude-haiku-5-5", planModel: "claude-sonnet-5-5", monthlyCredits: 100, dailyCredits: 30 };
+/** `editor.editMode.ai.bigAsks`: `selfServe` stays false until Huston Logic has reviewed the first ten builds, so Accept sends them for a final look. */
+export interface BigAsksSettings {
+  perMonth: number;
+  selfServe: boolean;
+}
+
+export const DEFAULT_BIG_ASKS: BigAsksSettings = { perMonth: 0, selfServe: false };
+
+export const DEFAULT_ASK_SETTINGS: AskSettings = { enabled: false, model: "claude-haiku-5-5", planModel: "claude-sonnet-5-5", monthlyCredits: 100, dailyCredits: 30, bigAsks: DEFAULT_BIG_ASKS };
 
 /** Hard caps on one ask (A10). */
 export const ASK_LIMITS = {
@@ -50,6 +60,8 @@ export const ASK_LIMITS = {
   /** Longest line of "what I understood", and of "what would need building". */
   maxUnderstoodChars: 200,
   maxNeedsChars: 300,
+  /** The part of a medium ask that needs Huston Logic, as a line. */
+  maxHustonPartChars: 300,
   maxFiles: 60,
 } as const;
 
@@ -58,13 +70,26 @@ export const ASK_COSTS = { small: 1, medium: 5 } as const;
 
 /** The triage tool offered with the small tools in the first call (A1). */
 export const SIZE_TOOL = "size_up";
+/** How far a medium ask reaches: the page the owner is on, or the whole site (build 10, E2). */
+export const REACHES = ["page", "site"] as const;
+export type Reach = (typeof REACHES)[number];
 export const SIZES = ["medium", "big", "huston"] as const;
 export type AskSize = (typeof SIZES)[number];
 
 /** The one tool the plan call may use (A3). Its steps are only the operations below. */
 export const PLAN_TOOL = "make_plan";
-export const PLAN_STEPS = ["change_text", "set_photo", "add_section", "move_section", "remove_section", "add_item", "remove_item", "new_page"] as const;
+export const PLAN_STEPS = ["change_text", "set_photo", "add_section", "move_section", "remove_section", "add_item", "remove_item", "new_page", "add_doc"] as const;
+/** The kinds of item a plan may add (never a testimonial: it needs the client's written OK). */
+export const PLAN_DOC_KINDS = ["events", "posts", "team", "videos", "episodes"] as const;
 export type PlanStepName = (typeof PLAN_STEPS)[number];
+
+/** One thing an ask changed, for the "show what changed" tour (build 10, A1): the page, and the field (`pointer`, as on the page file) or the section (`section`, its key) it is in. */
+export interface AskTarget {
+  page: string;
+  pointer?: string;
+  section?: string;
+  label: string;
+}
 
 /** The three tools the AI may call (A3). Nothing else is ever offered. */
 export const ASK_TOOLS = { change: "change_text", question: "ask_owner", cannot: "cannot_do_here" } as const;
@@ -121,7 +146,7 @@ export interface AskAnswer {
   credits?: AskCredits;
   /** done: the draft's new count and what changed. */
   count?: number;
-  changed?: { pointer: string; label: string }[];
+  changed?: { pointer: string; label: string; page?: string }[];
   /** done, for a section tool: what was done (the section's key for an add, its new place for an add or a move). */
   layout?: { action: "add" | "move" | "remove"; id?: string; position?: number; total?: number };
   /** question: the question back, as text. */
@@ -132,10 +157,20 @@ export interface AskAnswer {
   problems?: string[];
   /** say-back and big: what the AI understood, one plain line each. */
   understood?: string[];
+  /** say-back, and done or partial after a Build that had one: the part of the ask only Huston Logic can do (build 10, V3), as one plain line. */
+  hustonPart?: string;
+  /** done or partial after a Build with a Huston Logic part: whether the plan added an events list or events. */
+  addedEvents?: boolean;
+  /** say-back: how far the plan reaches, which the owner may switch before Build. */
+  reach?: Reach;
   /** say-back: what Build costs in all, and how many more credits Build takes now (cost minus the one already spent). */
   cost?: number;
   /** big: what would need building, as text. */
   needs?: string;
+  /** big, only while big builds are on and a runner is wired: the month's allowance, for the "Build a preview" offer. */
+  bigBuild?: { perMonth: number; left: number; renews: string };
+  /** done and partial after a plan: where each change is, in order, for the tour that shows them one by one. */
+  tour?: AskTarget[];
   /** done and partial after a plan: what its steps did that is not one field (a section added, moved or removed, a list item, a new page), one plain line each. */
   did?: string[];
   /** partial: the parts that could not be done, in plain words (the landed ones are in `changed`). */
@@ -166,6 +201,8 @@ export interface AskState {
 /** The boot line's `ask` key, only while the ask box is on. */
 export interface AskBoot {
   maxAskChars: number;
+  /** True only while big builds are on and a runner is wired: the big say-back then offers a preview. */
+  big?: true;
 }
 
 /** The month's counts (A11): never the words. */
@@ -226,4 +263,20 @@ export interface SuggestAnswer {
   reason?: string;
   /** refused: why, in plain words. */
   problems?: string[];
+}
+
+/** The big build's states, as the runner reports them (B9). */
+export const BIG_STATES = ["queued", "building", "checks", "ready", "failed"] as const;
+export type BigState = (typeof BIG_STATES)[number];
+
+/** The answers of POST /owner/edit/ask/big/start, /accept and /drop and GET /owner/edit/ask/big/status. `message` is always plain words. */
+export interface BigAnswer {
+  ok: boolean;
+  /** start and status: where the build is. "none" when there is no build in progress. */
+  state?: BigState | "none";
+  message: string;
+  /** ready: the preview link, always an https address the runner returned. */
+  previewUrl?: string;
+  /** start and status: the month's allowance after this answer. */
+  bigBuild?: { perMonth: number; left: number; renews: string };
 }

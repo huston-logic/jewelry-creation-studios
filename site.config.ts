@@ -176,6 +176,12 @@ export const siteConfig = {
         planModel: "claude-sonnet-5-5" as "claude-haiku-5-5" | "claude-sonnet-5-5",
         monthlyCredits: 100,
         dailyCredits: 30,
+        /**
+         * Big builds (docs/superpowers/specs/2026-12-13-edit-mode-big-asks-design.md): a big ask can be built as a preview the owner
+         * accepts or drops. `perMonth` is 0 to 10 (0 is off); above 0 it needs the ask box on. `selfServe` stays false until
+         * Huston Logic has reviewed the first ten builds. Without a build runner wired into the Worker the routes answer 404.
+         */
+        bigAsks: { perMonth: 0, selfServe: false },
       },
       /**
        * Try-it mode (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md): a visitor with no account opens any
@@ -251,6 +257,14 @@ export const siteConfig = {
    * palette.css and fonts.ts owner files. Owner-only file: no chat tool can turn it on.
    */
   fixedBrand: false as boolean,
+  /**
+   * A site whose menu is code, not page data (it lists its pages in src/content/nav.ts, or draws its own header, instead
+   * of reading each page file's `menu` entry; docs/TEMPLATE.md, "G. A fixed menu"). false (the default) means each page's
+   * `menu` entry in its JSON file is the menu and the site editor may change a page's menu name and put a new page in it.
+   * true means the site editor refuses every menu change (a page's `/menu/...`, a new page's menu entry) with one plain
+   * message and the Edit mode sheet offers none. Owner-only file: no chat tool can turn it on.
+   */
+  fixedMenu: false as boolean,
   /** Published price text. Empty means none is published (not a launch blocker). */
   prices: { website: "" },
   /** Extra origins appended to the CSP in public/_headers. */

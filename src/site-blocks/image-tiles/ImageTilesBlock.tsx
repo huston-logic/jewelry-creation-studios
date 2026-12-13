@@ -3,6 +3,7 @@ import { Container } from "@/components/hl/Container";
 import { Eyebrow } from "@/components/hl/Eyebrow";
 import { TextLink } from "@/components/hl/TextLink";
 import { Text } from "@/components/ui/Text";
+import { field } from "@/edit-mode/markers";
 import { resolveHref } from "@/blocks/links";
 import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
@@ -13,8 +14,8 @@ export function ImageTilesBlock({ content, anchor, headingId }: BlockProps<Conte
   return (
     <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
       <Container className="mb-7.5 text-center md:mb-14">
-        {content.eyebrow ? <Eyebrow className="mb-4">{content.eyebrow}</Eyebrow> : null}
-        <h2 id={headingId} className="text-h2">
+        {content.eyebrow ? <Eyebrow className="mb-4" mark={field("/eyebrow")}>{content.eyebrow}</Eyebrow> : null}
+        <h2 id={headingId} className="text-h2" {...field("/heading")}>
           <Text>{content.heading}</Text>
         </h2>
       </Container>
@@ -30,14 +31,14 @@ export function ImageTilesBlock({ content, anchor, headingId }: BlockProps<Conte
                 className={`object-cover ${FOCUS[tile.image.focus ?? "center"]}`}
               />
             </div>
-            <h3 className="mt-4.5 text-subhead md:mt-6">
+            <h3 className="mt-4.5 text-subhead md:mt-6" {...field(`/tiles/${index}/title`)}>
               <Text>{tile.title}</Text>
             </h3>
-            <p className="mt-2 text-list text-ink-2">
+            <p className="mt-2 text-list text-ink-2" {...field(`/tiles/${index}/body`)}>
               <Text>{tile.body}</Text>
             </p>
             <div className="mt-2">
-              <TextLink href={resolveHref(tile.link.href)}>{tile.link.label}</TextLink>
+              <TextLink href={resolveHref(tile.link.href)} mark={field(`/tiles/${index}/link/label`)}>{tile.link.label}</TextLink>
             </div>
           </li>
         ))}

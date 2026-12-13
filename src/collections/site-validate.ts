@@ -107,7 +107,7 @@ function catalogPageProblems(input: SiteInput, items: readonly { slug: string; s
   const live = holders.filter((page) => page.live);
   for (const page of live) {
     if (page.path.split("/").length > 2) out.push(`${page.file}: the catalog block cannot be on ${page.path}; a piece would be three levels deep. Put the catalog on a page with one word, like /catalog.`);
-    else if (CATALOG_FORBIDDEN_PATHS.includes(page.path)) out.push(`${page.file}: the catalog block cannot be on ${page.path}; put the catalog on a page of its own, like /catalog.`);
+    else if ((CATALOG_FORBIDDEN_PATHS as readonly string[]).includes(page.path)) out.push(`${page.file}: the catalog block cannot be on ${page.path}; put the catalog on a page of its own, like /catalog.`);
   }
   if (live.length > 1) out.push(`${live.map((page) => page.file).join(" and ")} both hold a catalog block; a site has one catalog page, so archive one of them.`);
   const liveItems = items.filter((item) => item.status === "live");

@@ -10,7 +10,7 @@ export const featureDefinition = defineBlock({
     number: { kind: "text", label: "Number under the photo", max: 2, required: false, help: "Like 01. Shown with the small line above the heading as the photo's caption." },
     eyebrow: { kind: "text", label: "Small line above the heading", max: 40, required: false },
     heading: { kind: "text", label: "Heading", max: 70 },
-    paragraphs: { kind: "list", label: "Paragraphs", min: 1, max: 3, of: { kind: "text", label: "Paragraph", max: 400 } },
+    paragraphs: { kind: "list", label: "Paragraphs", min: 1, max: 3, of: { kind: "object", label: "Paragraph", fields: { text: { kind: "text", label: "Paragraph", max: 400 } } } },
     link: { kind: "action", label: "Link", labelMax: 50, required: false },
   },
   variants: [
@@ -24,7 +24,7 @@ export const featureDefinition = defineBlock({
     number: "01",
     eyebrow: "A small line",
     heading: "A heading for this part of the story",
-    paragraphs: ["A few sentences that say what the photo cannot, in plain words."],
+    paragraphs: [{ text: "A few sentences that say what the photo cannot, in plain words." }],
     link: { label: "A link that says where it goes", href: "/contact" },
   },
 });
