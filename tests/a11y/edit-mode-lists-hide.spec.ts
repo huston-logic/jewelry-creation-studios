@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { axeClean, exampleItems, HEADLINE, isTouch, openOwnerDemo, openScreen, openSheet, press, sheet } from "./edit-sheet-support";
+import { axeClean, exampleItems, headline, isTouch, openOwnerDemo, openScreen, openSheet, press, sheet } from "./edit-sheet-support";
 
 // Edit mode build 10 (PR B, L2 and L3) in a real browser at 390 wide, signed in as the owner: add a fifth step and take one out, move an
 // item up, hide a section and one item of a list (a thin bar, Show again), and Undo. Every /owner/** request is answered by the real
@@ -119,7 +119,7 @@ test.describe("lists: add, take out, move and hide, signed in, at 390 wide", () 
     await expect(strip).toHaveCount(0);
     await expect(page.locator('[data-block="highlights"]')).toBeVisible();
     // The top section cannot be hidden, and says why.
-    const title = page.locator(HEADLINE.selector).first();
+    const title = headline(page);
     const top = await openScreen(page, await openSheet(page, title, touch), "Section", touch);
     await expect(top.getByRole("button", { name: "Hide this section" })).toHaveAttribute("aria-disabled", "true");
     await expect(top.getByText(/top of the page/).first()).toBeVisible();

@@ -1,5 +1,6 @@
 // Test support for the browser check of Edit mode (tests/a11y/edit-mode.spec.ts): the real `handleOwner` over the editor's fakes,
 // behind a faked Cloudflare Access sign-in. Not production code; nothing imports it from the Worker.
+import { MAX_HEADER_LINKS } from "../../src/blocks/validate.ts";
 import { DEFAULT_UPLOADS } from "../config.ts";
 import { resetAccessKeyCache } from "./access.ts";
 import { DEFAULT_ASK_SETTINGS } from "./edit-mode/ask/contract.ts";
@@ -123,7 +124,7 @@ export function suggestionReply(body: unknown): Response {
 const planTools = (body: unknown): boolean => isRecord(body) && Array.isArray(body.tools) && body.tools.some((tool) => isRecord(tool) && tool.name === "make_plan");
 
 /** The plan call's fake answer (build 9): new words for the first two text fields of the home page, and with "partial" a step that is not allowed. */
-function planReply(body: unknown): Response {
+function planReply(body: unknown, menu: boolean): Response {
   const user = userMessageOf(body);
   const outline: unknown = JSON.parse(/<site_outline>(.*?)<\/site_outline>/s.exec(user)?.[1] ?? "{}");
   const pages = isRecord(outline) && Array.isArray(outline.pages) ? outline.pages.filter(isRecord) : [];
@@ -138,7 +139,7 @@ function planReply(body: unknown): Response {
     const event = (name: string, start: string) => step("add_doc", { page: null, kind: "events", name, start, place: "At the shop", description: "Come and see what I have been making." });
     return toolReply("make_plan", {
       steps: [
-        step("new_page", { page: null, name: "Events", title: "Events at the shop", description: "Upcoming events at the shop: open evenings, workshops and the spring showcase, with the day, time and place of each.", menu: true }),
+        step("new_page", { page: null, name: "Events", title: "Events at the shop", description: "Upcoming events at the shop: open evenings, workshops and the spring showcase, with the day, time and place of each.", menu }),
         step("add_section", { page: "@new", after: 1, type: "event-list", variant: "list" }),
         event("Open evening", "2099-03-27T18:30"),
         event("Saturday workshop", "2099-04-10T10:00"),
@@ -157,9 +158,9 @@ function planReply(body: unknown): Response {
 }
 
 /** The fake AI: replies by keywords in the owner's ask, so a browser or a test can walk every outcome without a key. */
-function scripted(body: unknown): Response {
+function scripted(body: unknown, menu: boolean): Response {
   if (suggestTools(body)) return suggestionReply(body);
-  if (planTools(body)) return planReply(body);
+  if (planTools(body)) return planReply(body, menu);
   const ask = askTextOf(body).toLowerCase();
   // Build 9: "make over" is a medium ask (said back, then Build); "calculator" is big and "payments" needs Huston Logic.
   // Build 10 (E2): "whole site" says the plan reaches every page; the rest reach this page only.
@@ -216,6 +217,10 @@ export async function makeOwnerRig(pages: Record<string, string>, options: RigOp
   resetAccessKeyCache();
   const files = Object.fromEntries(Object.entries(seedFiles()).filter(([path]) => !path.startsWith("src/content/pages/")));
   const ai = options.ai;
+  // The new page the fake plan makes goes in the menu only where the menu can take it: not on a site with a fixed menu, and not
+  // when the site's header already lists as many pages as it fits (the editor refuses a seventh).
+  const headerPages = Object.entries(pages).filter(([path, text]) => /^src\/content\/pages\/[^/]+\.json$/.test(path) && /"status":\s*"live"/.test(text) && /"places":\s*\[[^\]]*"header"/.test(text)).length;
+  const newPageInMenu = options.site?.fixedMenu !== true && headerPages < MAX_HEADER_LINKS;
   const ask = { ...DEFAULT_ASK_SETTINGS, enabled: ai !== undefined, ...(ai?.monthlyCredits !== undefined ? { monthlyCredits: ai.monthlyCredits } : {}), ...(ai?.dailyCredits !== undefined ? { dailyCredits: ai.dailyCredits } : {}), ...(ai?.bigAsks ? { bigAsks: { perMonth: ai.bigAsks.perMonth, selfServe: ai.bigAsks.selfServe === true } } : {}) };
   const t = makeUploadsEditor({
     github: new FakeGitHub({ ...files, ...pages }),
@@ -232,7 +237,7 @@ export async function makeOwnerRig(pages: Record<string, string>, options: RigOp
     requests.push(body);
     apiKeys.push(new Headers(init?.headers).get("x-api-key"));
     const next = queue.shift();
-    return next ? next(body) : scripted(body);
+    return next ? next(body) : scripted(body, newPageInMenu);
   }) as typeof fetch;
   const now = (): Date => new Date(started.at + (Date.now() - started.real) + started.jump);
   const ctx: OwnerContext = {

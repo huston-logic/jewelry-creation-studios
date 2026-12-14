@@ -85,7 +85,13 @@ export type LinkField = FieldBase & Optionality & { kind: "link" };
 export const ACTION_STYLES = ["button", "link"] as const;
 export type ActionStyle = (typeof ACTION_STYLES)[number];
 export type ActionField = FieldBase & Optionality & { kind: "action"; labelMax: number };
-export type ImageField = FieldBase & Optionality & { kind: "image"; shape: ImageShape };
+export type ImageField = FieldBase &
+  Optionality & {
+    kind: "image";
+    shape: ImageShape;
+    /** `false` for a picture the page draws where the owner cannot tap it (a phone-sized copy in a `<source>`): Edit mode never offers it, so no element carries its mark. Chat edits still change it. */
+    editInPlace?: false;
+  };
 export type VideoField = FieldBase & Optionality & { kind: "video" };
 export type BooleanField = FieldBase & Optionality & { kind: "boolean" };
 export type ChoiceField = FieldBase & Optionality & { kind: "choice"; options: readonly string[] };

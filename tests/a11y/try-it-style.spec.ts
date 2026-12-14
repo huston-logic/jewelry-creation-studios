@@ -1,8 +1,11 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { axeClean, brandColors, brandFixedRefusal, changeWords, chooseFile, expectNoWrites, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, press, sheet, SVG, tile, watch, webkitHeaders } from "./edit-sheet-support";
+import { axeClean, brandColors, brandFixedRefusal, changeWords, changeWordsHere, chooseFile, expectNoWrites, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, press, sheet, SVG, tile, watch, webkitHeaders } from "./edit-sheet-support";
+
+/** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
+const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
 
 // Edit mode build 7 in try-it mode (the demo), at 390 wide with no sign-in: the same Style and Logo screens, colors judged in the
 // browser (window.HLJudge), a logo that stays in the tab as a data: URL, fonts that show at once, and nothing sent to /owner/**.
@@ -237,8 +240,8 @@ test.describe("Edit mode build 7: Style in try-it mode, at 390 wide", () => {
     await page.goto("/?try-it");
     const bar = page.getByRole("region", { name: "Edit mode demo" });
     await expect(bar.getByText("No changes yet")).toBeVisible();
-    const name = page.locator('header [data-hl-f="/name"]').first();
-    await changeWords(page, name, touch, "Acme Plumbing");
+    const name = page.locator('header [data-hl-f="/name"], [data-hl-doc="settings:business"] [data-hl-f="/name"]').first();
+    await changeWordsHere(page, name, touch, "Acme Plumbing");
     await expect(bar.getByText("1 change, only in this tab")).toBeVisible();
     await expect(name).toContainText("Acme Plumbing");
     await press(headline(page), touch);
@@ -267,7 +270,8 @@ test.describe("Edit mode build 7: Style in try-it mode, at 390 wide", () => {
     const pages = await openScreen(page, sheet(page), "Switch page", touch);
     await press(pages.getByRole("button", { name: /^Title for search:/ }), touch);
     const view = sheet(page, "This page");
-    await expect(view.locator("#hl-meta-w0")).toBeHidden();
+    if (HOME_TITLE_LONG) await expect(view.locator("#hl-meta-w0")).toBeVisible();
+    else await expect(view.locator("#hl-meta-w0")).toBeHidden();
     await view.getByLabel("Title for search").fill("");
     await expect(view.locator("#hl-meta-w0")).toHaveText("Search results show about 60 characters of a title, so a longer one gets cut off.");
     await press(view.getByRole("button", { name: "Save" }), touch);

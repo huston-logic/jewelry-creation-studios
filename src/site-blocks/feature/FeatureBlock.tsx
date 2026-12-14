@@ -14,7 +14,7 @@ export function FeatureBlock({ content, variant, anchor, headingId }: BlockProps
   return (
     <section id={anchor} aria-labelledby={headingId} className={`scroll-mt-24 grid items-center ${right ? "lg:grid-cols-[1fr_58%]" : "lg:grid-cols-[58%_1fr]"}`}>
       <div className={right ? "lg:order-2" : ""}>
-        <div className="hl-feature-frame bg-ink">
+        <div className="hl-feature-frame bg-ink" {...field("/image")}>
           <Image
             src={content.image.src}
             alt={content.image.alt}
@@ -26,7 +26,7 @@ export function FeatureBlock({ content, variant, anchor, headingId }: BlockProps
         </div>
         {content.number && content.eyebrow ? (
           <p aria-hidden="true" className={`mt-3.5 flex gap-3.5 px-5.5 font-label text-mono normal-case text-ink-2 ${right ? "lg:pl-6" : "lg:pl-14"}`}>
-            <span className="text-green" {...field("/number")}>{content.number}</span>
+            <span className="text-green">{content.number}</span>
             <span>{content.eyebrow}</span>
           </p>
         ) : null}

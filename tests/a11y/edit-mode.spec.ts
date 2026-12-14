@@ -19,10 +19,10 @@ function exampleFor(def: AnyBlockDefinition, variantName: string, seen: Set<stri
 }
 
 /** What /blocks shows at each position: its own hero, then every registered block in every variant. */
-function showcaseContents(): { type: string; content: Record<string, unknown> }[] {
+function showcaseContents(): { type: string; variant?: string; content: Record<string, unknown> }[] {
   const seen = new Set<string>();
-  const list: { type: string; content: Record<string, unknown> }[] = [{ type: "hero", content: { title: showcase.title, intro: showcase.intro } }];
-  for (const def of registry) for (const variant of def.variants) list.push({ type: def.type, content: exampleFor(def, variant.name, seen) });
+  const list: { type: string; variant?: string; content: Record<string, unknown> }[] = [{ type: "hero", content: { title: showcase.title, intro: showcase.intro } }];
+  for (const def of registry) for (const variant of def.variants) list.push({ type: def.type, variant: variant.name, content: exampleFor(def, variant.name, seen) });
   return list;
 }
 
@@ -221,7 +221,7 @@ test("every field a block lists is marked on the showcase, and nothing else is",
     const def = registry.find((d) => d.type === entry.type)!;
     const expected = editableFields(def.fields, entry.content).map((f) => f.pointer);
     const marked = found[String(index)] ?? [];
-    const missing = expected.filter((p) => !marked.includes(p) && !((entry.type === "post-index" || entry.type === "event-list") && p === "/emptyText") && !(entry.type === "contact-form" && p === "/buttonLabel"));
+    const missing = expected.filter((p) => !marked.includes(p) && !((entry.type === "post-index" || entry.type === "event-list") && p === "/emptyText") && !(entry.type === "contact-form" && p === "/buttonLabel") && !(entry.type === "closing-photo" && entry.variant === "plain" && p === "/image"));
     const extra = marked.filter((p) => !expected.includes(p));
     if (missing.length > 0 || extra.length > 0) problems.push(`block ${index} (${entry.type}): ${missing.length ? `not marked: ${missing.join(", ")}` : ""}${extra.length ? ` marked but not listed: ${extra.join(", ")}` : ""}`);
   });

@@ -42,6 +42,7 @@ function walk(field: Field, value: unknown, pointer: string, label: string, out:
       }
       return;
     case "image":
+      if (field.editInPlace === false) return;
       if (isRecord(value) && typeof value.src === "string" && typeof value.alt === "string") {
         out.push({ pointer, kind: "image", label, shape: field.shape, required, altMax: ALT_MAX });
       }

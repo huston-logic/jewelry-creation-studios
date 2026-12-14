@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { assets, axeClean, brandFixedRefusal, expectNoWrites, expectShortened, headline, HEADLINE_LABEL, HEADLINE_RAW, OTHER_PAGE, otherPageUrl, ownerSession, SECOND_TEXT, sheet, tile, watch, webkitHeaders } from "./edit-sheet-support";
+import { assets, BUTTON, axeClean, brandFixedRefusal, expectNoWrites, expectShortened, headline, HEADLINE_LABEL, HEADLINE_RAW, OTHER_PAGE, otherPageUrl, ownerSession, SECOND_TEXT, sheet, tile, watch, webkitHeaders } from "./edit-sheet-support";
 
 // Edit mode build 10, add-on C: the editor on a computer, at 1280 wide with a mouse and a keyboard (no touch). The sheet is a side
 // panel on the right (24rem, full height), the page keeps its width minus the panel, a hover outlines what a click would pick, and
@@ -143,8 +143,8 @@ test.describe("Edit mode on a computer, signed in, at 1280 wide", () => {
 
   test("a button's words and where it goes", async ({ page }) => {
     const bar = await ready(page);
-    const label = page.locator('main a [data-hl-f$="/label"]').first();
-    const link = page.locator('main a:has([data-hl-f$="/label"])').first();
+    const label = BUTTON.label(page);
+    const link = BUTTON.link(page);
     const before = await link.getAttribute("href");
     await label.click();
     const dlg = sheet(page, "Button");

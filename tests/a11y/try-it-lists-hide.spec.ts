@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { axeClean, exampleItems, expectNoWrites, HEADLINE, isTouch, openScreen, openSheet, openTryDemo, press, watch } from "./edit-sheet-support";
+import { axeClean, exampleItems, expectNoWrites, headline, isTouch, openScreen, openSheet, openTryDemo, press, watch } from "./edit-sheet-support";
 
 // Edit mode build 10 (PR B, L2 and L3) in try-it mode, at 390 wide with no sign-in: add a step, take one out, move an item, hide a
 // section and an item (a thin bar with Show again), and Undo. Everything stays in the tab; nothing is sent.
@@ -89,7 +89,7 @@ test.describe("lists and hiding in try-it mode, at 390 wide", () => {
     await press(strip.getByRole("button", { name: /^Show again/ }), touch);
     await expect(page.locator('[data-block="highlights"]')).toBeVisible();
     await expect(bar.getByText("No changes yet")).toBeVisible();
-    const title = page.locator(HEADLINE.selector).first();
+    const title = headline(page);
     const top = await openScreen(page, await openSheet(page, title, touch), "Section", touch);
     await expect(top.getByRole("button", { name: "Hide this section" })).toHaveAttribute("aria-disabled", "true");
     expectNoWrites(seen);

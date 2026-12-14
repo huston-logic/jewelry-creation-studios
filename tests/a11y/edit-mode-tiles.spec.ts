@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { assets, axeClean, brandFixedRefusal, changeWords, chooseFile, drawPhotoPage, headline, HEADLINE_LABEL, isTouch, JPEG, makeRig, openOwnerDemo, openScreen, openSheet, order, OTHER_PAGE, otherPageUrl, ownerSession, pageFiles, PDF, photoPage, press, routeOwner, sheet, tile, webkitHeaders } from "./edit-sheet-support";
+import { assets, BUTTON, axeClean, brandFixedRefusal, changeWords, chooseFile, drawPhotoPage, headline, HEADLINE_LABEL, isTouch, JPEG, makeRig, openOwnerDemo, openScreen, openSheet, order, OTHER_PAGE, otherPageUrl, ownerSession, pageFiles, PDF, photoPage, press, routeOwner, sheet, tile, webkitHeaders } from "./edit-sheet-support";
 
 // Edit mode build 6, the tile sheet, as the owner sees it at 390 wide (docs/superpowers/specs/2026-12-12-edit-mode-build-6-design.md,
 // the proof list): the tiles, each tile's screen, Back, the pages, the every-page line, Style and Send this to Huston Logic. Every
@@ -48,9 +48,9 @@ test.describe("the tile sheet for the owner, at 390 wide", () => {
   test("a button's words change, and where it goes is a draft change that shows on the page", async ({ page }, testInfo) => {
     const touch = isTouch(testInfo);
     const bar = await ready(page);
-    const label = page.locator('main a [data-hl-f$="/label"]').first();
+    const label = BUTTON.label(page);
     await label.scrollIntoViewIfNeeded();
-    const link = page.locator('main a:has([data-hl-f$="/label"])').first();
+    const link = BUTTON.link(page);
     const before = await link.getAttribute("href");
     await changeWords(page, label, touch, "Call me now");
     await expect(label).toContainText("Call me now");

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { siteConfig } from "../../site.config";
 import { registry } from "../../src/blocks/definitions";
+import { MAX_HEADER_LINKS } from "../../src/blocks/validate";
 import type { AnyBlockDefinition } from "../../src/blocks/schema";
 import { CONTACT_PATH } from "../../src/blocks/schema";
 import { showcase } from "../../src/content/showcase";
@@ -39,12 +40,23 @@ const SUPPORT_PATH = "../../worker/editor/test-support";
 export const rigs = (): Promise<Rigs> => import(RIG_PATH) as Promise<Rigs>;
 export const support = (): Promise<{ blogFiles(): Record<string, string> }> => import(SUPPORT_PATH) as Promise<{ blogFiles(): Record<string, string> }>;
 
-export const pageFiles = (): Record<string, string> =>
-  Object.fromEntries(
+export const pageFiles = (): Record<string, string> => {
+  const files: Record<string, string> = Object.fromEntries(
     readdirSync("src/content/pages")
       .filter((name) => name.endsWith(".json") && name !== "blog.json")
       .map((name) => [`src/content/pages/${name}`, readFileSync(`src/content/pages/${name}`, "utf8")]),
   );
+  // The owner rig's repo holds this site's own settings (not the template's), so the Style, Business and footer screens read
+  // this site's brand, phone and address, as its pages do.
+  for (const name of ["business", "brand", "notice", "voice"]) {
+    const path = `src/content/${name}.json`;
+    if (existsSync(path)) files[path] = readFileSync(path, "utf8");
+  }
+  // The editor checks every page against the repo, and a page names its photos: the seeded repo needs each photo's file to exist
+  // (any bytes will do; the editor reads only whether the file is there).
+  for (const text of Object.values(files)) for (const [, src] of text.matchAll(/"src": "(\/images\/[^"]+)"/g)) files[`public${src}`] = "image-bytes";
+  return files;
+};
 
 /** The Worker's ASSETS binding for the one file the section route reads. */
 export const assets = {
@@ -156,6 +168,11 @@ export const sheet = (page: Page, name?: string | RegExp): Locator => (name === 
  * words, blocks or fields: they read the site's Home page file for its first section and that section's definition for the
  * words the owner taps first (the headline), so a port to a site with other sections passes with no edit.
  */
+/**
+ * Whether the site's header menu can take one more page (the editor refuses a header that lists more than MAX_HEADER_LINKS pages). A site
+ * whose header is full still makes a new page, only without a menu entry.
+ */
+export const MENU_ROOM: boolean = Object.entries(pageFiles()).filter(([path, text]) => path.startsWith("src/content/pages/") && /"status":\s*"live"/.test(text) && /"places":\s*\[[^\]]*"header"/.test(text)).length < MAX_HEADER_LINKS;
 export const SITE = { fixedBrand: siteConfig.fixedBrand === true, fixedMenu: siteConfig.fixedMenu === true };
 
 export interface TappableText {
@@ -169,17 +186,19 @@ export interface TappableText {
   selector: string;
 }
 
-const textFieldsOf = (block: string): [string, { label: string; required?: boolean }][] => {
+const textFieldsOf = (block: string): [string, { label: string; required?: boolean; max?: number }][] => {
   const def = registry.find((d) => d.type === block);
   if (!def) throw new Error(`The block "${block}" is not in this site's registry (src/blocks/definitions.ts).`);
-  return Object.entries(def.fields).flatMap(([name, field]) => (field.kind === "text" ? [[name, field as { label: string; required?: boolean }] as [string, { label: string; required?: boolean }]] : []));
+  return Object.entries(def.fields).flatMap(([name, field]) => (field.kind === "text" ? [[name, field as { label: string; required?: boolean; max?: number }] as [string, { label: string; required?: boolean; max?: number }]] : []));
 };
 
 const tappable = (block: string, pointer: string, label: string): TappableText => ({ block, pointer, label, selector: `[data-block="${block}"] [data-hl-f="${pointer}"]` });
 
 /** The first text field of `block` that is required (a headline), or optional when `optional` (an introduction). */
 export function firstTextOf(block: string, optional = false): TappableText {
-  const found = textFieldsOf(block).find(([, field]) => (field.required === false) === optional);
+  const fields = textFieldsOf(block).filter(([, field]) => (field.required === false) === optional);
+  // A required headline wins over an earlier small line (a kicker): the editor names a title, heading or headline field "This headline".
+  const found = (!optional && fields.find(([name]) => /^(title|heading|headline)$/.test(name))) || fields[0];
   if (!found) throw new Error(`The block "${block}" has no ${optional ? "optional" : "required"} text field for the specs to tap.`);
   return tappable(block, `/${found[0]}`, found[1].label);
 }
@@ -215,7 +234,8 @@ export const HEADLINE_BLOCK_TITLE: string = registry.find((d) => d.type === home
 export const OPTIONAL_LINE: TappableText | null = (() => {
   for (const block of homeFile.blocks ?? []) {
     if (typeof block.type !== "string") continue;
-    const field = textFieldsOf(block.type).find(([name, f]) => f.required === false && typeof block.content?.[name] === "string" && block.content[name] !== "");
+    // A line of its own that can be taken away: not the last words of a headline, and not a short mark such as a number.
+    const field = textFieldsOf(block.type).find(([name, f]) => f.required === false && !/headline|heading|title/i.test(f.label) && (f.max ?? 0) >= 40 && typeof block.content?.[name] === "string" && block.content[name] !== "");
     if (field) return tappable(block.type, `/${field[0]}`, field[1].label);
   }
   return null;
@@ -223,15 +243,33 @@ export const OPTIONAL_LINE: TappableText | null = (() => {
 
 /** The next thing on Home with words of its own: the first later section's first required text field (the template's highlights heading). */
 const homeBlocks = (homeFile.blocks ?? []) as { type: string; variant?: string }[];
-const secondBlock = homeBlocks.slice(1).find((b) => textFieldsOf(b.type).some(([, f]) => f.required !== false));
+/** How many places on the site (every text in every page file) hold exactly these words: the editor asks "Change it everywhere?" when more than one does. */
+const stringCounts = new Map<string, number>();
+const countStrings = (value: unknown): void => {
+  if (typeof value === "string") stringCounts.set(value.trim(), (stringCounts.get(value.trim()) ?? 0) + 1);
+  else if (Array.isArray(value)) value.forEach(countStrings);
+  else if (value !== null && typeof value === "object") Object.values(value).forEach(countStrings);
+};
+for (const [path, text] of Object.entries(pageFiles())) if (path.startsWith("src/content/pages/")) countStrings(JSON.parse(text));
+// The next thing on Home with words of its own that stand nowhere else on the site (a spec that edits it expects no "everywhere" question).
+const secondBlock =
+  (homeFile.blocks ?? []).slice(1).find((b) => {
+    const type = b.type;
+    if (typeof type !== "string") return false;
+    // One section of its kind on Home, so a spec that removes it can tell it is gone.
+    if ((homeFile.blocks ?? []).filter((other) => other.type === type).length !== 1) return false;
+    if (!textFieldsOf(type).some(([, f]) => f.required !== false)) return false;
+    const words = b.content?.[firstTextOf(type).pointer.slice(1)];
+    return typeof words === "string" && (stringCounts.get(words.trim()) ?? 0) === 1;
+  }) ?? homeBlocks.slice(1).find((b) => textFieldsOf(b.type).some(([, f]) => f.required !== false));
 if (!secondBlock) throw new Error("src/content/pages/home.json needs a second section with a required text field for the specs to tap.");
-export const SECOND_TEXT: TappableText = firstTextOf(secondBlock.type);
+export const SECOND_TEXT: TappableText = firstTextOf((secondBlock as { type: string }).type);
 export const SECOND_LABEL = SECOND_TEXT.label;
 /** The type of Home's last section (the template's closing call to action). */
 export const HOME_LAST: string = String(homeBlocks[homeBlocks.length - 1]?.type);
 /** Where that section sits on Home (0 is the top one), and its title as the sheet names it. */
-export const SECOND_INDEX = homeBlocks.indexOf(secondBlock);
-export const SECOND_TITLE: string = registry.find((d) => d.type === secondBlock.type)?.title ?? secondBlock.type;
+export const SECOND_INDEX = homeBlocks.indexOf(secondBlock as { type: string });
+export const SECOND_TITLE: string = registry.find((d) => d.type === (secondBlock as { type: string }).type)?.title ?? (secondBlock as { type: string }).type;
 /** A section the specs add to Home: the first of these library sections that the picker still offers there (not on Home already, or allowed more than once). */
 const homeTypes = homeBlocks.map((b) => b.type);
 const addType = ["faq", "prose", "highlights", "steps"].find((type) => {
@@ -285,8 +323,31 @@ export function brandColors(): { current: string; other: string; currentName: Re
 const newPageFirst = registry.find((d) => d.placement.position === "first");
 export const NEW_PAGE_HEADLINE: TappableText = firstTextOf(newPageFirst ? newPageFirst.type : homeFirst);
 
-/** The Home page's first section is the first thing on the page: the headline the specs tap, wherever the site puts it. */
-export const headline = (page: Page): Locator => page.locator(HEADLINE.selector).first();
+/**
+ * A button on Home whose label stands nowhere else on the site (so changing it is not asked about as "everywhere"), found by where
+ * it sits in Home's page file: the section's index and the label's pointer, which stay the same while the words change.
+ */
+export const BUTTON: { label: (page: Page) => Locator; link: (page: Page) => Locator } = (() => {
+  const buttons: { index: number; pointer: string; words: string }[] = [];
+  homeBlocks.forEach((block, index) => {
+    const def = registry.find((d) => d.type === block.type);
+    if (!def) return;
+    for (const [name, field] of Object.entries(def.fields)) {
+      const action = (homeFile.blocks?.[index]?.content as Record<string, unknown> | undefined)?.[name] as { label?: unknown } | undefined;
+      if (field.kind === "action" && typeof action?.label === "string") buttons.push({ index, pointer: `/${name}/label`, words: action.label.trim() });
+    }
+  });
+  const at = buttons.find((b) => (stringCounts.get(b.words) ?? 0) === 1) ?? buttons[0];
+  if (!at) throw new Error("Home has no button for the specs to change.");
+  const where = `main [data-hl-b="${at.index}"]`;
+  return { label: (page) => page.locator(`${where} a [data-hl-f="${at.pointer}"]`).first(), link: (page) => page.locator(`${where} a:has([data-hl-f="${at.pointer}"])`).first() };
+})();
+
+/**
+ * The headline on the page the spec is on: Home's, or the other page's when the spec has switched to it, or the library hero's on a made-up
+ * demo page (a site's pages need not open with the same section, so each page's own first headline counts).
+ */
+export const headline = (page: Page): Locator => page.locator(`${HEADLINE.selector}, ${OTHER_PAGE.text.selector}, [data-block="hero"] [data-hl-f="/title"]`).first();
 
 /**
  * The demo's "Make this headline shorter" sample: a placeholder headline gets the prepared words; real words are cut at a word to
@@ -375,6 +436,30 @@ export async function changeWords(page: Page, thing: Locator, touch: boolean, te
     else await page.keyboard.type(text);
     await page.keyboard.press("Enter");
   }
+}
+
+/**
+ * Changes words that may also stand somewhere else on the site (a spec about the business name: the name stands in the footer, the
+ * headline and more): the editor then asks "Change it everywhere?", and this answers "Just this one". Without the question it is `changeWords`.
+ */
+export async function changeWordsHere(page: Page, thing: Locator, touch: boolean, text: string): Promise<void> {
+  const box = await startWords(page, thing, touch);
+  if (touch) {
+    await box.fill(text);
+    await box.press("Enter");
+  } else {
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+  }
+  const question = page.getByRole("dialog", { name: "Change it everywhere?" });
+  try {
+    await question.waitFor({ state: "visible", timeout: 2500 });
+    await question.getByRole("button", { name: "Just this one", exact: true }).click();
+  } catch {
+    // No question: the words stand nowhere else.
+  }
+  if (touch) await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 /** Every request the page makes, to prove a demo reads and writes nothing on the site. */

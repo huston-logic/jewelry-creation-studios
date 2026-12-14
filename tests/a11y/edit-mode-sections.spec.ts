@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { activate, ADD, assets, axeClean, changeWords, HEADLINE, isTouch, NEW_PAGE_HEADLINE, openScreen, order, ownerSession, press, SECOND_INDEX, SECOND_TEXT, SECOND_TITLE, sheet, SITE, type OwnerRig } from "./edit-sheet-support";
+import { activate, ADD, assets, axeClean, changeWords, HEADLINE, isTouch, NEW_PAGE_HEADLINE, openScreen, order, ownerSession, press, SECOND_INDEX, SECOND_TEXT, SECOND_TITLE, sheet, MENU_ROOM, SITE, type OwnerRig } from "./edit-sheet-support";
 
 // Edit mode's sections and new pages in a real browser (docs/superpowers/specs/2026-12-10-edit-mode-build-4-design.md, S9), at
 // phone width, as the sheet shows them since build 5: a tap on a section's words opens the sheet, whose "This section" and "This page"
@@ -127,7 +127,7 @@ test.describe("sections and new pages in Edit mode, at 390 wide", () => {
     await form.getByLabel("Description for search (50 to 160)").fill("How I work with you, from the first call to the finished job, with the steps in between.");
     // A fixed menu offers no menu choice at all; any other site puts the page in its menu.
     if (SITE.fixedMenu) await expect(form.getByLabel("Show it in the menu")).toHaveCount(0);
-    else await form.getByLabel("Show it in the menu").check();
+    else if (MENU_ROOM) await form.getByLabel("Show it in the menu").check();
     await axeClean(page);
     await press(form.getByRole("button", { name: "Make the page" }), touch);
     await expect(page).toHaveURL(/\/our-process$/);

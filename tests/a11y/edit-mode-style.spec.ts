@@ -1,8 +1,11 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { assets, axeClean, brandColors, brandFixedRefusal, changeWords, chooseFile, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile } from "./edit-sheet-support";
+import { assets, axeClean, brandColors, brandFixedRefusal, changeWords, changeWordsHere, chooseFile, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile } from "./edit-sheet-support";
+
+/** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
+const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
 
 // Edit mode build 7 (docs/superpowers/specs/2026-12-12-edit-mode-build-7-design.md, E1 to E3, E5), as the owner sees it at 390 wide:
 // the Logo screen, fonts that show at once, approved colors first with a warning for the others, an unreadable color with its
@@ -276,8 +279,8 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
     await expect(bar.getByText(/No unpublished changes|unpublished change/)).toBeVisible();
-    const name = page.locator('header [data-hl-f="/name"]').first();
-    await changeWords(page, name, touch, "Acme Plumbing");
+    const name = page.locator('header [data-hl-f="/name"], [data-hl-doc="settings:business"] [data-hl-f="/name"]').first();
+    await changeWordsHere(page, name, touch, "Acme Plumbing");
     await expect(bar.getByText("1 unpublished change")).toBeVisible();
     await expect(name).toContainText("Acme Plumbing");
     // A logo draft replaces the words; taking the logo back shows the changed name again.
@@ -310,7 +313,9 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     const view = sheet(page, "This page");
     await expect(view).toBeVisible();
     const title = view.getByLabel("Title for search");
-    await expect(view.locator("#hl-meta-w0")).toBeHidden();
+    // The warning shows from the start when the page's own title already runs past the 60 characters a search result shows.
+    if (HOME_TITLE_LONG) await expect(view.locator("#hl-meta-w0")).toBeVisible();
+    else await expect(view.locator("#hl-meta-w0")).toBeHidden();
     await title.fill("");
     await expect(view.locator("#hl-meta-w0")).toHaveText("Search results show about 60 characters of a title, so a longer one gets cut off.");
     await expect(view.locator("#hl-meta-w0")).toBeVisible();

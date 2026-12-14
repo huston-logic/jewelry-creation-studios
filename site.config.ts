@@ -256,7 +256,7 @@ export const siteConfig = {
    * in the palette), the site editor refuses every brand change (colors, fonts, logo) and the change scope makes brand.json,
    * palette.css and fonts.ts owner files. Owner-only file: no chat tool can turn it on.
    */
-  fixedBrand: false as boolean,
+  fixedBrand: true as boolean,
   /**
    * A site whose menu is code, not page data (it lists its pages in src/content/nav.ts, or draws its own header, instead
    * of reading each page file's `menu` entry; docs/TEMPLATE.md, "G. A fixed menu"). false (the default) means each page's

@@ -12,7 +12,9 @@ const headingFont = (page: Page): Promise<string> => page.locator("h1").first().
 
 // The brand file with an unreadable pale yellow among the approved brand colors: it must never be offered.
 function brandWithPale(): string {
-  const brand = JSON.parse(readFileSync("src/content/brand.json", "utf8")) as { approved: { brand: string[] } };
+  const brand = JSON.parse(readFileSync("src/content/brand.json", "utf8")) as { approved?: { brand: string[]; accent: string[] } };
+  // A site with no approved colors written (a fixed brand) still gets a brand to seed; the spec then shows the editor's refusal.
+  brand.approved ??= { brand: [], accent: [] };
   brand.approved.brand.push(PALE);
   return JSON.stringify(brand);
 }
