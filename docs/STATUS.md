@@ -62,20 +62,25 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Template port (Grant said go, 2026-12-13): a DRAFT pull request holds it (template main at its #83: the four improvements, search checks, the launch-gate fix and Edit mode builds 1 to 9, every new feature off). Pages identical to main (341 of 341 by markup; one class swapped for its same-width token); payment, cart, booking and certificate files byte-identical; their tests pass. Your decisions before it can merge: (a) its `a11y` check fails, because the template's editor tests need this site's own blocks, header and footer marked for Edit mode: mark them (a later run) or scope those tests out until Edit mode is on (that changes a required check, so yours); (b) pages other than Home load about 2.7 KB more gzipped JavaScript after the port (no editor code in it); (c) run `npm run check:search -- jewelrycreationstudios.com` from your Mac for D3 and D4 (the session could not reach the site); (d) `npm run check:prices` needs the git-ignored export, so run it on your Mac.
+10. Template port (Grant said go, 2026-12-13), a DRAFT pull request (#18): the template through its #93 (Edit mode builds 1 to 10, Events, hide and reorder, the dark showcase, the a11y run's 13-minute cap), every new feature off. **All required checks green, a11y included** (3 shards, 917 tests, each shard under 7 minutes). Pages pixel-identical to main; payment, cart, booking and certificate files byte-identical, their tests pass. Your decisions before it can merge: (a) `fixedBrand` is now `true` here (the logo is the drawn SVG in `public/brand/` and the palette is hand-kept, so the editor refuses brand changes, as on Dylan's site; one line to undo, which then needs approved colors in `brand.json`); (b) pages other than Home load about 2.7 KB more gzipped JavaScript (no editor code); (c) on your Mac: `npm run check:search -- jewelrycreationstudios.com` (D3, D4), `npm run check:prices` (needs the git-ignored export), `npm run test:sheet` (WebKit), and a phone walk of the demo if you turn try-it on. Differences from the template: `docs/SITE-DIFFERENCES.md`.
 
 ## For the master
 
 Earlier lines were copied to their homes on 2026-12-07 (the master, the Business Facts Sheet's "As launched" section and the 09 doc)
 and moved to `docs/history/STATUS-history.md`.
 
-## Last run: template port, as a draft (2026-12-13)
+## Last run: the template port brought to build 10, a11y green (2026-12-13 to 14)
 
-Cloud session, Grant's run of 13 December, stage 4. One draft pull request (never merged): the template port in Needs Grant 10. No price, payment, calendar, PayPal, Sheet or secret touched; no order placed. Worker routes changed: `/api/try-it/ask` (404 while off), the editor's `/owner`, `/mcp` and OAuth paths (404 while the editor is off), `/_sections/*` (never reaches the Worker); none is on the payment path. `npm run check`, `npm run build` and `npm run build:launch` pass.
+Cloud session, stage 4 of the run "Edit mode build 10". Draft #18 (never merged). The template's #84 to #94 ported (every new feature off);
+the a11y check fixed at its causes: this site's nine blocks, header, footer and hero slides marked for Edit mode; the template's specs read
+this site's own pages; the closing and photo bands and the hero draw their light text with fixed on-dark tokens (same colors) so
+`/blocks/dark` passes; `fixedBrand` true (Needs Grant 10a); the booking specs wait until the flow is live. No price, payment, calendar,
+PayPal, Sheet or secret touched; no order placed; `git diff origin/main` on every payment, cart, booking and certificate path is empty.
+`report:changes -- --all`: 341 shots identical but `/blocks` (the new events block). `npm run build` and `npm run build:launch` pass.
 
 | Measure | This run |
 |---|---|
-| Wall-clock time | about 1 hour (14:05 to 15:05 UTC) |
-| Commits | 3 plus this STATUS commit |
-| Time in checks | about 30 minutes |
-| Time waiting on CI | the draft's checks, see the PR |
+| Wall-clock time | about 3 hours 15 minutes (22:00 to 01:15 UTC), beside two other stages |
+| Commits | 2 plus this STATUS commit |
+| Time in checks | about 1 hour 15 minutes (full shard runs on a shared machine, builds, the screenshot gate) |
+| Time waiting on CI | about 20 minutes |

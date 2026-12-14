@@ -864,3 +864,16 @@ Docs only, from a cloud session (Claude Fable) during Grant's check of all five 
 | Commits | 1 |
 | Time in checks | under 1 minute (`check:process`) |
 | Time waiting on CI | not waited |
+
+## Record: moved from STATUS.md on 2026-12-14 (unchanged)
+
+## Last run: template port, as a draft (2026-12-13)
+
+Cloud session, Grant's run of 13 December, stage 4. One draft pull request (never merged): the template port in Needs Grant 10. No price, payment, calendar, PayPal, Sheet or secret touched; no order placed. Worker routes changed: `/api/try-it/ask` (404 while off), the editor's `/owner`, `/mcp` and OAuth paths (404 while the editor is off), `/_sections/*` (never reaches the Worker); none is on the payment path. `npm run check`, `npm run build` and `npm run build:launch` pass.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 1 hour (14:05 to 15:05 UTC) |
+| Commits | 3 plus this STATUS commit |
+| Time in checks | about 30 minutes |
+| Time waiting on CI | the draft's checks, see the PR |
