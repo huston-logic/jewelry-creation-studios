@@ -62,24 +62,25 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Port from huston-logic/site-template when Grant says: the four improvements (2026-12-07) and, once merged there, the search checks.
-    This site already has the contact form fix the template is getting.
+10. Template port (Grant said go, 2026-12-13), a DRAFT pull request (#18): the template through its #93 (Edit mode builds 1 to 10, Events, hide and reorder, the dark showcase, the a11y run's 13-minute cap), every new feature off. **All required checks green, a11y included** (3 shards, 917 tests, each shard under 7 minutes). Pages pixel-identical to main; payment, cart, booking and certificate files byte-identical, their tests pass. Your decisions before it can merge: (a) `fixedBrand` is now `true` here (the logo is the drawn SVG in `public/brand/` and the palette is hand-kept, so the editor refuses brand changes, as on Dylan's site; one line to undo, which then needs approved colors in `brand.json`); (b) pages other than Home load about 2.7 KB more gzipped JavaScript (no editor code); (c) on your Mac: `npm run check:search -- jewelrycreationstudios.com` (D3, D4), `npm run check:prices` (needs the git-ignored export), `npm run test:sheet` (WebKit), and a phone walk of the demo if you turn try-it on. Differences from the template: `docs/SITE-DIFFERENCES.md`.
 
 ## For the master
 
 Earlier lines were copied to their homes on 2026-12-07 (the master, the Business Facts Sheet's "As launched" section and the 09 doc)
 and moved to `docs/history/STATUS-history.md`.
 
-## Last run: status brought up to date after launch (2026-12-07)
+## Last run: the template port brought to build 10, a11y green (2026-12-13 to 14)
 
-Docs only, from a cloud session (Claude Fable) during Grant's check of all five repos. This file still said the launch PR was open.
-- Current state and Needs Grant now match GitHub (#14 merged 2026-12-04) and the live site, read on 2026-12-07.
-- Moved to `docs/history/STATUS-history.md`, unchanged: the For the master lines and the contact form fix run's section.
-- Not changed: any code, setting, secret or page. Not checked: www to the bare domain, canonical tags, structured data.
+Cloud session, stage 4 of the run "Edit mode build 10". Draft #18 (never merged). The template's #84 to #94 ported (every new feature off);
+the a11y check fixed at its causes: this site's nine blocks, header, footer and hero slides marked for Edit mode; the template's specs read
+this site's own pages; the closing and photo bands and the hero draw their light text with fixed on-dark tokens (same colors) so
+`/blocks/dark` passes; `fixedBrand` true (Needs Grant 10a); the booking specs wait until the flow is live. No price, payment, calendar,
+PayPal, Sheet or secret touched; no order placed; `git diff origin/main` on every payment, cart, booking and certificate path is empty.
+`report:changes -- --all`: 341 shots identical but `/blocks` (the new events block). `npm run build` and `npm run build:launch` pass.
 
 | Measure | This run |
 |---|---|
-| Wall-clock time | about 15 minutes |
-| Commits | 1 |
-| Time in checks | under 1 minute (`check:process`) |
-| Time waiting on CI | not waited |
+| Wall-clock time | about 3 hours 15 minutes (22:00 to 01:15 UTC), beside two other stages |
+| Commits | 2 plus this STATUS commit |
+| Time in checks | about 1 hour 15 minutes (full shard runs on a shared machine, builds, the screenshot gate) |
+| Time waiting on CI | about 20 minutes |

@@ -1,8 +1,8 @@
 import { Container } from "@/components/hl/Container";
 import { PostCard } from "@/components/hl/PostCard";
-import { TextLink } from "@/components/hl/TextLink";
+import { ActionLink } from "@/components/hl/ActionLink";
 import { Text } from "@/components/ui/Text";
-import { resolveHref } from "@/blocks/links";
+import { field } from "@/edit-mode/markers";
 import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
 import type { latestPostsDefinition } from "./definition";
@@ -16,11 +16,11 @@ export function LatestPostsBlock({ content, variant, anchor, headingId, items }:
   return (
     <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
       <Container>
-        <h2 id={headingId} className="font-ui text-h2 font-bold">
+        <h2 id={headingId} className="font-ui text-h2 font-bold" {...field("/heading")}>
           <Text>{content.heading}</Text>
         </h2>
         {content.intro ? (
-          <p className="mt-6 max-w-intro text-body">
+          <p className="mt-6 max-w-intro text-body" {...field("/intro")}>
             <Text>{content.intro}</Text>
           </p>
         ) : null}
@@ -33,7 +33,7 @@ export function LatestPostsBlock({ content, variant, anchor, headingId, items }:
         </ul>
         {content.action ? (
           <div className="mt-10">
-            <TextLink href={resolveHref(content.action.href)}>{content.action.label}</TextLink>
+            <ActionLink action={content.action} fallback="link" mark={field("/action/label")} />
           </div>
         ) : null}
       </Container>

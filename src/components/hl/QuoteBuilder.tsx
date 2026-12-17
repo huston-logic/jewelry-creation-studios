@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { formatWholeRange, itemizedPrice } from "@/catalog/final-price";
 import { offeredChoices, priceRange } from "@/catalog/price";
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import type { PriceItem, PricingTable } from "@/catalog/schema";
 import { catalogWords } from "@/content/catalog";
 import { providers } from "@/content/providers";
@@ -342,7 +343,7 @@ export function QuoteBuilder({
             <div className="mt-6 space-y-5">
               {itemized !== null ? <AddToCart item={item.slug} options={options} max={cartMax} /> : null}
               {quote === null || (priced !== null && !priced.ok) ? (
-                <TextLink href="/contact">
+                <TextLink href={CONTACT_PATH}>
                   {catalogWords.askRoute(itemWord.singular)}
                 </TextLink>
               ) : open || sent ? null : (

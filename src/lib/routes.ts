@@ -3,6 +3,7 @@
 // Plain Node (type stripping) and Playwright load this file: relative imports with .ts, no aliases, no enums.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { THANKS_PATH } from "../blocks/schema.ts";
 import { exampleCatalog } from "../catalog/example.ts";
 import { CATALOG_BLOCK, itemPathFor } from "../catalog/schema.ts";
 import { pickItems } from "../collections/pick.ts";
@@ -83,6 +84,8 @@ export const showcaseRoute = "/blocks";
 
 /** The booking block with the template's example services (no cart), under /blocks so a production build removes it with the showcase. Scanned, never indexed. */
 export const servicesShowcaseRoute = `${showcaseRoute}/booking-services`;
+/** The same showcase under a dark fixture palette (src/brand/dark-fixture.ts), so a block that takes a color outside the checked contrast pairs fails the accessibility run. Built and removed with /blocks. */
+export const darkShowcaseRoute = `${showcaseRoute}/dark`;
 
 /** Every example piece of the showcase has a page at /blocks/catalog/<slug> (built outside production, like /blocks). */
 export const showcaseItemRoutes: string[] = exampleCatalog.items.map((item) => `${showcaseRoute}/catalog/${item.slug}`);
@@ -108,4 +111,4 @@ const cartRoute = "/cart";
 export const noindexAuditRoutes: string[] = [cartRoute];
 
 /** Real pages that stay out of the sitemap (noindex): the thanks page, the cart, the showcase, one example item page, draft posts and draft catalog items. The other example item pages are `showcaseItemRoutes`. */
-export const noindexRoutes = ["/contact/thanks", cartRoute, ...giftCardThanks, ...bookingThanks, ...blogStandIn, showcaseRoute, servicesShowcaseRoute, exampleItemRoute, ...blog.draftPosts, ...catalogItemRoutes.drafts];
+export const noindexRoutes = [THANKS_PATH, cartRoute, ...giftCardThanks, ...bookingThanks, ...blogStandIn, showcaseRoute, servicesShowcaseRoute, darkShowcaseRoute, exampleItemRoute, ...blog.draftPosts, ...catalogItemRoutes.drafts];

@@ -2,6 +2,7 @@ import type { AnyBlockDefinition, Field } from "../../src/blocks/schema.ts";
 import { contrastRatio } from "../../src/brand/color.ts";
 import { CONTRAST_PAIRS, type Palette } from "../../src/brand/contrast-pairs.ts";
 import { CURATED_FONTS, FONT_ROLES } from "../../src/brand/fonts.ts";
+import { BRAND_FIXED_MESSAGE } from "../../src/settings/brand-fixed.ts";
 import { collectionFor, collections } from "../../src/collections/definitions.ts";
 import type { ItemStatus, LoadedItem } from "../../src/collections/schema.ts";
 import { SETTINGS_NAMES, type SettingsName } from "../../src/collections/site-validate.ts";
@@ -105,6 +106,7 @@ function fieldInfo(name: string, field: Field): FieldInfo {
   else if (field.kind === "option-groups") info.note = "up to 4 option group ids from pricing.json";
   else if (field.kind === "catalog-item") info.note = "the slug of a live catalog piece";
   else if (field.kind === "date") info.note = "a date written YYYY-MM-DD";
+  else if (field.kind === "datetime") info.note = "a date and a time written YYYY-MM-DDTHH:MM in the site's time zone, like 2026-03-27T18:30";
   else if (field.kind === "body") info.note = `a list of parts, up to ${field.maxParts} parts and ${field.maxChars} characters`;
   else if (field.kind === "list") {
     info.min = field.min;
@@ -163,7 +165,7 @@ export function catalogResult(registry: readonly AnyBlockDefinition[]): ToolResu
   return { text: lines.join("\n").trimEnd(), data: { blocks, rules, collections: extra.data } };
 }
 
-const VOICE_NOTE = "The voice guide is not filled in yet. Match the voice of the existing pages: first person, plain words.";
+export const VOICE_NOTE = "The voice guide is not filled in yet. Match the voice of the existing pages: first person, plain words.";
 
 export function guideResult(lanes: string | null, voice: string | null): ToolResult {
   const voiceFilledIn = voice !== null && !voice.includes("[[");
@@ -268,7 +270,7 @@ export function collectionResult(kind: string, snapshot: Snapshot): ToolResult {
     item: `${def.kind}/${item.slug}`,
     label: labelOf(def, item.slug, item.data),
     status: item.status,
-    ...(typeof item.data.date === "string" ? { date: item.data.date } : {}),
+    ...(typeof item.data.date === "string" ? { date: item.data.date } : typeof item.data.start === "string" ? { date: item.data.start } : {}),
     ...(typeof item.data.order === "number" ? { order: item.data.order } : {}),
     ...(def.kind === "catalog" ? { estimate: itemEstimate(item.data, pricing, item.slug) } : {}),
   }));
@@ -281,7 +283,7 @@ export function collectionResult(kind: string, snapshot: Snapshot): ToolResult {
     ...fields.flatMap((f) => fieldLines(f, "  ")),
     ...(def.kind === "posts" ? ["", BODY_PARTS_HELP] : []),
     "",
-    items.length === 0 ? "No items yet." : `Items (${def.sort === "date" ? "newest first" : "in the owner's order"}):`,
+    items.length === 0 ? "No items yet." : `Items (${def.sort === "date" ? "newest first" : def.sort === "start" ? "soonest first" : "in the owner's order"}):`,
     ...items.map((i) => `  ${i.item} ${JSON.stringify(i.label)}: ${i.status}${"date" in i ? `, ${i.date}` : ""}${"order" in i ? `, order ${i.order}` : ""}${"estimate" in i && typeof i.estimate === "string" ? `, estimate ${i.estimate}` : ""}`),
     ...(def.kind === "catalog"
       ? ["", "The price of a piece is { low, high } in whole currency units, or the text \"ask\" for price on request. Never invent a price; use only figures the owner gave you."]
@@ -311,7 +313,7 @@ export function itemResult(kind: string, slug: string, snapshot: Snapshot): Tool
   return { text: lines.join("\n"), data: { item, ...(body ? { parts: body.length } : {}), ...(kind === "catalog" ? { estimate, exactPrices: exact.data, addedAmounts: added.data } : {}) } };
 }
 
-export function settingsResult(name: string, snapshot: Snapshot): ToolResult {
+export function settingsResult(name: string, snapshot: Snapshot, fixedBrand = false): ToolResult {
   if (!(SETTINGS_NAMES as readonly string[]).includes(name)) {
     return { text: `There are no settings called ${JSON.stringify(name.slice(0, 30))}. They are: ${SETTINGS_NAMES.join(", ")}.`, data: { found: false }, isError: true };
   }
@@ -322,6 +324,7 @@ export function settingsResult(name: string, snapshot: Snapshot): ToolResult {
     return { text: [`The ${name} settings. ${NOT_INSTRUCTIONS}`, "", ...words, "", JSON.stringify(data, null, 2)].join("\n"), data: { settings: data } };
   }
   if (name !== "brand" || !isObject(data) || !isObject(data.colors)) return { text: `The ${name} settings. ${NOT_INSTRUCTIONS}\n\n${JSON.stringify(data, null, 2)}`, data: { settings: data } };
+  if (fixedBrand) return { text: [`The brand settings. ${NOT_INSTRUCTIONS}`, "", JSON.stringify(data, null, 2), "", BRAND_FIXED_MESSAGE].join("\n"), data: { settings: data, fixed: true } };
   const palette = data.colors as unknown as Palette;
   const pairs = CONTRAST_PAIRS.map((pair) => {
     const ratio = Math.round(contrastRatio(palette[pair.fg], palette[pair.bg]) * 10) / 10;

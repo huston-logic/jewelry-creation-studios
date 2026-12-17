@@ -98,7 +98,9 @@
         "eyebrow": "Your guide",
         "heading": "A master jeweler beside you",
         "paragraphs": [
-          "Christian Watts has spent twenty-five years at the bench. You do the making; he makes sure every step goes right, so your piece comes out as fine jewelry."
+          {
+            "text": "Christian Watts has spent twenty-five years at the bench. You do the making; he makes sure every step goes right, so your piece comes out as fine jewelry."
+          }
         ],
         "link": {
           "label": "About Christian",
@@ -119,7 +121,9 @@
         "eyebrow": "Your group only",
         "heading": "A private class, made for your people",
         "paragraphs": [
-          "No strangers at the bench: just your group, up to six, Monday to Saturday. Book as little as three days ahead."
+          {
+            "text": "No strangers at the bench: just your group, up to six, Monday to Saturday. Book as little as three days ahead."
+          }
         ],
         "link": {
           "label": "See designs and prices",

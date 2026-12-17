@@ -27,6 +27,9 @@
   --hl-dark: #0b0b0b;
   --hl-paper: #f4f3f0;
   --hl-mist: #b4b7bb;
+  /* Words and lines on this site's dark bands (the closing band, the photo band, the hero). Fixed like dark, so a dark brand palette cannot turn them dark on dark; they hold the values the light brand's white and tint had here. */
+  --hl-on-dark: #ffffff;
+  --hl-on-dark-2: #edebe6;
   --hl-veil: #0e0b09;
   --hl-header: 68px;
 
@@ -56,8 +59,10 @@
 }
 
 /* v3 utilities: bg-silver, text-ink-2, border-hairline, text-green, text-rust, bg-tint ...
-   `ink` is set in globals.css. `hairline` is the guide's `line`. */
+   `hairline` is the guide's `line`. Every color utility reads its `--hl-*` variable (so bg-ink and text-ink follow the brand
+   like the rest), which is how the dark fixture on /blocks/dark re-colors every block. */
 @theme inline {
+  --color-ink: var(--hl-ink);
   --color-silver: var(--hl-silver);
   --color-silver-2: var(--hl-silver-2);
   --color-ink-2: var(--hl-ink-2);
@@ -202,6 +207,8 @@
   --spacing-player-apple: 175px;
 
   --color-white: var(--hl-white);
+  --color-on-dark: var(--hl-on-dark);
+  --color-on-dark-2: var(--hl-on-dark-2);
 }
 
 @theme {
@@ -507,8 +514,9 @@
     box-shadow: 0 1px 0 var(--hl-line);
   }
 
-  /* §7.1 the current page's link keeps its underline drawn. */
-  [aria-current="page"] .hl-u {
+  /* §7.1 the current page's link keeps its underline drawn; so does the section a page sits under (aria-current="true"). */
+  [aria-current="page"] .hl-u,
+  [aria-current="true"] .hl-u {
     background-position: left 100%;
     background-size: 100% 1px;
   }

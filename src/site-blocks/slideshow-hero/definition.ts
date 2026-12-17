@@ -22,7 +22,7 @@ export const slideshowHeroDefinition = defineBlock({
         label: "Photo",
         fields: {
           image: { kind: "image", shape: "3:2", label: "Wide photo", help: "The first photo loads first; the other two after the page is ready." },
-          phone: { kind: "image", shape: "4:5", label: "Photo for phones", required: false, help: "Without one, the wide photo is cropped." },
+          phone: { kind: "image", shape: "4:5", label: "Photo for phones", required: false, editInPlace: false, help: "Without one, the wide photo is cropped." },
         },
       },
     },
