@@ -87,6 +87,11 @@ this repo.
 
 If you rename a tab in `site.config.ts`, set the matching property here and rename the tab in the Sheet.
 
+After changing the Sheet secret (`SHEET_SECRET` in Apps Script or `SHEET_WEBHOOK_SECRET` on the Worker), set the same value on
+production and on the preview base config, then send one live contact form and check that its row lands on the Sheet. On 2026-12-10 the
+production Worker secret did not match `SHEET_SECRET`: the Apps Script answered status 200 with "refused", so live rows were
+dropped while the log showed only `sheet_store_failed`.
+
 Forms add no new secret. The gift card, booking and PayPal tab names are the only later Script Properties, and they are in the table above. The Apps Script must be updated (a new version of the same web app) before new forms' answers reach the Sheet, before gift card sales reach the ledger (docs/PAYMENTS.md, step 6), before bookings reach the ledger (docs/BOOKING.md, step 8), and before a PayPal site takes a payment (docs/PAYMENTS.md, "PayPal").
 
 ## Public settings (not secrets)
