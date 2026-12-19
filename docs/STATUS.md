@@ -24,7 +24,7 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 - **Live:** jewelrycreationstudios.com serves `main`: `/site-version.json` named commit 76fc821, built 2026-12-05 06:07 UTC (read
   2026-12-07). That day `/robots.txt` allowed every crawler and named the sitemap, and the sitemap listed 334 addresses (10 pages and
   324 designs), all on the bare https domain. A merge into `main` deploys through Workers Builds.
-- **Open:** Dependabot #15 and #16. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the
+- **Open:** Dependabot #15 and #16 (pull requests; the two security alerts are fixed in the 2026-12-19 PR). The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the
   live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
 - **Google rating:** 4.9 and 90 reviews (Choice Jewelers'), on Home; update `src/content/google-rating.json`. Never in structured data.
 - **Tags:** GA4, Google Ads and Meta have no IDs, so none load; the privacy page says the site uses no outside analytics.
@@ -49,8 +49,8 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 2. Done 2026-12-04: the launch PR merged (#14).
 3. Cutover, mostly done. www redirects to the bare domain (Cloudflare redirect rule, 2026-12-10). Search Console is verified under
    Christian's Google account, the sitemap is sent and indexing requested (Dec 10 to 11). Bing is imported and its sitemap read
-   334 addresses. Crawler Hints and DNSSEC are on (Dec 18). An uptime monitor runs, with Grant as the only contact. Still to check
-   (`docs/LAUNCH-CHECKLIST.md` D3 and D4): canonical tags and structured data. D1 and D2 passed on 2026-12-07.
+   334 addresses. Crawler Hints and DNSSEC are on (Dec 18). An uptime monitor runs, with Grant as the only contact. D1 and D2 passed on 2026-12-07; D3 and D4 passed on the build on 2026-12-19.
+   Still to do once the PR is merged and deployed: `npm run check:search -- jewelrycreationstudios.com` (live, D1 to D4) and validator.schema.org on the home page.
 4. Done 2026-12-10: a real booking paid with a hand-added $249 gift code plus $1.00 by PayPal; Christian confirmed the $1.00 on
    2026-12-18. Not refunded.
 5. Christian: the booking numbers in `src/content/booking.json` (11 AM to 7 PM starts, the 30-minute gap, 90 days
@@ -62,7 +62,7 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Port from huston-logic/site-template when Grant says: the four improvements (2026-12-07) and, once merged there, the search checks.
+10. Port from huston-logic/site-template when Grant says: the four improvements (2026-12-07). The search checks are ported (2026-12-19).
     This site already has the contact form fix the template is getting.
 
 ## For the master
@@ -72,17 +72,21 @@ Earlier lines were copied to their homes on 2026-12-07 and moved to `docs/histor
 - Suggestion for site-template: add `observability` to the `previews` block in `wrangler.jsonc`. Previews have no logging, which made
   the Dec 3 Sheet bug slow to find.
 
-## Last run: launch checks recorded (2026-12-19)
+## Last run: search checks and minimatch alerts (2026-12-19)
 
-Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Current state, Needs Grant and For the master.
-- Needs Grant 1 and 4 are done; 3 is mostly done (www, Search Console, Bing, Crawler Hints, DNSSEC, uptime monitor).
-- Found on Dec 10: the production `SHEET_WEBHOOK_SECRET` did not match the Apps Script's `SHEET_SECRET`, so live rows were refused. Grant
-  reset it and the live contact form now saves. `docs/SECRETS.md` says what to do after changing the secret.
-- Not changed: any code, setting, secret or page. Not checked by me: the facts above, which are Grant's.
+One branch, one PR, from a cloud session.
+- **D3 and D4:** ported `npm run check:search` from the template, and added `npm run check:search:built` (no network, run after a build). On a
+  production-like build all 14 pages and 324 designs pass: one canonical tag each, on `https://jewelrycreationstudios.com`; the home page has
+  one LocalBusiness `ld+json` (name, URL, logo, description, email, phone, founder, the footer's address), no rating or review anywhere,
+  no `ld+json` on any other page. Nothing on the site needed fixing.
+- **Not run:** `check:search` on the live domain: this sandbox cannot resolve it (ENOTFOUND). Grant runs it once (Needs Grant 3).
+- **Dependabot:** alerts 1 (high) and 4 (medium) were both `minimatch` 11.0.1, pinned by an override for dev tooling. Pinned 11.0.12 (and
+  `@isaacs/nonrecursive-glob-match` 1.1.0, which it needs). `npm audit`: 0 vulnerabilities.
+- Not changed: secrets, wrangler bindings, `site.config.ts` payments.
 
 | Measure | This run |
 |---|---|
-| Wall-clock time | about 10 minutes |
+| Wall-clock time | about 45 minutes to the push |
 | Commits | 1 |
-| Time in checks | about 3 minutes (`check`) |
-| Time waiting on CI | not waited |
+| Time in checks | about 3 minutes (`npm run check` once) |
+| Time waiting on CI | see the PR |
