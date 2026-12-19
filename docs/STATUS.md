@@ -45,14 +45,14 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 
 In order. Every step here is an account, a secret, DNS, money or a decision, so it is yours.
 
-1. Confirm the sandbox walk covered the cart cases (`docs/PAYMENTS.md`, "PayPal" and "Partial payments"; `docs/BOOKING.md` sections 3
-   and 4): two rings paying the workshop fees only, then the PayPal request for the balance; a full payment; a gift certificate
-   covering the fees; a gift certificate bought on `/gift-certificates`. Five sandbox orders are on the Sheet; "Bookings preview" was empty.
+1. Done 2026-12-10: a sandbox booking ran end to end on a preview (a "Bookings preview" row, test calendar sessions, emails).
 2. Done 2026-12-04: the launch PR merged (#14).
-3. Cutover: the domain serves the site. Still to check from `docs/LAUNCH-CHECKLIST.md` C5 and section D: www goes to the bare domain; D3
-   and D4 (canonical tags, structured data; the template's `npm run check:search` does both once it is ported); D5 to D10 are yours
-   (Search Console, Bing, the Google profile). D1 and D2 passed on 2026-12-07.
-4. Open: one real purchase on the live site as a guest; refund it in PayPal and note it on the Sheet. No live order yet.
+3. Cutover, mostly done. www redirects to the bare domain (Cloudflare redirect rule, 2026-12-10). Search Console is verified under
+   Christian's Google account, the sitemap is sent and indexing requested (Dec 10 to 11). Bing is imported and its sitemap read
+   334 addresses. Crawler Hints and DNSSEC are on (Dec 18). An uptime monitor runs, with Grant as the only contact. Still to check
+   (`docs/LAUNCH-CHECKLIST.md` D3 and D4): canonical tags and structured data. D1 and D2 passed on 2026-12-07.
+4. Done 2026-12-10: a real booking paid with a hand-added $249 gift code plus $1.00 by PayPal; Christian confirmed the $1.00 on
+   2026-12-18. Not refunded.
 5. Christian: the booking numbers in `src/content/booking.json` (11 AM to 7 PM starts, the 30-minute gap, 90 days
    ahead, his holiday dates), and his own photos to replace the stock ones (sizes in `docs/BLOCKS.md`; remove each from
    `docs/stock-photos-approved.json` as it is replaced), plus more of his story for About.
@@ -67,19 +67,22 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 
 ## For the master
 
-Earlier lines were copied to their homes on 2026-12-07 (the master, the Business Facts Sheet's "As launched" section and the 09 doc)
-and moved to `docs/history/STATUS-history.md`.
+Earlier lines were copied to their homes on 2026-12-07 and moved to `docs/history/STATUS-history.md`.
 
-## Last run: status brought up to date after launch (2026-12-07)
+- Suggestion for site-template: add `observability` to the `previews` block in `wrangler.jsonc`. Previews have no logging, which made
+  the Dec 3 Sheet bug slow to find.
 
-Docs only, from a cloud session (Claude Fable) during Grant's check of all five repos. This file still said the launch PR was open.
-- Current state and Needs Grant now match GitHub (#14 merged 2026-12-04) and the live site, read on 2026-12-07.
-- Moved to `docs/history/STATUS-history.md`, unchanged: the For the master lines and the contact form fix run's section.
-- Not changed: any code, setting, secret or page. Not checked: www to the bare domain, canonical tags, structured data.
+## Last run: launch checks recorded (2026-12-19)
+
+Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Current state, Needs Grant and For the master.
+- Needs Grant 1 and 4 are done; 3 is mostly done (www, Search Console, Bing, Crawler Hints, DNSSEC, uptime monitor).
+- Found on Dec 10: the production `SHEET_WEBHOOK_SECRET` did not match the Apps Script's `SHEET_SECRET`, so live rows were refused. Grant
+  reset it and the live contact form now saves. `docs/SECRETS.md` says what to do after changing the secret.
+- Not changed: any code, setting, secret or page. Not checked by me: the facts above, which are Grant's.
 
 | Measure | This run |
 |---|---|
-| Wall-clock time | about 15 minutes |
+| Wall-clock time | about 10 minutes |
 | Commits | 1 |
-| Time in checks | under 1 minute (`check:process`) |
+| Time in checks | about 3 minutes (`check`) |
 | Time waiting on CI | not waited |
