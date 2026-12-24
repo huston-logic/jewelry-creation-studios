@@ -19,6 +19,8 @@
     "compare:screens": "node scripts/compare-screenshots.mjs",
     "check:scope": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-change-scope.mjs",
     "check:process": "node scripts/check-process.mjs",
+    "check:search": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-search.mjs",
+    "check:search:built": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-built-search.mjs",
     "check:prices": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-prices.mjs",
     "report:changes": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/change-report.mjs",
     "strip:images": "node scripts/strip-image-metadata.mjs",
@@ -57,8 +59,8 @@
     "playwright-core": "1.65.0",
     "basic-ftp": "6.2.6",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1",
-      "@isaacs/nonrecursive-glob-match": "1.0.3"
+      "minimatch": "11.0.12",
+      "@isaacs/nonrecursive-glob-match": "1.1.0"
     }
   },
   "description": "Marketing website (static export for Cloudflare Workers).",
