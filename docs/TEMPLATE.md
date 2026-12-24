@@ -139,8 +139,18 @@ unchanged (PR 3 swaps in placeholders; PR 4 did it for the Worker's values). Wha
   `npm run check` and in `build:launch`.
 - `npm run check:placeholders` (so `build:launch`) also reads `site.config.ts`: it fails on any `[[...]]` in it and on
   any empty required value, naming the key. `legalName`, `prices.website`, `csp.extra*` and `analytics` are optional.
-- Held in the config but **not yet read** by anything: `contact.bookingFallbackPath` (the Worker no longer needs it: it
-  refuses to send while `schedulerUrl` is `null`; the page code still uses its own `/contact#book`),
+- The contact page's address is `contact.pagePath` (default `"/contact"`; one segment, lowercase words and hyphens).
+  The thanks page is always `<pagePath>/thanks`, built by the catch-all route, and `contact.bookingFallbackPath` is
+  what the booking button falls back to; `check:config` requires it to start with `<pagePath>#`. Every `/contact` link
+  in code reads `CONTACT_PATH` or `THANKS_PATH` from `src/blocks/schema.ts` (client code from `src/blocks/contact-path.generated.ts`, which `npm run sync:config` writes from the setting). Owner-only: the page file must be
+  `src/content/pages/<name>.json` for the new address, and a live site needs a `public/_redirects` line from the old one.
+- A page can sit one level under another address: `src/content/pages/services--residential.json` holds the path
+  `/services/residential` (the `/` in the path is `--` in the file name). A segment is lowercase letters, digits and single
+  hyphens, and a path is never deeper than two. The parent page (`/services`) need not exist. The first word may not be
+  `/blog`, the catalog page, `/booking`, `/gift-cards`, `/blocks`, `/api` or an editor address (`/mcp`, `/owner`, `/oauth`),
+  because those own the addresses under them. The catalog block and the blog stay on one-word pages. The menu stays flat:
+  a two-level page is listed like any other. Nothing changes for a site with no two-level page.
+- Held in the config but **not yet read** by anything:
   `brand.wordmark/full/headshot`, `prices.website`. `Marks.tsx`/`AboutTeaser.tsx` (PR 3) will take the brand files.
 - Read by the Worker since PR 4 (`worker/config.ts`): `business.name`, `owner.name/role`, `domain.url`, `workerName`,
   `previewHostSuffix`, `contact.siteEmail`, `fromName`, `replyFromName`, `schedulerUrl`, `sheetWriter`, `sheetTabs`, and
@@ -170,7 +180,8 @@ export const siteConfig = {
     fromName: "",           // display name for the notification
     replyFromName: "",      // display name for the automatic reply
     schedulerUrl: "",       // also feeds CSP frame-src if it is an embed
-    bookingFallbackPath: "/contact#book",
+    pagePath: "/contact",   // the contact page's address; the thanks page is <pagePath>/thanks
+    bookingFallbackPath: "/contact#book",   // must start with <pagePath>#
     linkedInUrl: null as string | null,
     turnstileSiteKey: "",
     sheetTabs: { production: "Submissions", preview: "Preview" },
@@ -238,3 +249,78 @@ These paths are blocked for Claude. For each, the owner copies the new text into
 
 - `AGENTS.md` still describes the Huston content rules (voice, framework, testimonials, pricing) as the template rules. PR 3 should decide which stay as defaults.
 - `docs/pipeline/*` are kept as-is in this PR because they are Gate documentation; their client-specific examples were listed in table B and cleaned in PR 5.
+
+## F. A fixed brand
+
+For a site whose brand does not fit `src/content/brand.json`: its colors are not the template's 13 roles, its font is not on
+the curated list, or its logo is a drawn mark. Instead of bending the brand to the template, the site keeps it in code.
+
+To set one up:
+
+1. Set `fixedBrand: true` in `site.config.ts` (owner-only: no chat tool can change it).
+2. Write `src/app/palette.css` by hand. It must define every `--hl-*` color the generated palette defines (the library
+   blocks use them), and may add its own variables. `npm run check:config` names any that are missing.
+3. Write `src/lib/fonts.ts` by hand. It must export `fontVariables`, as the generated file does, and its fonts need not be on
+   the curated list. Keep font weights to 400 to 700 (`npm run check:design` still judges the stylesheets).
+4. Keep `src/content/brand.json` matching the code. It still feeds what CSS cannot reach: the logo, the theme color, the OG
+   image and the gift certificate. With a fixed brand its logo may be a committed file in `public/brand/` (svg, png or
+   webp) that exists; an upload also works. Its other rules still run.
+5. Run `npm run sync:config`. It no longer writes or compares `palette.css` and `fonts.ts`; it checks that both exist and
+   that the palette has every `--hl-*` color.
+
+With a fixed brand the contrast rules on `brand.json` do not judge the real palette, so Huston Logic checks the contrast of
+every text and focus pair in the hand-written `palette.css` before launch (the `a11y` CI job's axe scan, plus a manual look at
+the focus ring and at text on dark sections), and keeps `brand.json`'s colors equal to the palette's where the roles match,
+so the existing rules stay meaningful.
+
+Map the hand-written palette onto the template's color roles so that every pair in `src/brand/contrast-pairs.ts` holds: the
+library blocks (booking, gift cards, catalog, forms) put `ink2` text on `white` panels, `ink` text on `tint`, `rust` errors on
+`white` and `silver2`, and so on, and a dark palette that makes `white` a light color while `ink2` is light too fails them (the
+two first ports did exactly that). To check a palette before the port, set `src/brand/dark-fixture.ts` aside and read the
+site's own roles against `CONTRAST_PAIRS`; the a11y job scans `/blocks` in the site's own palette, which fails the same way.
+In the template, `/blocks/dark` draws every block under a dark fixture palette and `npm run test:a11y` runs the booking, gift card and catalog state specs
+again under it, so a block that takes a color outside the checked pairs fails there.
+
+What changes: the site editor refuses every brand change by chat (colors, fonts, logo) with one message and never writes
+`brand.json`, `palette.css` or `fonts.ts`, and the change scope makes those three files tier 3 (Huston Logic's). With
+`fixedBrand` false (the default) nothing changes.
+
+A fixed-brand site's own sections can also draw the owner's uploaded photos at their own size: see "Photos in your own
+sections" in `src/site-blocks/README.md`.
+
+## G. A fixed menu
+
+For a site whose menu is code: it lists its pages in `src/content/nav.ts`, or draws its own header, instead of reading each
+page file's `menu` entry (docs/SITE-DIFFERENCES.md in Dylan's site, D7).
+
+1. Set `fixedMenu: true` in `site.config.ts` (owner-only: no chat tool can change it). `npm run check:config` checks it is
+   `true` or `false`.
+2. Keep the menu in code. Page files carry no `menu` entry.
+
+What changes: the site editor refuses a page's `/menu/...` (the chat `set` operation and Edit mode's "Name in the menu"), and a
+new page with a menu entry (`add_page` with `menu`, Edit mode's "Show it in the menu"), with one message: "On this site the menu
+is set by Huston Logic, so it cannot be changed here. Ask Huston Logic." The sheet's page screen offers no menu name and the new
+page form has no menu checkbox. Everything else (titles, descriptions, sections, new pages without a menu entry) works as usual.
+With `fixedMenu` false (the default) nothing changes. The editor tests and browser specs read `fixedMenu` and `fixedBrand` from
+`site.config.ts` and test the refusal there; no test is skipped (`worker/editor/test-support.ts`, `SITE`).
+
+## H. Motion options
+
+Three optional parts of the motion design, each a switch in `site.config.ts` (`motion`, owner-only: no chat tool can change it).
+All are off in the template. `npm run check:config` checks each is `true` or `false`. A build with an option off is the page it
+was before: the same HTML (no attribute, class or script), the same look. `next.config.ts` swaps each option's flag in
+(`src/motion/*-flag-on.ts`), and the arrive script's slot, so a build without `arrive` has none of its code.
+
+- `heroEntrance`: the first block's eyebrow, heading, intro and action rise in on load, with a 90 ms stagger (`data-hero-step`,
+  `hl-hero-in` keyframes in `hl.css`). A new hero-like component marks its parts with `heroStep(0 to 3)` from `src/motion/attrs.ts`.
+- `arrive`: parts inside blocks (headings, list items) fade or rise in the first time they show (`data-arrive="fade" | "rise"`,
+  `data-arrive-step` 1 to 8 to stagger neighbours). `ArriveObserver` sets `data-arrived` with an IntersectionObserver at
+  threshold 0 and releases anything already in view or above it at once; a MutationObserver releases elements added later (Edit mode, try-it). A block opts a part in with `{...arrive("rise", n)}`.
+  Today: the headings and items of highlights, steps, FAQ and testimonials.
+- `press`: cards lift 2px on hover and focus-within (`liftClass`, on the testimonial cards) and buttons press in on `:active`
+  (`pressClass`, on `Button`).
+
+Nothing is hidden without JavaScript or under reduced motion: the hidden start frames of `arrive` are behind the `hl-arrive` class
+(set on <html> by the observer once it is running, so a failed script hides nothing) and `prefers-reduced-motion: no-preference`; the hero entrance is a keyframe animation that ends at rest. The timings are tokens in
+`globals.css` (`--duration-hero`, `--hero-stagger`, `--duration-arrive`, `--arrive-stagger`, ...). The block entrance
+(`EnterObserver`, `motion.entrance`) is unchanged and works alongside.

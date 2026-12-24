@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test } from "./palette-test";
 import { FREE_SUMMARY_KEY, GIFT_CERTIFICATE_PATH, RESUME_KEY, type BookingSummary, type CheckoutRequest, type ConfirmAnswer, type GiftCertificateAnswer, type TimesAnswer } from "../../src/booking/api";
 import { addDays, formatTime, localParts, zonedToUtc } from "../../src/booking/zone";
 import { CART_KEY } from "../../src/cart/cart";
@@ -508,7 +509,7 @@ test.describe("booking from the cart, on the showcase", () => {
     await expect(payRadio(flow, cartWords.another)).toBeChecked();
     await expect(amountField(flow)).toHaveValue("1000");
     await expect(pay(flow, "$1,000.00")).toBeVisible();
-    expect(released).toEqual([{ sessionId: "cs_test_abc123", releaseToken: "rt_test_1" }]);
+    await expect.poll(() => released).toEqual([{ sessionId: "cs_test_abc123", releaseToken: "rt_test_1" }]);
     expect(await page.evaluate((key) => window.sessionStorage.getItem(key), RESUME_KEY)).toBeNull();
   });
 
@@ -593,7 +594,7 @@ test.describe("a gift certificate at booking", () => {
     await expect(codeField(flow)).toBeVisible();
     await expect(flow.getByText(words.gift.help)).toBeVisible();
     await apply(flow);
-    expect(lookups).toEqual([{ code: CODE }]);
+    await expect.poll(() => lookups).toEqual([{ code: CODE }]);
     await expect(flow.getByText(words.gift.applied("JKMN"), { exact: true })).toBeVisible();
     await expect(flow.getByText(words.gift.takesOff("$100.00"))).toBeVisible();
     await expect(payRadio(flow, "Workshop fees only $398.00")).toBeChecked();
@@ -747,7 +748,7 @@ test.describe("the thank-you page", () => {
     expect(page.url()).not.toContain("session_id");
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: words.thanks.booked.heading })).toBeVisible();
-    expect(events.filter(([name]) => name === "purchase")).toEqual([["purchase", { value: 112.5, currency: "USD", transaction_id: "pi_test_1" }]]);
+    await expect.poll(() => events.filter(([name]) => name === "purchase")).toEqual([["purchase", { value: 112.5, currency: "USD", transaction_id: "pi_test_1" }]]);
     await expectClean(page, "/booking/thanks (booked)");
   });
 

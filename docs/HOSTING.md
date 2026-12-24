@@ -12,19 +12,38 @@ still uses the template's 1001 and 1002. The site editor has its own id, `editor
 
 Forms add no rate-limit id. Each form counts on the site's existing contact pair, with its own key per form, so one visitor gets the same limit on each form.
 
-**To give a new site its ids:** take the next three free ids in a row below, starting at 2001, 2002 and 2003 (the first two for the contact form, the third for the editor), then add a row in the same PR.
+**To give a new site its ids:** take the next three free ids in the row marked "(next new site)" below (the first two for the contact form, the third for the editor), then add a row in the same PR.
 
 | Site | Production | Preview | Editor | Notes |
 |---|---|---|---|---|
 | This template | 1001 | 1002 | 1003 | Only for the template itself. A site made from it must change them. |
-| Grant's site | 1001 | 1002 | none (editor off) | Taken. |
-| Dylan's site | 1001 | 1002 | none (editor off) | Taken. If it is in the same Cloudflare account as another site on 1001/1002, the two share counters. |
+| Grant's site (hustonlogic.com) | 2101 | 2102 | 2103 (editor off) | Taken (its `site.config.ts`, read 2026-12-07). |
+| Dylan's site | 2201 | 2202 | 2203 (editor off) | Taken (its `site.config.ts`, read 2026-12-07). |
 | Pipeline app copies | picked at install | picked at install | | The Pipeline app picks its own ids when a copy is installed. Do not assign them here. |
-| Jewelry Creation Studios | 2001 | 2002 | 2003 (editor off) | Taken. |
+| Jewelry Creation Studios | 2001 | 2002 | 2003 (editor off) | Taken (its `site.config.ts`, read 2026-12-07). |
 | (next new site) | 2004 | 2005 | 2006 | Next free ids. The contact form takes the first two, the editor the third. |
 
-Grant's site and Dylan's site were built before the register existed and both use 1001/1002. Once they run in the
-same Cloudflare account, move one of them to a new pair and update its row.
+No site uses the template's 1001 to 1003 any more: Grant's site moved to 2101 to 2103 and Dylan's to 2201 to 2203. A site's own
+copy of this file may be older; this register is the one to read before giving a new site its ids.
+
+## Workers plan: every client site runs on Workers Paid
+
+Every client site runs on the **Workers Paid plan** ($5 a month for the whole Cloudflare account, not per site). Do not
+launch a client site on the Free plan.
+
+**Why.** On the Free plan, one request to a Worker may make at most 50 calls to outside services (GitHub, the AI
+provider, Stripe, Google, Resend) and 1,000 calls to Cloudflare's own services (KV, R2). The site editor and Edit mode read
+the site from GitHub, so on a real site one ask can pass 50. On 2026-12-20 on hustonlogic.com, GitHub reads and the
+assistant failed at random with "could not be reached" for exactly this reason. The Paid plan allows 10,000 outside calls
+per request by default, and a longer CPU time. The editor now also keeps each request under 25 outside calls on a large
+site (a 40-page test site), with room to spare, but the plan is still required. The Free plan also allows only 1,000 KV
+writes a day for the whole account, and the editor keeps a copy of each site file in KV: the first read of a large site
+writes about one key per file (about 120 on that test site), and every form, booking and ask counts in KV too.
+
+Source: Cloudflare's [Workers limits page](https://developers.cloudflare.com/workers/platform/limits/).
+
+In the site template's repo, `npm run provision -- --check <site folder>` reports the account's plan (its `docs/PROVISION.md`, section 10). Choosing or
+changing the plan is done in the Cloudflare dashboard (Billing), by Grant. It costs money, so the script never does it.
 
 ## Upload storage and Images
 
@@ -38,7 +57,7 @@ Only a site with `editor.uploads.enabled` true has these (setup in [docs/EDITING
 - **Images is shared by the account.** The Free plan includes 5,000 unique transformations a month for all sites together.
   A photo takes 2 to 5, so that is about 1,000 to 2,500 photos a month. Past the limit the Free plan refuses and charges
   nothing. The paid plan is $0.50 per 1,000 beyond 5,000.
-- **Workers**: uploads run on the existing Workers Paid plan ($5 a month in total). No change.
+- **Workers**: uploads run on the Workers Paid plan every client site already needs ($5 a month in total, see above). No change.
 
 The full cost note is in [docs/EDITING.md](EDITING.md), "What uploads cost".
 

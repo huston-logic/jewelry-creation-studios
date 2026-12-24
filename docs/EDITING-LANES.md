@@ -14,6 +14,10 @@ waiting for your yes, your recent changes (with Withdraw or Undo), and how to co
 
 ## How a change works
 
+There are three ways: by chat, by tapping the page, or by asking in the ask box.
+
+### By chat
+
 1. Ask your AI app for the change in plain words.
 2. Read the list it shows. It lists exactly what will change, with the old and new words.
 3. Say yes. The change goes live in a few minutes (about 5, after the same checks as every other change). Until your
@@ -23,18 +27,53 @@ waiting for your yes, your recent changes (with Withdraw or Undo), and how to co
    too, and you say yes to it.
 6. Anything outside these lanes is passed to Huston Logic.
 
+### By tapping the page (Edit mode)
+
+1. Open your owner page and choose **Edit this site**.
+2. Tap a thing and it is ready to change. Tap words and the cursor is in them. Tap a photo, a section or a link (a link of the menu too, to rename it) and one sheet slides up from the bottom with its two or three choices. Every thing also has **Ask** and **More**. **More** holds the rest. It starts with the part of the page you tapped in (**Move up**, **Move down**, **Hide**, **Remove**, **How this part looks**), then big tiles with one word each: **Switch page**, **New**, **Files**, **Style** and **Business**. Each tile opens its own screen, with **Back** to return. **Quick changes**, the first button of the bar at the bottom, asks "What do you want to do?": the changes owners make most, in plain words, then the same tiles under **Everything else**. A job takes you to the right place, or says what to tap. The first four are also on your owner page.
+3. To change words, tap them, type, and press **Done**. On a phone, the words open in a card at the top of the screen, so the keyboard never covers them. To change a photo, tap it and press **Choose a photo**: it is on the page at once, and the sheet asks if its description still fits. To change where a button goes, tap it, open **More** and choose **Where it goes**. With the ask box on, **Ask** offers suggestions for the words you tapped.
+4. To move, hide or remove a section, tap its empty space. To add a section, or make a new page, open **New**. To add one more item to a list (a question, a price, a step), press the plain **Add a question** button (or whatever the list holds) right under it: type each line, **Next**, then **Done**. Each item has three dots at its corner: **Move up**, **Move down**, **Hide** and **Remove**. Tap a price to type only its number, and a date to pick another day. The photos and files you have added are in **Files**, and **Pick from your files**, under **More** on a photo, puts one on the page. Under a gallery the button is **Add photos**: choose several at once, say in a few words what each one shows, and press **Save**. **Add a post** opens a whole post: title, summary, photo and words, with **Heading**, **Bold**, **List** and **Link**. To change a post you already have, open it and tap its words. To add a team member, event, video or episode, press **Add a ...** under the section that shows them, fill in the short form and press **Save**; its three dots remove one. **How this part looks**, also under **More**, picks another look for the section. A video's address is under its three dots. New reviews need the customer's written OK first: Huston Logic adds them, or turns on **Add a review** for your site, where you tick that the words are real.
+5. To change a page's name in the menu, or its title and line on Google, open **Switch page**. To change the brand colors or fonts, open **Style**. A color shows on the page at once. A picked font shows on the page at once. To try a whole look (the colors and fonts together), tap one under **Looks**. The page changes at once, and **Take it back** undoes it. To change your opening hours, tap them (or open **Business**, then **Hours**) and press **Save**. **A day off or different hours** is on the same screen. To change the announcement at the top, tap it; **Show until** and **Take it down** are beside **Done**. You can also type "closed Friday" in the ask line. To change your social links, service area or address, open **Business** and press **Save facts**. To set how the site sounds, open **Business**, then **Voice**, and press **Save voice**. Each change shows as not yet live until you publish it.
+6. You see each change on the page, marked as not yet live. Nothing is live until you press **Publish**, read the list, then press **Publish** under it.
+7. The bar says when it is live. To take it back, tap "No changes yet" in the bar, then **Undo last change**.
+
+Edit mode is on only once Huston Logic has turned it on for your site.
+
+### By asking (the ask box in Edit mode)
+
+1. Tap the thing you mean, then **Ask**. The line at the top ("Ask for a change…") says what it is about, for example "About this headline"; its clear button asks about the whole page instead.
+2. Type what you want, or press the microphone button and say it. Plain commands such as "undo", "hide this" or "move this up" are done at once and use no ask.
+3. The box sorts what you asked into one of three sizes:
+   - **Small:** the changes show on the page at once, not yet live. This uses 1 ask.
+   - **Medium** (many changes, on many sections or pages): the box first says back what it thinks you want, with **Build**, **Change my ask** and **Cancel**. Nothing more is used until you press **Build**; a medium ask uses 5 asks in all. Then every change shows on the page, not yet live, and **Undo** takes all of them back in one go. If part of it could not be done, the box lists what was left.
+   - **Big, or one that needs Huston Logic** (something that does not exist yet, or accounts, payments or outside systems): the box says what it understood and offers **Send this to Huston Logic**, with the write-up filled in for you.
+   Or the box asks you one question.
+   (Big builds, a preview of a new section design you accept or drop, are off and not built yet; see "Big builds (off)" in docs/EDITING.md.)
+4. Tap the count in the bar, then **Drop last ask**: it takes those changes back.
+5. Press **Publish**, read the list, then press **Publish** under it as usual.
+
+The ask box is on only once Huston Logic has turned it on for your site. Each ask uses one of your monthly asks; the bar shows how many are left.
+
 ## Lane 1: Do it yourself by chatting
 
 Ask for any of these in plain words.
 
 - **Change any words.** Headings, paragraphs, buttons, questions and answers. Works today.
-- **Swap or add photos** where a section takes one. Works today. Upload the photos on your owner page (under Your
+- **Swap or add photos** where a section takes one. Works today. On your site in Edit mode, tap a photo, or press **Add
+  photos** under a gallery to add several at once. By chat, upload the photos on your owner page (under Your
   uploads), then ask your AI app to use them. Give each photo a short description of what it shows. The description is
   for people who cannot see the photo.
 - **Offer a PDF to download**, such as a price sheet. Works today. Upload the PDF on your owner page, then ask your AI
   app for a button or a link to it.
 - **Add, remove or reorder sections** on a page, using the sections listed below. Works today.
-- **Add a new page** made from those sections. Works today.
+- **Add a new page** made from those sections. Works today. A page can also sit under another, such as "a page under
+  Services" at `/services/residential`. It goes no deeper, and it cannot go under your blog or your catalog page.
+- **Add, move and remove sections from Edit mode, and make a new page.** Tap a section's empty space to move,
+  hide or remove it. To add one, open **New**, then **Section**, pick one of your section designs and tap its words and
+  photos. To make a new page, open **New**, then **Page**. Some sections must stay (the top section, the contact form,
+  the catalog and the post list), and the sheet says why.
+  Works today, once Edit mode is on for your site. The changes show on the page and are published with **Publish**. See the Sections and new pages part of
+  the Edit mode section in [EDITING.md](EDITING.md).
 - **Add a page to the menu.** The menu has a header, a footer and a legal line. Works today.
 - **Archive a page.** An archived page leaves the site and the menu. Nothing is deleted, and you can ask for the page
   back at any time. Works today.
@@ -44,21 +83,29 @@ Ask for any of these in plain words.
 - **Add a YouTube or Vimeo video**, or a grid of videos. Works today. Upload the video to YouTube or Vimeo first, not to
   your site: uploads refuse video files.
 - **Write blog posts.** Ask for a post in plain words, in your voice. A new post is saved as a draft. Ask to publish it,
-  archive it or restore it. A post has its own page, is listed on your blog and is in your feed. Works today.
+  archive it or restore it. You can also write one yourself on your site: press **Add a post**. A post has its own page, is listed on your blog and is in your feed. Works today.
 - **Show your latest posts** on any page, or list every post on your blog page. Works today.
 - **Add videos** to your videos, from YouTube or Vimeo, and show them in a list. Works today.
 - **Add podcast episodes** from Spotify or Apple Podcasts, and show them in a list. Works today.
 - **Add testimonials.** You give the quote and the name of the person who said it. The AI app never writes a quote or
   a name you did not give it. Works today.
 - **Add team members.** A name, a role, an optional bio and an optional photo. Works today.
-- **Change your business details**: phone number, email address, address, opening hours and social links. They show in
-  the header and footer and on any page with a business details section. Works today.
+- **Change your business details**: phone number, email address, address, service area, opening hours and social links.
+- **Say you are closed, or open different hours, on a day**, with or without an announcement at the top of the site.
+  They show in the header and footer and on any page with a business details section. The service area shows on no
+  page yet. Works today. You can also change them under **Business** in Edit mode, once Edit mode is on for your
+  site. See "Business: facts and voice" in [EDITING.md](EDITING.md).
+- **Set your voice.** The words that tell the AI how your site sounds: how it sounds, how it speaks to customers, words
+  it uses and never uses, and one example sentence. Shown on no page. Works today under **Business**, **How your site sounds**, in Edit
+  mode, under **Voice**, once Edit mode is on for your site.
 - **Change your brand colors.** You can change the brand color and the accent color. A color that makes text hard to
   read is refused, and the AI app offers the nearest shade that passes. A brand change is previewed before you say
   yes. Works today.
 - **Choose fonts** from the list the site offers (headings, body and the italic accent). Works today.
+- **Pick a look** from the looks the site offers. A look sets the brand color, the accent color and the three fonts together. Tap **Style**, then **Looks**. It shows on every page at once, marked as not yet live, until you publish it. Works today, once Edit mode is on for your site. See the Looks part of the Edit mode section in [EDITING.md](EDITING.md).
 - **Use your logo.** Upload a logo image and it replaces the business name in the header. It must be at least 160 by
   80 pixels. Works today.
+- **Answer the site's quick questions.** Your owner page and Edit mode ask, for example, "Thursday is Thanksgiving. Are you closed?", with one-tap answers. Nothing is published until you say so. Works today, once Edit mode is on for your site. See "The site asks" in [EDITING.md](EDITING.md).
 - **Put up a site notice**: one short line at the top of every page, with an optional link and an optional last day.
   Take it down whenever you like. Works today.
 - **New forms.** Ask for a form, such as a quote request or a sign-up, with the fields you need, and place it on a page. Works today.
@@ -90,6 +137,11 @@ example:
 - A photo still holds hidden camera or location data.
 - A PDF holds a script or an attached file.
 
+When you edit on the page, **Publish** also looks at your changes first. It says when words are too long for a phone, when a
+link outside your site does not answer, when words are all capitals, and when an example's words or price are still there
+in something you added.
+These are only suggestions: you can always press **Publish anyway**.
+
 ### Your sections
 
 Each section below is one block you can place on a page. The list says what each one is for.
@@ -119,15 +171,20 @@ Each section below is one block you can place on a page. The list says what each
 - **Quote builder**: A panel where the visitor picks a piece, chooses its options, sees the price change and asks for a quote. Name a piece to preselect it; otherwise the visitor chooses from every visible piece. It is left out of the page while no piece is visible. (You can choose a look: **panel**, one centred panel with the heading and introduction above the builder; **beside**, the heading and introduction on the left, the builder panel on the right, stacked on phones.)
 - **Gift cards**: Sells gift cards: the visitor chooses one of the amounts you list (or an amount of their own, if you allow one), says who it is for and pays on the payment company's own page. The amounts, the redeem wording and the terms come from the gift card settings, not from this block. While selling is off it shows a plain note that gift cards are not on sale. It can only be on a live page once the site's payments are set up. (You can choose a look: **panel**, one centred column: the heading and introduction above the form panel, the redeem wording and terms below it; **beside**, the heading, introduction, redeem wording and terms on the left, the form panel on the right, stacked on phones.)
 - **Booking**: Lets a visitor book a time: they choose one of your services, say how many people are coming, pick a day and a time for each session, leave their details and, where you ask for it, pay a deposit or the whole price on the payment company's own page. The services, hours, prices and wording come from the booking settings, not from this block, and every booking goes on your calendar. You can name a service to start with selected. It can only be on a live page once booking is connected for the site, and a page can hold one.
-- **Hero with photo slideshow**: The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.
+- **Events**: The upcoming events from your Events collection, soonest first, each with its day, time, place and a short description. Events that have passed leave the list when the site is next published. Add events in the collection; this block shows them. (You can choose a look: **list**, one row per event, divided by soft lines, with its day and time above its name, place and description; **cards**, the events are cards in a grid, each with its day and time, name, place and description.)
+- **Special offer**: An offer with a last day: a small line, a headline, a line of text and an optional button. After its last day the section is left out of the page. (You can choose a look: **panel**, the offer sits on a tinted panel across the column. On wide screens the button is on the right; on phones it is under the text; **plain**, the offer sits on the page with no panel, left-aligned, with the button under the text.)
+- **Before and after**: Pairs of photos that show a change: one before, one after, with a short line under each pair. The photos sit side by side; nothing slides. (You can choose a look: **side-by-side**, the two photos of a pair sit beside each other on every screen; **stacked**, the two photos of a pair sit beside each other on wide screens and tablets, and one above the other on phones, where each is larger.)
+- **We're hiring**: Open jobs: a headline, a line of text, a list of jobs with a title and a line each, and one button. Hide the section when nothing is open. (You can choose a look: **list**, one row per job, divided by soft lines. On wide screens the headline and the button sit beside the rows; on phones the button is under them; **cards**, the jobs are cards, two across on wide screens and tablets and one across on phones, with the button under them.)
+- **Price list**: A heading and a list of things with a price each, such as services, a menu or a price list. Each has a name, an optional line and a price. (You can choose a look: **list**, one column of rows: the name and its line on the left, the price on the right, with soft dividers. On wide screens the headline sits beside the rows; **two-column**, the rows sit in two columns on wide screens and tablets, read down one and then the other, and in one column on phones.)
+- **Top of the home page: three photos that take turns**: The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.
 - **Facts row**: A quiet row of short facts, each a large value with a line under it. It can open with the Google rating, which is set in one place (src/content/google-rating.json).
-- **Statement**: One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath. (You can choose a look: **drop-cap**, the first letter is a large rust capital; **plain**, a full-size heading at the left and the text, a little smaller, at the right. One column on phones.)
-- **Feature with a photo to the edge**: A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls. (You can choose a look: **photo-left**, the photo runs to the left edge on wide screens. On phones it is above the words; **photo-right**, the photo runs to the right edge on wide screens. On phones it is above the words.)
+- **A few large words**: One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath. (You can choose a look: **drop-cap**, the first letter is a large rust capital; **plain**, a full-size heading at the left and the text, a little smaller, at the right. One column on phones.)
+- **Large photo beside words**: A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls. (You can choose a look: **photo-left**, the photo runs to the left edge on wide screens. On phones it is above the words; **photo-right**, the photo runs to the right edge on wide screens. On phones it is above the words.)
 - **Steps in columns**: Two to four numbered steps side by side on a quiet band, under a heading, with a short line beside it if wanted.
-- **Image tiles**: Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.
-- **Photo band**: A photo across the whole page with a few words and one link over a dark gradient.
-- **Questions beside a heading**: A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.
-- **Closing call to action on dark**: The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted. (You can choose a look: **photo**, over the photo, darkened by 70%; **plain**, on plain black.)
+- **Tall photos with links**: Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.
+- **Wide photo with words over it**: A photo across the whole page with a few words and one link over a dark gradient.
+- **Questions beside a headline**: A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.
+- **Closing invitation on dark**: The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted. (You can choose a look: **photo**, over the photo, darkened by 70%; **plain**, on plain black.)
 <!-- blocks:end -->
 
 ## Lane 2: Do it yourself once it is built
@@ -155,6 +212,9 @@ These need Huston Logic. Ask, and Huston Logic will tell you what it takes.
 - **Background and text colors.** The design sets these. Huston Logic changes them.
 - **Spacing, shape and motion.** The design sets these. Huston Logic changes them.
 - **A font that is not on the list.** Huston Logic checks the font and adds it. Fonts on the list are in Lane 1.
+- **Brand colors, fonts and logo on a fixed-brand site.** Some sites have a brand that does not fit the settings above
+  (their own colors, font and drawn logo, set in code). On those sites the brand colors, the fonts and the logo are Lane 3:
+  the AI app says they are set by Huston Logic and changes nothing. Looks are not offered on those sites either. Everything else in Lane 1 works as usual.
 - **Changes to how the contact form sends notes.** Huston Logic builds it.
 - **Catalog setup and the first load.** Huston Logic fills in the catalog's filters and pricing table, imports the first
   set of pieces and their photos from a spreadsheet, and adds the catalog page. After that the owner changes the catalog

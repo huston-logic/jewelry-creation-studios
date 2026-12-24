@@ -18,10 +18,18 @@ export interface ContactEnv {
   PAYPAL_CLIENT_ID?: string;
   PAYPAL_CLIENT_SECRET?: string;
   CONTACT_RATE_LIMIT?: RateLimit;
+  /** Present only with the editor on (wrangler.jsonc). The contact Worker adds one to a monthly count in it (worker/counts.ts) and nothing else. */
+  EDITOR_KV?: KVNamespace;
+  /** Optional, only with `timed.rebuild` on: the Workers Builds deploy hook the timer posts to when something has ended (worker/timed.ts). Never in `secrets.required`. */
+  REBUILD_HOOK_URL?: string;
   /** The site's own static assets: the quote form reads `/catalog.json` (its price source) through it. */
   ASSETS?: Fetcher;
   /** Present while `booking` is set (wrangler.jsonc): the one-per-site lock that makes a time go to exactly one visitor (booking design R9). */
   BOOKING_LOCK?: DurableObjectNamespace;
+  /** Only with the try-it demo ask box on (`editor.editMode.tryIt.ai.enabled`): its own AI key, so the demo has its own spend limit. Production only. */
+  TRY_IT_ANTHROPIC_API_KEY?: string;
+  /** Present only with the demo ask box on (wrangler.jsonc): the one-per-site meter that counts its asks (try-it design T10). */
+  TRY_IT_METER?: DurableObjectNamespace;
   /** Present while payments or editor uploads are on (wrangler.jsonc): the gift card certificate turns the logo into a PNG with it. */
   IMAGES?: ImagesBinding;
 }
@@ -33,6 +41,8 @@ export interface EditorEnv extends ContactEnv {
   EDITOR_RATE_LIMIT?: RateLimit;
   ASSETS?: Fetcher;
   GITHUB_APP_PRIVATE_KEY?: string;
+  /** Only with the ask box on (`editor.editMode.ai.enabled`): the key for the AI the Worker calls. Production only. */
+  ANTHROPIC_API_KEY?: string;
   /** Present only when `editor.uploads.enabled` is true: the private inbox bucket (the Images binding is in ContactEnv). */
   UPLOADS?: R2Bucket;
 }

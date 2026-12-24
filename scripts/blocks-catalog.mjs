@@ -16,7 +16,8 @@ import {
 } from "../src/catalog/schema.ts";
 import { LOGO_MAX_RATIO, LOGO_MIN_HEIGHT, LOGO_MIN_WIDTH } from "../src/settings/brand.ts";
 import { SOCIAL_NETWORKS, WEEKDAYS } from "../src/settings/business.ts";
-import { BOOKING_LINK, GENERIC_ALT_WORDS, MENU_PLACES, REQUIRED_LIVE, RESERVED_PATHS } from "../src/blocks/schema.ts";
+import { SPECIAL_HOURS_MAX, SPECIAL_LABEL_MAX } from "../src/settings/special-hours.ts";
+import { ACTION_STYLES, BOOKING_LINK, CONTACT_PATH, GENERIC_ALT_WORDS, MENU_PLACES, REQUIRED_LIVE, RESERVED_PATHS } from "../src/blocks/schema.ts";
 import { DESCRIPTION_MAX, MAX_BLOCKS, MAX_HEADER_LINKS, MENU_LABEL_MAX, PAGE_KEYS, TITLE_MAX } from "../src/blocks/validate.ts";
 
 export const JSON_FILE = "docs/blocks.json";
@@ -31,7 +32,7 @@ const audioNames = audioProviders.map((p) => p.name);
 
 export function pageRules() {
   return {
-    pageFile: "One file per page in src/content/pages/. home.json is the home page (/); every other file is named after its one-segment path (services.json is /services). Paths are lowercase words joined by hyphens, one level deep, and each is used once.",
+    pageFile: "One file per page in src/content/pages/. home.json is the home page (/); every other file is named after its path (services.json is /services; services--residential.json is /services/residential, a page under another). Paths are lowercase words joined by hyphens, one or two levels deep, and each is used once. A two-level path cannot start with /blog, the catalog page or another address the site keeps, and the catalog block stays on a one-level page.",
     pageKeys: PAGE_KEYS.map((key) => ({ key, ...pageKeyRule(key) })),
     menuKeys: [
       { key: "label", required: true, rule: `The words in the menu, 1 to ${MENU_LABEL_MAX} characters.` },
@@ -42,7 +43,8 @@ export function pageRules() {
       { key: "type", required: true, rule: "The name of a block in this catalog." },
       { key: "variant", required: false, rule: "One of the block's variants; the first is used when it is left out." },
       { key: "anchor", required: false, rule: "A lowercase name (letters, digits, hyphens; starts with a letter; at most 40 characters) that links can point to as /page#name. Unique on the page." },
-      { key: "content", required: true, rule: "The block's fields, as listed in its entry." },
+      { key: "hidden", required: false, rule: "true hides the section: it stays in the file but visitors do not get it. Leave it out to show the section. Set it with a set on /blocks/<index>/hidden (null shows it again). The editor never hides the page's first section or the contact form." },
+      { key: "content", required: true, rule: "The block's fields, as listed in its entry. Any entry of a list of objects may also have \"hidden\": true, which keeps it in the file but not on the page (a list still needs its minimum of entries that are not hidden)." },
     ],
     status: {
       live: "The page is built, listed in the menu places it asks for, and in the sitemap.",
@@ -62,7 +64,7 @@ export function pageRules() {
         "An https:// address.",
         "A mailto: address.",
         "A tel: number.",
-        `"${BOOKING_LINK}": the site's booking link (the scheduler when set, otherwise /contact#book).`,
+        `"${BOOKING_LINK}": the site's booking link (the scheduler when set, otherwise ${CONTACT_PATH}#book).`,
       ],
       never: ["javascript:", "data:", "http:", "//host"],
     },
@@ -95,7 +97,7 @@ export function pageRules() {
 function pageKeyRule(key) {
   switch (key) {
     case "path":
-      return { required: true, rule: "\"/\" or a one-segment path like \"/services\". Must match the file name." };
+      return { required: true, rule: "\"/\", a one-level path like \"/services\" or a two-level path like \"/services/residential\". Must match the file name." };
     case "title":
       return { required: true, rule: `The page's search-result title, 1 to ${TITLE_MAX} characters.` };
     case "description":
@@ -123,6 +125,7 @@ function describeField(name, field) {
     if (field.min !== undefined) out.min = field.min;
     out.max = field.max;
   }
+  if (field.kind === "datetime" && field.dayAlone === true) out.dayAlone = true;
   if (field.kind === "number") {
     out.min = field.min;
     out.max = field.max;
@@ -180,7 +183,7 @@ export function buildCollections() {
     slug: "Lowercase words and digits joined by hyphens, 1 to 60 characters. It is the file name and, for a post, the address (/blog/<slug>).",
     status: "Every item has a status: draft (built only outside production), live, or archived (never shown, never deleted).",
     fields: Object.entries(c.fields).map(([n, f]) => describeField(n, f)),
-    sort: c.sort === "date" ? "Newest date first." : "By the item's order number (lower first), then by its name.",
+    sort: c.sort === "date" ? "Newest date first." : c.sort === "start" ? "Soonest start first." : "By the item's order number (lower first), then by its name.",
     labelField: c.labelField,
     example: { status: c.example[0].status, ...c.example[0].data },
   }));
@@ -199,6 +202,11 @@ export function buildSettings() {
         { name: "email", required: true, rule: 'One email address. "" for none.' },
         { name: "address", required: true, rule: "Up to 4 address lines, each up to 80 characters. [] for none." },
         { name: "hours", required: true, rule: `null (no hours shown) or all seven days (${WEEKDAYS.join(", ")}), each "closed" or { "opens": "09:00", "closes": "17:00" } in 24-hour time, closing after opening.` },
+        {
+          name: "specialHours",
+          required: false,
+          rule: `Days off and days with different hours, up to ${SPECIAL_HOURS_MAX}, each { "from", "to", "closed": true } or { "from", "to", "opens", "closes" }: the first and last day as YYYY-MM-DD (the same day for one day), times in 24-hour time, no day in two entries. A "label" of up to ${SPECIAL_LABEL_MAX} characters is optional. They show under the weekly hours until the last day has passed.`,
+        },
         { name: "hoursNote", required: false, rule: "A note under the hours, up to 120 characters." },
         { name: "social", required: true, rule: `Up to 8 links, each { "network", "url" }. Networks: ${SOCIAL_NETWORKS.map((n) => n.id).join(", ")}. The address must be https:// and on that network's own site.` },
       ],
@@ -311,7 +319,7 @@ function limitsWords(f) {
     case "text":
       return f.min !== undefined ? `${f.min} to ${f.max} characters` : `up to ${f.max} characters`;
     case "action":
-      return `button words up to ${f.labelMax} characters, and a link`;
+      return `button words up to ${f.labelMax} characters, a link, and optionally its look (${ACTION_STYLES.join(" or ")})`;
     case "link":
       return "a link (see Page rules)";
     case "image":
@@ -320,6 +328,8 @@ function limitsWords(f) {
       return `a ${providerNames.join(" or ")} address`;
     case "date":
       return "a date, YYYY-MM-DD";
+    case "datetime":
+      return `a date and a time, YYYY-MM-DDTHH:MM, in the site's time zone${f.dayAlone ? ", or a day alone, YYYY-MM-DD" : ""}`;
     case "number":
       return f.decimals ? `a number from ${f.min} to ${f.max}, with up to ${f.decimals} decimals` : `a whole number from ${f.min} to ${f.max}`;
     case "audio":
@@ -446,6 +456,34 @@ export function renderBlocksMarkdown(catalog) {
     "",
     "A page is one file in `src/content/pages/` with an ordered list of blocks. Each block is a designed section: pick a",
     "type, optionally a variant, and fill in its content.",
+    "",
+    "An image the owner can change in Edit mode must be an `image` field in the block's definition, rendered through the",
+    "field marker. An image written into a component is part of the design and the owner cannot change it;",
+    "`npm run report:fixed-images` lists those after a build.",
+    "",
+    "Some sections draw a made-up screen or card as part of their design, with example names and words in it. Words an owner",
+    "may want to change must be content fields in the block's definition, so they can be tapped in Edit mode and asked about.",
+    "Words that are only decoration (never read as content) stay in the design. The same report lists the words drawn inside",
+    "a section's picture that no field marks.",
+    "",
+    "**Edit mode marks.** A field's mark (`field(pointer)`) goes on the element that holds exactly that field's words or",
+    "picture and nothing else. Never put a mark on a card, on a link that wraps a card, or on any element that also holds other",
+    "text or another mark: the editor picks the innermost marked thing under a tap, so a mark on a wrapper makes the words inside",
+    "it unreachable, or makes a heading in a card read as the button around it. A link around a card carries no mark; its address",
+    "is the link field. A button's label is marked on the label's own span (`Button` and `TextLink` do this), and a block draws its",
+    "action through `ActionLink`, which reads the owner's choice of button look (the action's optional `style`). `npm run report:marks`",
+    "lists marks that wrap another mark or words that are not their own field, and text fields no element in the `/blocks`",
+    "showcase marks.",
+    "",
+    "**Prices and days in Edit mode.** A text field that holds one price and nothing more (\"$45\", \"from $750\", \"45 €\") is a price to",
+    "its owner: a tap lets them type only the number, and the words around it stay. Keep a price in a field of its own, never inside a",
+    "sentence. A day is a `date` field, marked on the element that shows it: a tap opens a date box. An optional `date` field of the",
+    "section itself can be given a day even while it has none.",
+    "",
+    "Repeated items are a list. Any items a block repeats (steps, cards, bullets, questions, logos, paragraphs) are one list field",
+    "of objects, never numbered fields (`step1`, `step2`) and never a list of plain words. The owner can then add to the list, take",
+    "from it, move an item up or down and hide an item or the whole section, all by tapping, with no AI. A hidden section or item",
+    "stays in the file with `hidden: true` and visitors do not get it. `npm run report:lists` lists every block that breaks this.",
     "",
     ...pageRulesMarkdown(catalog.pageRules),
     ...collectionsMarkdown(catalog.collections),

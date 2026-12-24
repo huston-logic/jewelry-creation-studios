@@ -16,6 +16,27 @@ describe("headersText", () => {
     assert.equal(headersText(withTracking(NONE)), headersText({ ...siteConfig, tracking: undefined }));
   });
 
+  test("the microphone is allowed to the site's own pages only with Edit mode on (build 11), and blocked everywhere else", () => {
+    const policy = (text) => text.split("\n").find((line) => line.includes("Permissions-Policy:"));
+    assert.match(policy(headersText(siteConfig)), /microphone=\(\),/);
+    const edit = (editMode, editorOn = true) => ({ ...siteConfig, editor: { ...siteConfig.editor, enabled: editorOn, editMode } });
+    assert.match(policy(headersText(edit({ ...siteConfig.editor.editMode, enabled: false }))), /microphone=\(\),/);
+    // Edit mode is off on this site, and it takes the editor on too: with the editor off the microphone stays blocked.
+    assert.equal(siteConfig.editor.editMode.enabled, false);
+    assert.match(policy(headersText(edit({ ...siteConfig.editor.editMode, enabled: true }, false))), /microphone=\(\),/);
+    const on = policy(headersText(edit({ ...siteConfig.editor.editMode, enabled: true })));
+    assert.match(on, /microphone=\(self\),/);
+    assert.doesNotMatch(on, /microphone=\(\)/);
+    assert.match(on, /camera=\(\)/);
+    assert.equal(policy(headersText({ ...siteConfig, editor: undefined })), policy(headersText(siteConfig)));
+  });
+
+  test("an SVG logo in public/brand/ is sandboxed when opened directly, like the PDFs in /files/", () => {
+    const text = headersText(siteConfig);
+    assert.match(text, /\n\/brand\/\*\.svg\n {2}Content-Security-Policy: sandbox\n {2}X-Content-Type-Options: nosniff\n/);
+    assert.match(text, /\n\/files\/\*\n {2}Content-Disposition: attachment\n {2}Content-Security-Policy: sandbox\n/);
+  });
+
   test("with no tracking ID set there is no tracking comment and no Google or Meta origin", () => {
     const text = headersText(withTracking(NONE));
     assert.doesNotMatch(text, /googletagmanager|facebook|google-analytics|doubleclick/);

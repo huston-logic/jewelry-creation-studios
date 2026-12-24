@@ -2,15 +2,15 @@ import { defineBlock } from "../../blocks/schema.ts";
 
 export const photoBandDefinition = defineBlock({
   type: "photo-band",
-  title: "Photo band",
+  title: "Wide photo with words over it",
   description: "A photo across the whole page with a few words and one link over a dark gradient.",
   source: "site",
   fields: {
-    image: { kind: "image", shape: "16:9", label: "Photo", help: "Leave the left side quiet: the words sit there (at the bottom on phones)." },
-    eyebrow: { kind: "text", label: "Small line above the heading", max: 40, required: false },
-    heading: { kind: "text", label: "Heading", max: 60 },
-    body: { kind: "text", label: "Text", max: 220 },
-    link: { kind: "action", label: "Link", labelMax: 40 },
+    image: { kind: "image", shape: "16:9", label: "The photo", help: "Leave the left side quiet: the words sit there (at the bottom on phones)." },
+    eyebrow: { kind: "text", label: "The small line above the headline", max: 40, required: false },
+    heading: { kind: "text", label: "The headline", max: 60 },
+    body: { kind: "text", label: "The words under the headline", max: 220 },
+    link: { kind: "action", label: "The link", labelMax: 40 },
   },
   variants: [{ name: "default", description: "Words at the left over a gradient; at the bottom on phones." }],
   placement: { position: "any", maxPerPage: 1, rhythm: "band" },

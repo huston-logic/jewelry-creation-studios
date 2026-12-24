@@ -2,15 +2,23 @@
 // both load it), so no aliases, enums or parameter properties. Content types are inferred from the field schema, so a
 // component's props and the content check can never disagree.
 import type { CollectionKind } from "../collections/schema.ts";
+import type { ServedNeed } from "../edit-mode/jobs.ts";
+import { CONTACT_PATH, THANKS_PATH } from "./contact-path.generated.ts";
 
 export const MENU_PLACES = ["header", "footer", "legal"] as const;
 export type MenuPlace = (typeof MENU_PLACES)[number];
 
+/**
+ * The contact page's address and its thank-you page (always `<contact page>/thanks`). Both come from `contact.pagePath` in
+ * site.config.ts through a generated file (npm run sync:config), so no client code carries the whole site config.
+ */
+export { CONTACT_PATH, THANKS_PATH };
+
 /** Paths a page may not take: routes the site already owns. */
-export const RESERVED_PATHS = ["/blocks", "/api", "/contact/thanks", "/gift-cards/thanks", "/booking/thanks", "/og.png", "/icon.svg", "/sitemap.xml", "/robots.txt", "/404", "/index", "/_not-found", "/_next"] as const;
-/** Pages that must exist and be live: the booking fallback and the form live on /contact. */
-export const REQUIRED_LIVE = ["/", "/contact"] as const;
-/** The site's booking link (the scheduler, else /contact#book). */
+export const RESERVED_PATHS: readonly string[] = ["/blocks", "/api", THANKS_PATH, "/gift-cards/thanks", "/booking/thanks", "/og.png", "/icon.svg", "/sitemap.xml", "/robots.txt", "/404", "/index", "/_not-found", "/_next", "/mcp", "/owner", "/oauth"];
+/** Pages that must exist and be live: the booking fallback and the form live on the contact page. */
+export const REQUIRED_LIVE: readonly string[] = ["/", CONTACT_PATH];
+/** The site's booking link (the scheduler, else the contact page's #book). */
 export const BOOKING_LINK = "@booking";
 
 /** Alt text that says nothing. Same entries as `genericAltText` in scripts/change-scope-rules.mjs (a test keeps them equal). */
@@ -30,6 +38,25 @@ export const GENERIC_ALT_WORDS = [
   "placeholder",
 ];
 
+/** Link text that does not say where the link goes (compared lowercase, without trailing punctuation, arrows and »). */
+export const VAGUE_LINK_TEXT = [
+  "click here",
+  "click",
+  "here",
+  "read more",
+  "learn more",
+  "more",
+  "find out more",
+  "see more",
+  "view more",
+  "more info",
+  "more information",
+  "link",
+  "this link",
+  "this",
+  "go",
+];
+
 /** The shapes an image slot can have (width:height). Each image field names one; the picture is cropped to it. */
 export const IMAGE_SHAPES = ["3:2", "4:3", "4:5", "1:1", "16:9"] as const;
 export type ImageShape = (typeof IMAGE_SHAPES)[number];
@@ -39,14 +66,37 @@ export type ImageFocus = (typeof IMAGE_FOCUS)[number];
 /** A PDF a link may point to: /files/<lowercase words and digits joined by hyphens>.pdf */
 export const FILE_LINK_RE = /^\/files\/[a-z0-9]+(?:-[a-z0-9]+)*\.pdf$/;
 
-type FieldBase = { label: string; help?: string };
+/**
+ * `label` is for the AI, the chat tools and the docs. `word` is what the owner reads in Edit mode: one of `OWNER_WORDS`
+ * (src/edit-mode/owner-words.ts), given only where that file's rule would pick a wrong one.
+ */
+type FieldBase = { label: string; help?: string; word?: string };
 /** A field is required unless it says `required: false`. */
 type Optionality = { required?: boolean };
 
-export type TextField = FieldBase & Optionality & { kind: "text"; max: number; min?: number };
+export type TextField = FieldBase &
+  Optionality & {
+    kind: "text";
+    max: number;
+    min?: number;
+    /**
+     * `false` for text that is not words on the page (a link address, an aria-label, an id, an image path or a description
+     * stored as text): Edit mode never offers it to tap, so no element carries its mark. Chat edits still change it.
+     */
+    editInPlace?: false;
+  };
 export type LinkField = FieldBase & Optionality & { kind: "link" };
+/** The looks a button may take: the filled Button and the green Text link. A site adds one here and in `actionLook` (src/blocks/action-look.ts). */
+export const ACTION_STYLES = ["button", "link"] as const;
+export type ActionStyle = (typeof ACTION_STYLES)[number];
 export type ActionField = FieldBase & Optionality & { kind: "action"; labelMax: number };
-export type ImageField = FieldBase & Optionality & { kind: "image"; shape: ImageShape };
+export type ImageField = FieldBase &
+  Optionality & {
+    kind: "image";
+    shape: ImageShape;
+    /** `false` for a picture the page draws where the owner cannot tap it (a phone-sized copy in a `<source>`): Edit mode never offers it, so no element carries its mark. Chat edits still change it. */
+    editInPlace?: false;
+  };
 export type VideoField = FieldBase & Optionality & { kind: "video" };
 export type BooleanField = FieldBase & Optionality & { kind: "boolean" };
 export type ChoiceField = FieldBase & Optionality & { kind: "choice"; options: readonly string[] };
@@ -55,12 +105,16 @@ export type ListField = FieldBase & Optionality & {
   of: Field;
   min: number;
   max: number;
+  /** What the owner reads for one item in Edit mode, one of `OWNER_WORDS`; given only where the rule would pick a wrong one. */
+  itemWord?: string;
   /** Optional fields of the list's items that every item gives or none does (for example a photo on every idea). */
   together?: readonly string[];
 };
 export type ObjectField = FieldBase & Optionality & { kind: "object"; fields: Fields };
 /** A calendar date written YYYY-MM-DD. */
 export type DateField = FieldBase & Optionality & { kind: "date" };
+/** A calendar date and a time of day written YYYY-MM-DDTHH:MM, in the site's time zone. With `dayAlone` the time may be left out (YYYY-MM-DD). */
+export type DateTimeField = FieldBase & Optionality & { kind: "datetime"; dayAlone?: true };
 /** A whole number from `min` to `max`, or (with `decimals`) a number with at most that many decimals. */
 export type NumberField = FieldBase & Optionality & { kind: "number"; min: number; max: number; decimals?: number };
 /** The id of a live form (src/content/forms/<id>.json) other than the contact form. */
@@ -89,6 +143,7 @@ export type Field =
   | ListField
   | ObjectField
   | DateField
+  | DateTimeField
   | NumberField
   | AudioField
   | BodyField
@@ -118,7 +173,7 @@ type Simplify<T> = { [K in keyof T]: T[K] } & {};
 type RequiredKeys<F> = { [K in keyof F]: F[K] extends { required: false } ? never : K }[keyof F];
 type OptionalKeys<F> = { [K in keyof F]: F[K] extends { required: false } ? K : never }[keyof F];
 
-type ValueOf<T> = T extends { kind: "text" | "link" | "video" | "date" | "audio" | "form" | "catalog-item" }
+type ValueOf<T> = T extends { kind: "text" | "link" | "video" | "date" | "datetime" | "audio" | "form" | "catalog-item" }
   ? string
   : T extends { kind: "price" }
     ? { low: number; high: number } | "ask"
@@ -131,7 +186,7 @@ type ValueOf<T> = T extends { kind: "text" | "link" | "video" | "date" | "audio"
     : T extends { kind: "body" }
       ? BodyPart[]
   : T extends { kind: "action" }
-    ? { label: string; href: string }
+    ? { label: string; href: string; style?: ActionStyle }
     : T extends { kind: "image" }
       ? { src: string; alt: string; focus?: ImageFocus }
       : T extends { kind: "boolean" }
@@ -174,10 +229,25 @@ export type BlockDefinition<F extends Fields = Fields> = {
   placement: Placement;
   motion: Motion;
   fixedAnchor?: string;
+  /**
+   * Set (a plain reason in owner words, such as "It needs a form made first.") on a block the owner cannot add from the
+   * section picker in Edit mode because it needs a setting or another thing made first. Unset means it is offered.
+   */
+  notInPicker?: string;
   /** Why the block needs client JavaScript; required when its folder holds a "use client" file. */
   interactive?: string;
   /** The collection a list block reads its items from; the renderer resolves them. */
   collection?: CollectionKind;
+  /** A list block that shows its own empty text, so it stays on the page (and in the picker) with no items. */
+  showsWhenEmpty?: true;
+  /**
+   * For a site's own section: which of the owner's jobs it answers (`Need` in src/edit-mode/jobs.ts), such as `["faq"]` for a list of
+   * questions, so Quick changes and New offer that job and bring the owner here. `"hours"` says it draws the business's opening hours, its
+   * days off and its hours note. The library's sections are listed in src/edit-mode/capabilities.ts.
+   */
+  serves?: readonly ServedNeed[];
+  /** The name of the date field that holds the section's last day: the day after it, the build leaves the section out of the page (ends.ts), and the timer brings the page up to date (src/timed/moments.ts). */
+  endsOn?: string;
   example: ContentOf<F>;
 };
 
@@ -193,6 +263,8 @@ export type BlockInstance = {
   type: string;
   variant?: string;
   anchor?: string;
+  /** `true` keeps the section in the file but out of the built page (Edit mode build 10, L3). */
+  hidden?: true;
   content: Record<string, unknown>;
 };
 
@@ -207,13 +279,33 @@ export type PageData = {
   blocks: BlockInstance[];
 };
 
-/** The path a page file holds: `home.json` is `/`, `about.json` is `/about`. */
+/**
+ * A page address: `/`, one segment (`/about`) or two (`/services/residential`). A segment is lowercase letters and digits
+ * with single hyphens. Never deeper: a catalog piece or a post lives one level under its own page, so it is never three deep.
+ */
+export const PAGE_PATH_RE = /^(?:\/|\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?)$/;
+
+/** A page file in the repo: `src/content/pages/<name>.json`, where a two-level page is `<a>--<b>.json`. Capture group 1 is the name. The one copy the change scope and the editor share. */
+export const PAGE_FILE_RE = /^src\/content\/pages\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?)\.json$/;
+
+/**
+ * First segments whose addresses belong to code or to served files, so no two-level page may start with one (`/blog` and
+ * the catalog page are checked in validate). `files`, `images` and `brand` are folders of `public/` with their own headers
+ * in `public/_headers` (`/files/*` always downloads), which a page under them would get.
+ */
+export const RESERVED_FIRST_SEGMENTS: readonly string[] = ["blocks", "api", "_next", "mcp", "owner", "oauth", "booking", "gift-cards", "cart", "files", "images", "brand"];
+
+/**
+ * The path a page file holds: `home.json` is `/`, `about.json` is `/about`, `services--residential.json` is
+ * `/services/residential` (a `/` in the path is `--` in the name; a segment never holds `--`, so this is exact both ways).
+ * A name that is not a page file gives a path that fails PAGE_PATH_RE.
+ */
 export function pathForFile(file: string): string {
   const name = file.replace(/^.*\//, "").replace(/\.json$/, "");
-  return name === "home" ? "/" : `/${name}`;
+  return name === "home" ? "/" : `/${name.split("--").join("/")}`;
 }
 
-/** The file name for a path: `/` is `home.json`, `/about` is `about.json`. */
+/** The file name for a path: `/` is `home.json`, `/about` is `about.json`, `/services/residential` is `services--residential.json`. */
 export function fileForPath(path: string): string {
-  return path === "/" ? "home.json" : `${path.slice(1)}.json`;
+  return path === "/" ? "home.json" : `${path.slice(1).split("/").join("--")}.json`;
 }

@@ -15,6 +15,7 @@
 /playwright-report/
 /test-results/
 /change-report/
+/out-showcase/
 /.lighthouseci/
 
 # next.js
@@ -67,3 +68,12 @@ secrets/
 
 # Claude Code's temporary git worktrees
 /.claude/worktrees/
+
+# The handoff guide and its pictures (npm run handoff:guide)
+/out-handoff/
+# The monthly note's working files (npm run owner-note)
+/out-notes/
+# Tap counts per owner job (npm run report:taps)
+/out-taps/
+# First-time-owner sessions (npm run sim:owner)
+/out-sim/

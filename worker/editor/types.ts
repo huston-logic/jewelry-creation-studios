@@ -4,6 +4,7 @@ import type { FormSettings } from "../../src/forms/schema.ts";
 import type { PaymentCurrency } from "../../src/payments/config.ts";
 import type { UploadStore } from "../uploads/store.ts";
 import type { CertificateDesk } from "./certificates.ts";
+import type { DraftMethods } from "./edit-mode/drafts.ts";
 import type { GitHub } from "./github.ts";
 import type { ChangeView, ProposalView, UploadView } from "./views.ts";
 
@@ -16,6 +17,8 @@ export type Owner = { email: string };
 export type AssetsLike = { fetch(request: Request): Promise<Response> };
 
 export interface EditorDeps {
+  /** Things with a last day come off the site on their own (`timed.rebuild` and the deploy hook, worker/timed.ts). Missing means no. */
+  timedAuto?: boolean;
   config: EditorConfig;
   github: GitHub;
   kv: KVNamespace;
@@ -41,7 +44,7 @@ export interface EditorDeps {
   certificates?: CertificateDesk;
 }
 
-export interface Editor {
+export interface Editor extends DraftMethods {
   overview(): Promise<ToolResult>;
   page(path: string): Promise<ToolResult>;
   catalog(): Promise<ToolResult>;
@@ -60,12 +63,15 @@ export interface Editor {
   publish(proposalId: string, confirmation: string, owner: Owner): Promise<ToolResult>;
   status(change: number): Promise<ToolResult>;
   recent(): Promise<ToolResult<ChangeView[]>>;
-  undo(change: number, owner: Owner): Promise<ToolResult>;
+  /** `rows` adds `changes` to the data: what the undo does, one row per thing in the owner's words (Edit mode's review). The chat never asks for it. */
+  undo(change: number, owner: Owner, options?: { rows?: boolean }): Promise<ToolResult>;
   discard(proposalId: string): Promise<ToolResult>;
   requestFeature(input: { request: string; laneReason: string }, owner: Owner): Promise<ToolResult>;
   waiting(): Promise<ToolResult<ProposalView[]>>;
   /** The owner's uploads, newest first (data: UploadView[]). */
   uploads(): Promise<ToolResult<UploadView[]>>;
+  /** An upload's photo downsized for the AI plan (WebP, at most `side` pixels on the long side); null when there is no such photo or uploads are off. */
+  planPhoto(id: string, side: number): Promise<Uint8Array | null>;
   /** One upload: a preview picture for a photo, and the facts. */
   viewUpload(id: string): Promise<ToolResult>;
   /** Removes an upload; refused while a waiting proposal uses it. */

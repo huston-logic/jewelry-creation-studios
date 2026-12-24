@@ -10,6 +10,7 @@ import { appendRowViaAppsScript } from "./apps-script.ts";
 import { leadSource, readAttribution } from "./attribution.ts";
 import { workerConfig, type WorkerConfig } from "./config.ts";
 import { sendEmail } from "./email.ts";
+import { makeTally, type CountKind } from "./counts.ts";
 import { log, resolveMode, type ContactEnv, type Mode, type SaveStatus } from "./env.ts";
 import { findForm, formFiles, formSpec, TOKEN_KEY, type Delivery, type FormSource, type LazySpec, type SubmissionSpec } from "./forms.ts";
 import type { GiftCardDeps, MakeCertificate } from "./gift-cards/deps.ts";
@@ -18,11 +19,13 @@ import { finishPayments } from "./payments/finish.ts";
 import { cleanupHolds } from "./booking/cleanup.ts";
 import type { BookingOptions } from "./booking/deps.ts";
 import { handlePaymentsRoute, isPaymentsPath } from "./gift-cards/routes.ts";
+import { DEFAULT_TRY_IT } from "./editor/edit-mode/try-it/contract.ts";
 import { jsonResponse } from "./http.ts";
 import { makeCertificate } from "./gift-cards/make-certificate.ts";
 import { loadCatalogData, quoteLazySpec } from "./quote.ts";
 import { autoReplyEmail, notificationEmail, pipelineMessage, sheetRow } from "./messages.ts";
 import { sendToPipeline } from "./pipeline.ts";
+import { handleTryItAsk, isTryItAskPath, type TryItAskOptions } from "./try-it/ask.ts";
 import { readBody } from "./read-body.ts";
 import { appendRow } from "./sheets.ts";
 import { verifyTurnstile } from "./turnstile.ts";
@@ -112,7 +115,7 @@ function contactSpec(config: WorkerConfig): SubmissionSpec<ContactSubmission> {
   };
 }
 
-async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T> | LazySpec<T>, request: Request, env: ContactEnv, url: URL): Promise<Response> {
+async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T> | LazySpec<T>, request: Request, env: ContactEnv, url: URL, tally?: (kind: CountKind, mode: Mode) => void, kind: CountKind = "contact"): Promise<Response> {
   const head = "head" in given ? given.head : given;
   const mode = resolveMode(env.SITE_ENV, url.hostname, config.workerName, config.previewHostSuffix);
   if (!mode) {
@@ -240,6 +243,8 @@ async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T
   }
   if (!notified) log(config.destination === "pipeline" ? "notify_failed_pipeline_saved" : "notify_failed_sheet_saved");
 
+  // The monthly count (worker/counts.ts) is scheduled, never awaited, and never changes the answer below.
+  tally?.(kind, mode);
   return json(200, await spec.finish({ config, env, siteEmail, bookingUrl }, submission, mode, id));
 }
 
@@ -251,6 +256,8 @@ export interface WorkerOptions extends BookingOptions {
   makeCertificate?: MakeCertificate;
   /** Milliseconds, like `Date.now`. Default: `Date.now`. */
   now?: () => number;
+  /** The try-it demo ask route's AI `fetch`, Turnstile check and meter. Defaults: the global `fetch`, the real check and the `TRY_IT_METER` Durable Object. */
+  tryIt?: TryItAskOptions;
 }
 
 /** On a PayPal site the visitor's own request takes the money and delivers, so it runs to its end even if they close the tab. */
@@ -290,6 +297,10 @@ export function createWorker(config: WorkerConfig, forms: FormSource = formFiles
     async fetch(request: Request, env: ContactEnv, ctx?: ExecutionContext): Promise<Response> {
       const url = new URL(request.url);
       if (url.pathname === "/api/visit") return handleVisit(request, url);
+      if (isTryItAskPath(url.pathname)) {
+        // Off, or not the live site, or without its key or meter: the route does not exist (try-it design T9).
+        return handleTryItAsk(request, env, { tryIt: config.tryIt ?? { production: false, previews: false, ai: { ...DEFAULT_TRY_IT.ai } }, editor: config.editor, workerName: config.workerName, previewHostSuffix: config.previewHostSuffix }, options.tryIt);
+      }
       if (isPaymentsPath(url.pathname)) {
         // Off means nothing ships: a site without `payments` answers 404 on every payments route (design R1).
         const { payments } = config;
@@ -315,6 +326,9 @@ export function createWorker(config: WorkerConfig, forms: FormSource = formFiles
         if (!deps) return json(500, { ok: false, error: "failed" });
         return runsOn(config.payments, ctx, handleBookingRoute(url.pathname, request, deps));
       }
+      // The monthly count covers the contact form and the other forms only: a booking or an order is not counted on this site, because
+      // that would change the payment and booking code (docs/SITE-DIFFERENCES.md).
+      const tallyFor = (kind: CountKind, mode: Mode): void => makeTally(env.EDITOR_KV, ctx, mode === "production", options.now)(kind);
       const isContact = url.pathname === "/api/contact";
       const formId = url.pathname.startsWith(FORMS_PREFIX) ? url.pathname.slice(FORMS_PREFIX.length) : null;
       if (!isContact && formId === null) return json(404, { error: "not_found" });
@@ -332,14 +346,14 @@ export function createWorker(config: WorkerConfig, forms: FormSource = formFiles
         if (quoteExtras && formId === QUOTE_FORM_ID) {
           // Fail closed: without the site's catalog data the Worker has no prices to compute from. It is read after the cheap checks.
           const lazy = quoteLazySpec(config, def, () => loadCatalogData(env, url.href));
-          formResponse = (req) => handleSubmission(config, lazy, req, env, url);
+          formResponse = (req) => handleSubmission(config, lazy, req, env, url, tallyFor, "form");
         } else {
           const spec = formSpec(config, def, formId);
-          formResponse = (req) => handleSubmission(config, spec, req, env, url);
+          formResponse = (req) => handleSubmission(config, spec, req, env, url, tallyFor, "form");
         }
       }
       if (request.method !== "POST") return json(405, { error: "method_not_allowed" }, { allow: "POST" });
-      return formResponse ? formResponse(request) : handleSubmission(config, contactSpec(config), request, env, url);
+      return formResponse ? formResponse(request) : handleSubmission(config, contactSpec(config), request, env, url, tallyFor, "contact");
     },
     /**
      * The cron (every 15 minutes, only while `booking` and `payments` are on, or on a PayPal site): removes the holds of closed checkouts

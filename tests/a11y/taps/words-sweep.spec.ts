@@ -1,0 +1,127 @@
+// The words sweep (Edit mode build 12, sections 4.2 and 5.3): every marked thing and every section of the sample page is tapped in the
+// demo, on a phone, and so are the screens behind them. Every title and every button an owner reads is a word of the short list
+// (OWNER_WORDS) or one of the editor's own, below; a block's title or a field's label from a definition never shows; no button wraps.
+import { expect, test } from "@playwright/test";
+import { registry } from "../../../src/blocks/definitions";
+import { JOBS } from "../../../src/edit-mode/jobs";
+import { sheet } from "../edit-sheet-support";
+import { openSample } from "./driver";
+import { OURS, PICKER, close, known, labelsOf, look, problems, read, type Surface } from "./words-sweep-shared";
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone only");
+});
+
+test("every marked thing on the sample page reads in plain words, with no button on two lines", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await openSample(page, browserName);
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  const things = page.locator("[data-hl-f][data-hl-editable]");
+  const found: string[] = [];
+  let tapped = 0;
+  for (let i = 0; i < (await things.count()); i++) {
+    const thing = things.nth(i);
+    if (!(await thing.isVisible())) continue;
+    const where = await thing.evaluate((node) => `${node.closest("[data-block]")?.getAttribute("data-block") ?? "frame"} ${node.getAttribute("data-hl-f")}`);
+    await thing.tap();
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    found.push(...problems(where, await look(page)));
+    tapped += 1;
+    await close(page);
+  }
+  expect(tapped).toBeGreaterThan(40);
+  expect(found).toEqual([]);
+});
+
+test("a menu link's sheet and its one box read in plain words", async ({ page, browserName }) => {
+  await openSample(page, browserName);
+  await page.locator("footer nav a").first().tap();
+  await expect(sheet(page, /^Menu link: /)).toBeVisible();
+  const found = problems("menu link", await look(page));
+  await sheet(page).getByRole("button", { name: "Change its name in the menu" }).tap();
+  await expect(sheet(page, "Name in the menu")).toBeVisible();
+  found.push(...problems("menu link", await look(page)));
+  expect(found).toEqual([]);
+});
+
+test("every section's sheet, its Ask, its More and the screens there never show a design's name", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await openSample(page, browserName);
+  const sections = page.locator("main [data-hl-b]");
+  const total = await sections.count();
+  expect(total).toBeGreaterThan(8);
+  const found: string[] = [];
+  const see = async (where: string): Promise<void> => { found.push(...problems(where, await look(page))); };
+  const press = (name: string): Promise<void> => page.locator("dialog[open]").getByRole("button", { name, exact: true }).tap();
+  for (let i = 0; i < total; i++) {
+    const wrap = sections.nth(i);
+    const type = (await wrap.getAttribute("data-block")) ?? String(i);
+    await wrap.tap({ position: { x: 3, y: 6 } });
+    await expect(sheet(page, "This part of the page")).toBeVisible();
+    await see(type);
+    const sub = (await read(page))!.sub;
+    if (sub !== "") expect(sub, type).toMatch(/^\u201c.+\u201d$/);
+    await press("Ask");
+    // The demo's sample asks are sentences, not names: only the title, the chip and our own names are looked at.
+    const ask = (await look(page))!;
+    found.push(...problems(type, { ...ask, buttons: [], wrapped: ask.wrapped }));
+    await press("Back");
+    await press("More");
+    await see(type);
+    for (const tile of ["How this part looks", "New"]) {
+      await press(tile);
+      await see(`${type}, More`);
+      if (tile === "New" && i === 1) {
+        await press("Section");
+        await expect(sheet(page, PICKER)).toBeVisible();
+        await press("Back");
+        await expect(sheet(page, "More")).toBeVisible();
+        continue;
+      }
+      await press("Back");
+    }
+    await close(page);
+  }
+  expect(found).toEqual([]);
+});
+
+test("a section that is moved, hidden and removed keeps its own words in the rows, the bars and Undo", async ({ page, browserName }) => {
+  await openSample(page, browserName);
+  const bar = page.getByRole("region", { name: "Edit mode demo" });
+  const wrap = page.locator('main [data-block="highlights"]');
+  for (const [name, row] of [["Move down", /^Moved this part of the page: \u201c.+\u201d$/], ["Hide", /^Hid this part of the page: \u201c.+\u201d$/]] as const) {
+    await wrap.tap({ position: { x: 3, y: 6 } });
+    await sheet(page, "This part of the page").getByRole("button", { name, exact: true }).tap();
+    if (await page.locator("dialog[open]").count()) await close(page);
+    await bar.getByRole("button", { name: /^\d+ changes?$/ }).tap();
+    await expect(sheet(page, "Your changes").getByText(row)).toBeVisible();
+    await close(page);
+    const read1 = await page.evaluate(() => [...document.querySelectorAll("[data-hl-strip]")].map((n) => n.shadowRoot?.textContent ?? "").join("|"));
+    for (const title of ["Highlights", "Hero"]) expect(read1).not.toContain(title);
+    await expect(bar.getByRole("button", { name: /^Undo: .*this part of the page/ })).toBeVisible();
+  }
+});
+
+test("Quick changes reads in the jobs' words and the editor's own", async ({ page, browserName }) => {
+  await openSample(page, browserName);
+  await page.getByRole("region", { name: "Edit mode demo" }).getByRole("button", { name: "Quick changes", exact: true }).tap();
+  await expect(sheet(page, "What do you want to do?")).toBeVisible();
+  await sheet(page, "What do you want to do?").getByRole("button", { name: "More things you can do" }).tap();
+  const seen = (await look(page))!;
+  const jobWords = new Set(JOBS.map((job) => job.words));
+  // A job is said in full, so a long one takes two lines; nothing else does. The ask line's buttons are its own.
+  expect(seen.wrapped.map((name) => name.replace(/ \(at 320\)$/, "")).filter((name) => !jobWords.has(name))).toEqual([]);
+  expect(seen.buttons.filter((name) => !jobWords.has(name) && !known(name) && name !== "Speak your ask" && name !== "Send")).toEqual([]);
+});
+
+test("the sweep sees what it is for: a design's name, a field's label, an unknown button and a wrapped one", () => {
+  const screen = (more: Partial<Surface>): Surface => ({ title: "Photo", sub: "", buttons: ["Choose a photo"], wrapped: [], texts: ["Photo", "Choose a photo"], ...more });
+  expect(problems("x", screen({}))).toEqual([]);
+  expect(problems("x", null)).toHaveLength(1);
+  expect(problems("x", screen({ title: "Hero" }))).toHaveLength(1);
+  expect(problems("x", screen({ buttons: ["Do a thing"] }))).toHaveLength(1);
+  expect(problems("x", screen({ wrapped: ["Choose what shows"] }))).toHaveLength(1);
+  for (const text of ["Hero", "Headline, in Hero", "Removed: Highlights", "After: Questions and answers", labelsOf(registry.find((def) => def.type === "photo-text")!.fields).find((label) => OURS.includes(label))!]) expect(problems("x", screen({ texts: [text] })), text).not.toEqual([]);
+});

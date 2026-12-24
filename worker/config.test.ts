@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { siteConfig } from "../site.config.ts";
-import { buildWorkerConfig, workerConfig } from "./config.ts";
+import { buildEditorConfig, buildWorkerConfig, workerConfig } from "./config.ts";
 
 describe("buildWorkerConfig: payments and the gift card tabs", () => {
   test("the site's own payments setting and the default tab names", () => {
@@ -47,5 +47,43 @@ describe("buildWorkerConfig: payments and the gift card tabs", () => {
     assert.equal(buildWorkerConfig({ ...base, payments, booking, giftCardRedemption: undefined }).giftCardRedemption, false);
     assert.equal(buildWorkerConfig({ ...base, payments: null, booking, giftCardRedemption: true }).giftCardRedemption, false);
     assert.equal(buildWorkerConfig({ ...base, payments, booking: null, giftCardRedemption: true }).giftCardRedemption, false);
+  });
+});
+
+describe("buildWorkerConfig: try-it mode", () => {
+  const editorOff = { enabled: false, ownerEmails: [], access: { teamDomain: null, aud: null }, github: { owner: null, repo: null, appId: null, installationId: null, botLogin: null }, workersSubdomain: null, dailyChangeLimit: 10, ignoredChecks: [] };
+  const withTryIt = (tryIt: unknown) => buildWorkerConfig({ ...siteConfig, editor: { ...siteConfig.editor, ...editorOff, editMode: { enabled: false, tryIt } } } as never).tryIt;
+
+  test("the real site config has it off", () => {
+    assert.deepEqual(workerConfig.tryIt, { production: false, previews: false, ai: { enabled: false, model: "claude-haiku-5-5", dailyAsks: 50, visitorAsks: 5 } });
+  });
+
+  test("it needs neither the editor nor Edit mode, and the demo ask needs try-it itself", () => {
+    assert.equal(withTryIt({ enabled: true, previews: true, ai: { enabled: true, dailyAsks: 9 } })?.ai.enabled, true);
+    assert.equal(withTryIt({ enabled: true, ai: { enabled: true, dailyAsks: 9 } })?.ai.dailyAsks, 9);
+    assert.equal(withTryIt({ enabled: true, ai: { enabled: true } })?.ai.visitorAsks, 5);
+    assert.equal(withTryIt({ enabled: false, ai: { enabled: true } })?.ai.enabled, false);
+    assert.equal(withTryIt({ enabled: true })?.ai.enabled, false);
+    assert.equal(withTryIt(undefined)?.production, false);
+  });
+});
+
+describe("Edit mode default", () => {
+  // This site ships it off (site.config.ts); the switch is set here.
+  const withEditor = (enabled: boolean, editMode: { enabled: boolean } = { enabled: true }) => buildEditorConfig({ ...siteConfig, editor: { ...siteConfig.editor, enabled, editMode: { ...siteConfig.editor.editMode, ...editMode } } });
+
+  test("this site has Edit mode off, and a site with it and the editor on gets it, with the ask box and catalog editing still off", () => {
+    assert.equal(siteConfig.editor.editMode.enabled, false);
+    assert.equal(buildEditorConfig({ ...siteConfig, editor: { ...siteConfig.editor, enabled: true } }).editMode, false);
+    const editor = withEditor(true);
+    assert.equal(editor.editMode, true);
+    assert.equal(editor.ask.enabled, false);
+    assert.equal(editor.catalog, false);
+    assert.equal(editor.uploads.enabled, false);
+  });
+
+  test("a site with the editor off has no Edit mode, and editMode false turns it off on a site with the editor on", () => {
+    assert.equal(withEditor(false).editMode, false);
+    assert.equal(withEditor(true, { enabled: false }).editMode, false);
   });
 });

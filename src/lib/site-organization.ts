@@ -18,5 +18,6 @@ export function organizationJsonLd(): OrganizationJsonLd | null {
     addressLines: business.address,
     logoPath: getBrand().logo?.src ?? null,
     founderName: siteConfig.founder,
+    sameAs: [...business.social.map((link) => link.url), ...(business.listings ?? [])],
   });
 }

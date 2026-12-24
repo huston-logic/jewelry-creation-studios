@@ -2,12 +2,12 @@
   "version": 1,
   "generatedBy": "npm run blocks:catalog",
   "pageRules": {
-    "pageFile": "One file per page in src/content/pages/. home.json is the home page (/); every other file is named after its one-segment path (services.json is /services). Paths are lowercase words joined by hyphens, one level deep, and each is used once.",
+    "pageFile": "One file per page in src/content/pages/. home.json is the home page (/); every other file is named after its path (services.json is /services; services--residential.json is /services/residential, a page under another). Paths are lowercase words joined by hyphens, one or two levels deep, and each is used once. A two-level path cannot start with /blog, the catalog page or another address the site keeps, and the catalog block stays on a one-level page.",
     "pageKeys": [
       {
         "key": "path",
         "required": true,
-        "rule": "\"/\" or a one-segment path like \"/services\". Must match the file name."
+        "rule": "\"/\", a one-level path like \"/services\" or a two-level path like \"/services/residential\". Must match the file name."
       },
       {
         "key": "title",
@@ -69,9 +69,14 @@
         "rule": "A lowercase name (letters, digits, hyphens; starts with a letter; at most 40 characters) that links can point to as /page#name. Unique on the page."
       },
       {
+        "key": "hidden",
+        "required": false,
+        "rule": "true hides the section: it stays in the file but visitors do not get it. Leave it out to show the section. Set it with a set on /blocks/<index>/hidden (null shows it again). The editor never hides the page's first section or the contact form."
+      },
+      {
         "key": "content",
         "required": true,
-        "rule": "The block's fields, as listed in its entry."
+        "rule": "The block's fields, as listed in its entry. Any entry of a list of objects may also have \"hidden\": true, which keeps it in the file but not on the page (a list still needs its minimum of entries that are not hidden)."
       }
     ],
     "status": {
@@ -168,7 +173,10 @@
       "/404",
       "/index",
       "/_not-found",
-      "/_next"
+      "/_next",
+      "/mcp",
+      "/owner",
+      "/oauth"
     ],
     "requiredLivePages": [
       "/",
@@ -389,18 +397,30 @@
             "max": 8
           },
           "of": {
-            "kind": "text",
+            "kind": "object",
             "label": "Paragraph",
             "required": true,
-            "max": 900
+            "fields": [
+              {
+                "name": "text",
+                "kind": "text",
+                "label": "Paragraph",
+                "required": true,
+                "max": 900
+              }
+            ]
           }
         }
       ],
       "example": {
         "heading": "A short heading that says what this section covers",
         "paragraphs": [
-          "A paragraph of plain text that describes itself.",
-          "A second paragraph, also plain text, that continues the thought."
+          {
+            "text": "A paragraph of plain text that describes itself."
+          },
+          {
+            "text": "A second paragraph, also plain text, that continues the thought."
+          }
         ]
       }
     },
@@ -1065,10 +1085,18 @@
             "max": 4
           },
           "of": {
-            "kind": "text",
+            "kind": "object",
             "label": "Paragraph",
             "required": true,
-            "max": 600
+            "fields": [
+              {
+                "name": "text",
+                "kind": "text",
+                "label": "Paragraph",
+                "required": true,
+                "max": 600
+              }
+            ]
           }
         },
         {
@@ -1086,8 +1114,12 @@
         },
         "heading": "A short heading that says what the photo is about",
         "paragraphs": [
-          "A few sentences that tell the story behind the photo in plain words.",
-          "A second paragraph for the detail a visitor would ask about next."
+          {
+            "text": "A few sentences that tell the story behind the photo in plain words."
+          },
+          {
+            "text": "A second paragraph for the detail a visitor would ask about next."
+          }
         ],
         "action": {
           "label": "A short button label",
@@ -1823,8 +1855,498 @@
       }
     },
     {
+      "type": "event-list",
+      "title": "Events",
+      "description": "The upcoming events from your Events collection, soonest first, each with its day, time, place and a short description. Events that have passed leave the list when the site is next published. Add events in the collection; this block shows them.",
+      "source": "library",
+      "variants": [
+        {
+          "name": "list",
+          "description": "One row per event, divided by soft lines, with its day and time above its name, place and description.",
+          "default": true
+        },
+        {
+          "name": "cards",
+          "description": "The events are cards in a grid, each with its day and time, name, place and description.",
+          "default": false
+        }
+      ],
+      "placement": {
+        "position": "any",
+        "maxPerPage": 1,
+        "rhythm": "section",
+        "joinsHero": false
+      },
+      "motion": {
+        "entrance": "default",
+        "reason": null,
+        "signature": null
+      },
+      "fixedAnchor": null,
+      "interactive": null,
+      "fields": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "help": "Names the list of events for everyone, including screen reader users.",
+          "required": true,
+          "max": 90
+        },
+        {
+          "name": "intro",
+          "kind": "text",
+          "label": "Intro",
+          "required": false,
+          "max": 240
+        },
+        {
+          "name": "emptyText",
+          "kind": "text",
+          "label": "Text while there are no events",
+          "help": "Shown when no event is coming up.",
+          "required": true,
+          "max": 160
+        }
+      ],
+      "example": {
+        "heading": "A short heading that introduces the events",
+        "intro": "A sentence about what is coming up.",
+        "emptyText": "No events yet"
+      }
+    },
+    {
+      "type": "offer",
+      "title": "Special offer",
+      "description": "An offer with a last day: a small line, a headline, a line of text and an optional button. After its last day the section is left out of the page.",
+      "source": "library",
+      "variants": [
+        {
+          "name": "panel",
+          "description": "The offer sits on a tinted panel across the column. On wide screens the button is on the right; on phones it is under the text.",
+          "default": true
+        },
+        {
+          "name": "plain",
+          "description": "The offer sits on the page with no panel, left-aligned, with the button under the text.",
+          "default": false
+        }
+      ],
+      "placement": {
+        "position": "any",
+        "maxPerPage": 2,
+        "rhythm": "section",
+        "joinsHero": false
+      },
+      "motion": {
+        "entrance": "default",
+        "reason": null,
+        "signature": null
+      },
+      "fixedAnchor": null,
+      "interactive": null,
+      "fields": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small heading",
+          "required": false,
+          "max": 40
+        },
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Headline",
+          "required": true,
+          "max": 80
+        },
+        {
+          "name": "body",
+          "kind": "text",
+          "label": "Paragraph",
+          "required": false,
+          "max": 240
+        },
+        {
+          "name": "action",
+          "kind": "action",
+          "label": "Button",
+          "required": false,
+          "labelMax": 32
+        },
+        {
+          "name": "endsOn",
+          "kind": "date",
+          "label": "Last day",
+          "help": "The last day the offer shows. Leave empty for an offer with no end.",
+          "required": false
+        }
+      ],
+      "example": {
+        "eyebrow": "A small line above it",
+        "heading": "A headline for a limited offer",
+        "body": "One or two plain sentences that say what the offer is and who it is for.",
+        "action": {
+          "label": "A short button label",
+          "href": "/contact"
+        }
+      }
+    },
+    {
+      "type": "before-after",
+      "title": "Before and after",
+      "description": "Pairs of photos that show a change: one before, one after, with a short line under each pair. The photos sit side by side; nothing slides.",
+      "source": "library",
+      "variants": [
+        {
+          "name": "side-by-side",
+          "description": "The two photos of a pair sit beside each other on every screen.",
+          "default": true
+        },
+        {
+          "name": "stacked",
+          "description": "The two photos of a pair sit beside each other on wide screens and tablets, and one above the other on phones, where each is larger.",
+          "default": false
+        }
+      ],
+      "placement": {
+        "position": "any",
+        "maxPerPage": 2,
+        "rhythm": "section",
+        "joinsHero": false
+      },
+      "motion": {
+        "entrance": "default",
+        "reason": null,
+        "signature": null
+      },
+      "fixedAnchor": null,
+      "interactive": null,
+      "fields": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Headline",
+          "required": true,
+          "max": 90
+        },
+        {
+          "name": "intro",
+          "kind": "text",
+          "label": "Paragraph",
+          "required": false,
+          "max": 240
+        },
+        {
+          "name": "beforeWord",
+          "kind": "text",
+          "label": "Word over the first photo",
+          "required": true,
+          "max": 20
+        },
+        {
+          "name": "afterWord",
+          "kind": "text",
+          "label": "Word over the second photo",
+          "required": true,
+          "max": 20
+        },
+        {
+          "name": "pairs",
+          "kind": "list",
+          "label": "Pairs",
+          "required": true,
+          "items": {
+            "min": 1,
+            "max": 6
+          },
+          "of": {
+            "kind": "object",
+            "label": "Pair",
+            "required": true,
+            "fields": [
+              {
+                "name": "before",
+                "kind": "image",
+                "label": "Photo before",
+                "help": "Cropped to a 4 by 3 shape, the same as the photo after.",
+                "required": true,
+                "shape": "4:3"
+              },
+              {
+                "name": "after",
+                "kind": "image",
+                "label": "Photo after",
+                "help": "Cropped to a 4 by 3 shape, the same as the photo before.",
+                "required": true,
+                "shape": "4:3"
+              },
+              {
+                "name": "caption",
+                "kind": "text",
+                "label": "Caption",
+                "required": false,
+                "max": 140
+              }
+            ]
+          }
+        }
+      ],
+      "example": {
+        "heading": "A short heading that names the change",
+        "intro": "A sentence that says what the photos show.",
+        "beforeWord": "Before",
+        "afterWord": "After",
+        "pairs": [
+          {
+            "before": {
+              "src": "/images/examples/window-light.jpg",
+              "alt": "Abstract still life: a round stool and a plant pot beneath a bright window"
+            },
+            "after": {
+              "src": "/images/examples/vase-and-pears.jpg",
+              "alt": "Abstract still life: a pale vase and two pears in soft window light"
+            },
+            "caption": "A short line that says what changed in the first pair."
+          },
+          {
+            "before": {
+              "src": "/images/examples/candle-and-plate.jpg",
+              "alt": "Abstract still life: a candle in front of a plate, with a long soft shadow"
+            },
+            "after": {
+              "src": "/images/examples/bowl-and-lemons.jpg",
+              "alt": "Abstract still life: a shallow bowl with three lemons on a pale table"
+            },
+            "caption": "A short line that says what changed in the second pair."
+          }
+        ]
+      }
+    },
+    {
+      "type": "hiring",
+      "title": "We're hiring",
+      "description": "Open jobs: a headline, a line of text, a list of jobs with a title and a line each, and one button. Hide the section when nothing is open.",
+      "source": "library",
+      "variants": [
+        {
+          "name": "list",
+          "description": "One row per job, divided by soft lines. On wide screens the headline and the button sit beside the rows; on phones the button is under them.",
+          "default": true
+        },
+        {
+          "name": "cards",
+          "description": "The jobs are cards, two across on wide screens and tablets and one across on phones, with the button under them.",
+          "default": false
+        }
+      ],
+      "placement": {
+        "position": "any",
+        "maxPerPage": 1,
+        "rhythm": "section",
+        "joinsHero": false
+      },
+      "motion": {
+        "entrance": "default",
+        "reason": null,
+        "signature": null
+      },
+      "fixedAnchor": null,
+      "interactive": null,
+      "fields": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Headline",
+          "required": true,
+          "max": 80
+        },
+        {
+          "name": "intro",
+          "kind": "text",
+          "label": "Paragraph",
+          "required": false,
+          "max": 300
+        },
+        {
+          "name": "jobs",
+          "kind": "list",
+          "label": "Jobs",
+          "required": true,
+          "items": {
+            "min": 1,
+            "max": 10
+          },
+          "of": {
+            "kind": "object",
+            "label": "Job",
+            "required": true,
+            "fields": [
+              {
+                "name": "title",
+                "kind": "text",
+                "label": "Name",
+                "required": true,
+                "max": 80
+              },
+              {
+                "name": "detail",
+                "kind": "text",
+                "label": "Line under the name",
+                "required": false,
+                "max": 200
+              }
+            ]
+          }
+        },
+        {
+          "name": "action",
+          "kind": "action",
+          "label": "Button",
+          "required": false,
+          "labelMax": 32
+        }
+      ],
+      "example": {
+        "heading": "A short headline that says you are hiring",
+        "intro": "One or two plain sentences about working here.",
+        "jobs": [
+          {
+            "title": "The name of the first job",
+            "detail": "A line with the hours, the place and what the work is."
+          },
+          {
+            "title": "The name of the second job",
+            "detail": "A line with the hours, the place and what the work is."
+          }
+        ],
+        "action": {
+          "label": "Ask about a job",
+          "href": "/contact"
+        }
+      }
+    },
+    {
+      "type": "price-list",
+      "title": "Price list",
+      "description": "A heading and a list of things with a price each, such as services, a menu or a price list. Each has a name, an optional line and a price.",
+      "source": "library",
+      "variants": [
+        {
+          "name": "list",
+          "description": "One column of rows: the name and its line on the left, the price on the right, with soft dividers. On wide screens the headline sits beside the rows.",
+          "default": true
+        },
+        {
+          "name": "two-column",
+          "description": "The rows sit in two columns on wide screens and tablets, read down one and then the other, and in one column on phones.",
+          "default": false
+        }
+      ],
+      "placement": {
+        "position": "any",
+        "maxPerPage": 4,
+        "rhythm": "section",
+        "joinsHero": false
+      },
+      "motion": {
+        "entrance": "default",
+        "reason": null,
+        "signature": null
+      },
+      "fixedAnchor": null,
+      "interactive": null,
+      "fields": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Headline",
+          "required": true,
+          "max": 90
+        },
+        {
+          "name": "intro",
+          "kind": "text",
+          "label": "Paragraph",
+          "required": false,
+          "max": 240
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Items",
+          "required": true,
+          "items": {
+            "min": 1,
+            "max": 30
+          },
+          "of": {
+            "kind": "object",
+            "label": "Item",
+            "required": true,
+            "fields": [
+              {
+                "name": "name",
+                "kind": "text",
+                "label": "Name",
+                "required": true,
+                "max": 60
+              },
+              {
+                "name": "detail",
+                "kind": "text",
+                "label": "Line under the name",
+                "required": false,
+                "max": 140
+              },
+              {
+                "name": "price",
+                "kind": "text",
+                "label": "Price",
+                "required": true,
+                "max": 24
+              }
+            ]
+          }
+        },
+        {
+          "name": "note",
+          "kind": "text",
+          "label": "Line at the end",
+          "required": false,
+          "max": 160
+        }
+      ],
+      "example": {
+        "heading": "A short heading for the price list",
+        "intro": "A sentence that says what the prices cover.",
+        "items": [
+          {
+            "name": "A short name for the first thing",
+            "detail": "A line that says what is included.",
+            "price": "$00"
+          },
+          {
+            "name": "A short name for the second thing",
+            "price": "$00.00"
+          },
+          {
+            "name": "A short name for the third thing",
+            "detail": "A line that says what is included.",
+            "price": "from $00"
+          },
+          {
+            "name": "A longer name for the fourth thing, with one more detail",
+            "detail": "A line that says what is included, and what a visitor should know before asking.",
+            "price": "$000"
+          }
+        ],
+        "note": "A small line about the prices, such as what is extra."
+      }
+    },
+    {
       "type": "slideshow-hero",
-      "title": "Hero with photo slideshow",
+      "title": "Top of the home page: three photos that take turns",
       "description": "The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.",
       "source": "site",
       "variants": [
@@ -1854,14 +2376,14 @@
         {
           "name": "kicker",
           "kind": "text",
-          "label": "Small italic line above the headline",
+          "label": "The small line above the headline",
           "required": true,
           "max": 60
         },
         {
           "name": "title",
           "kind": "text",
-          "label": "Headline",
+          "label": "The headline",
           "help": "The page's one main heading, in white.",
           "required": true,
           "max": 70
@@ -1869,7 +2391,7 @@
         {
           "name": "titleAccent",
           "kind": "text",
-          "label": "Last words of the headline",
+          "label": "The last words of the headline",
           "help": "Shown in gold italic after the headline.",
           "required": false,
           "max": 30
@@ -1877,28 +2399,28 @@
         {
           "name": "line",
           "kind": "text",
-          "label": "Line under the rule",
+          "label": "The line under the headline",
           "required": true,
           "max": 90
         },
         {
           "name": "action",
           "kind": "action",
-          "label": "Button",
+          "label": "The button",
           "required": true,
           "labelMax": 30
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Second link",
+          "label": "The link beside the button",
           "required": true,
           "labelMax": 40
         },
         {
           "name": "slides",
           "kind": "list",
-          "label": "Photos",
+          "label": "The photos",
           "required": true,
           "items": {
             "min": 3,
@@ -1906,13 +2428,13 @@
           },
           "of": {
             "kind": "object",
-            "label": "Photo",
+            "label": "One photo",
             "required": true,
             "fields": [
               {
                 "name": "image",
                 "kind": "image",
-                "label": "Wide photo",
+                "label": "The photo on a computer",
                 "help": "The first photo loads first; the other two after the page is ready.",
                 "required": true,
                 "shape": "3:2"
@@ -1920,7 +2442,7 @@
               {
                 "name": "phone",
                 "kind": "image",
-                "label": "Photo for phones",
+                "label": "The photo on a phone",
                 "help": "Without one, the wide photo is cropped.",
                 "required": false,
                 "shape": "4:5"
@@ -1997,13 +2519,13 @@
         {
           "name": "rating",
           "kind": "boolean",
-          "label": "Open with the Google rating",
+          "label": "Start with the Google rating",
           "required": false
         },
         {
           "name": "facts",
           "kind": "list",
-          "label": "Facts",
+          "label": "The facts",
           "required": true,
           "items": {
             "min": 2,
@@ -2011,20 +2533,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Fact",
+            "label": "One fact",
             "required": true,
             "fields": [
               {
                 "name": "value",
                 "kind": "text",
-                "label": "Value",
+                "label": "The large words or number",
                 "required": true,
                 "max": 20
               },
               {
                 "name": "label",
                 "kind": "text",
-                "label": "Line under it",
+                "label": "The line under it",
                 "required": true,
                 "max": 60
               }
@@ -2052,7 +2574,7 @@
     },
     {
       "type": "statement",
-      "title": "Statement",
+      "title": "A few large words",
       "description": "One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath.",
       "source": "site",
       "variants": [
@@ -2084,21 +2606,21 @@
         {
           "name": "heading",
           "kind": "text",
-          "label": "Small heading",
+          "label": "The small heading",
           "required": true,
           "max": 60
         },
         {
           "name": "text",
           "kind": "text",
-          "label": "Text",
+          "label": "The large words",
           "required": true,
           "max": 420
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link under the words",
           "required": false,
           "labelMax": 50
         }
@@ -2114,7 +2636,7 @@
     },
     {
       "type": "feature",
-      "title": "Feature with a photo to the edge",
+      "title": "Large photo beside words",
       "description": "A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls.",
       "source": "site",
       "variants": [
@@ -2146,7 +2668,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Cropped close to square on wide screens, taller on phones.",
           "required": true,
           "shape": "1:1"
@@ -2154,7 +2676,7 @@
         {
           "name": "number",
           "kind": "text",
-          "label": "Number under the photo",
+          "label": "The number under the photo",
           "help": "Like 01. Shown with the small line above the heading as the photo's caption.",
           "required": false,
           "max": 2
@@ -2162,37 +2684,45 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 70
         },
         {
           "name": "paragraphs",
           "kind": "list",
-          "label": "Paragraphs",
+          "label": "The paragraphs",
           "required": true,
           "items": {
             "min": 1,
             "max": 3
           },
           "of": {
-            "kind": "text",
-            "label": "Paragraph",
+            "kind": "object",
+            "label": "One paragraph",
             "required": true,
-            "max": 400
+            "fields": [
+              {
+                "name": "text",
+                "kind": "text",
+                "label": "The paragraph",
+                "required": true,
+                "max": 400
+              }
+            ]
           }
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link under the words",
           "required": false,
           "labelMax": 50
         }
@@ -2206,7 +2736,9 @@
         "eyebrow": "A small line",
         "heading": "A heading for this part of the story",
         "paragraphs": [
-          "A few sentences that say what the photo cannot, in plain words."
+          {
+            "text": "A few sentences that say what the photo cannot, in plain words."
+          }
         ],
         "link": {
           "label": "A link that says where it goes",
@@ -2243,28 +2775,28 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 70
         },
         {
           "name": "aside",
           "kind": "text",
-          "label": "Line beside the heading",
+          "label": "The line beside the headline",
           "required": false,
           "max": 120
         },
         {
           "name": "steps",
           "kind": "list",
-          "label": "Steps",
+          "label": "The steps",
           "required": true,
           "items": {
             "min": 2,
@@ -2272,20 +2804,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Step",
+            "label": "One step",
             "required": true,
             "fields": [
               {
                 "name": "lead",
                 "kind": "text",
-                "label": "Opening words",
+                "label": "The first words of the step",
                 "required": true,
                 "max": 80
               },
               {
                 "name": "body",
                 "kind": "text",
-                "label": "Text",
+                "label": "The words that explain it",
                 "required": true,
                 "max": 280
               }
@@ -2319,7 +2851,7 @@
     },
     {
       "type": "image-tiles",
-      "title": "Image tiles",
+      "title": "Tall photos with links",
       "description": "Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.",
       "source": "site",
       "variants": [
@@ -2346,21 +2878,21 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "tiles",
           "kind": "list",
-          "label": "Tiles",
+          "label": "The photos with their words",
           "required": true,
           "items": {
             "min": 3,
@@ -2368,34 +2900,34 @@
           },
           "of": {
             "kind": "object",
-            "label": "Tile",
+            "label": "One photo with its words",
             "required": true,
             "fields": [
               {
                 "name": "image",
                 "kind": "image",
-                "label": "Photo",
+                "label": "The photo",
                 "required": true,
                 "shape": "4:5"
               },
               {
                 "name": "title",
                 "kind": "text",
-                "label": "Title",
+                "label": "The words under the photo",
                 "required": true,
                 "max": 40
               },
               {
                 "name": "body",
                 "kind": "text",
-                "label": "Text",
+                "label": "The line that explains it",
                 "required": true,
                 "max": 140
               },
               {
                 "name": "link",
                 "kind": "action",
-                "label": "Link",
+                "label": "The link",
                 "required": true,
                 "labelMax": 40
               }
@@ -2448,7 +2980,7 @@
     },
     {
       "type": "photo-band",
-      "title": "Photo band",
+      "title": "Wide photo with words over it",
       "description": "A photo across the whole page with a few words and one link over a dark gradient.",
       "source": "site",
       "variants": [
@@ -2475,7 +3007,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Leave the left side quiet: the words sit there (at the bottom on phones).",
           "required": true,
           "shape": "16:9"
@@ -2483,28 +3015,28 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "body",
           "kind": "text",
-          "label": "Text",
+          "label": "The words under the headline",
           "required": true,
           "max": 220
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link",
           "required": true,
           "labelMax": 40
         }
@@ -2525,7 +3057,7 @@
     },
     {
       "type": "questions",
-      "title": "Questions beside a heading",
+      "title": "Questions beside a headline",
       "description": "A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.",
       "source": "site",
       "variants": [
@@ -2552,21 +3084,21 @@
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link under the heading",
+          "label": "The link under the headline",
           "required": false,
           "labelMax": 40
         },
         {
           "name": "items",
           "kind": "list",
-          "label": "Questions",
+          "label": "The questions",
           "required": true,
           "items": {
             "min": 1,
@@ -2574,20 +3106,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Question",
+            "label": "One question and its answer",
             "required": true,
             "fields": [
               {
                 "name": "question",
                 "kind": "text",
-                "label": "Question",
+                "label": "The question",
                 "required": true,
                 "max": 140
               },
               {
                 "name": "answer",
                 "kind": "text",
-                "label": "Answer",
+                "label": "The answer",
                 "required": true,
                 "max": 900
               }
@@ -2615,7 +3147,7 @@
     },
     {
       "type": "closing-photo",
-      "title": "Closing call to action on dark",
+      "title": "Closing invitation on dark",
       "description": "The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted.",
       "source": "site",
       "variants": [
@@ -2647,7 +3179,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Darkened behind the words. Used by the photo variant.",
           "required": false,
           "shape": "16:9"
@@ -2655,35 +3187,35 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "body",
           "kind": "text",
-          "label": "Text",
+          "label": "The words under the headline",
           "required": false,
           "max": 220
         },
         {
           "name": "action",
           "kind": "action",
-          "label": "Button",
+          "label": "The button",
           "required": true,
           "labelMax": 40
         },
         {
           "name": "callLead",
           "kind": "text",
-          "label": "Words before the phone number",
+          "label": "The words before the phone number",
           "help": "Like Or call. The number comes from the business details. Leave out for no phone line.",
           "required": false,
           "max": 40
@@ -3158,6 +3690,69 @@
         ],
         "order": 1
       }
+    },
+    {
+      "kind": "events",
+      "title": "Events",
+      "singular": "event",
+      "description": "Events with a day, and a time, a place and a short description when they have them. The list shows the upcoming ones, soonest first, and leaves out events that have passed (at the next publish: the site is static).",
+      "file": "src/content/collections/events/<slug>.json",
+      "slug": "Lowercase words and digits joined by hyphens, 1 to 60 characters. It is the file name and, for a post, the address (/blog/<slug>).",
+      "status": "Every item has a status: draft (built only outside production), live, or archived (never shown, never deleted).",
+      "fields": [
+        {
+          "name": "name",
+          "kind": "text",
+          "label": "Name",
+          "required": true,
+          "max": 90
+        },
+        {
+          "name": "start",
+          "kind": "datetime",
+          "label": "Starts",
+          "help": "The day it is on, with the time it begins when it has one, in your business's time zone: 2026-03-27 or 2026-03-27T18:30.",
+          "required": true,
+          "dayAlone": true
+        },
+        {
+          "name": "end",
+          "kind": "datetime",
+          "label": "Ends",
+          "required": false
+        },
+        {
+          "name": "place",
+          "kind": "text",
+          "label": "Place",
+          "required": false,
+          "max": 120
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "label": "Description",
+          "required": false,
+          "max": 300
+        },
+        {
+          "name": "link",
+          "kind": "link",
+          "label": "Link",
+          "help": "A page with more about the event, like tickets or a sign-up.",
+          "required": false
+        }
+      ],
+      "sort": "Soonest start first.",
+      "labelField": "name",
+      "example": {
+        "status": "live",
+        "name": "Open evening",
+        "start": "2099-03-27T18:30",
+        "end": "2099-03-27T20:00",
+        "place": "At the shop",
+        "description": "Come in, look around and ask me anything."
+      }
     }
   ],
   "settings": {
@@ -3189,6 +3784,11 @@
           "name": "hours",
           "required": true,
           "rule": "null (no hours shown) or all seven days (monday, tuesday, wednesday, thursday, friday, saturday, sunday), each \"closed\" or { \"opens\": \"09:00\", \"closes\": \"17:00\" } in 24-hour time, closing after opening."
+        },
+        {
+          "name": "specialHours",
+          "required": false,
+          "rule": "Days off and days with different hours, up to 30, each { \"from\", \"to\", \"closed\": true } or { \"from\", \"to\", \"opens\", \"closes\" }: the first and last day as YYYY-MM-DD (the same day for one day), times in 24-hour time, no day in two entries. A \"label\" of up to 40 characters is optional. They show under the weekly hours until the last day has passed."
         },
         {
           "name": "hoursNote",
@@ -3239,7 +3839,7 @@
         }
       ],
       "colorFormat": "#rrggbb",
-      "contrastRule": "Every foreground and background pair the design puts together must keep its contrast: 16 text pairs need 4.5 to 1, and 7 pairs (large text, icons, control edges, the focus ring) need 3 to 1. A color that fails is refused with the nearest one that works.",
+      "contrastRule": "Every foreground and background pair the design puts together must keep its contrast: 17 text pairs need 4.5 to 1, and 8 pairs (large text, icons, control edges, the focus ring) need 3 to 1. A color that fails is refused with the nearest one that works.",
       "fonts": {
         "display": [
           {

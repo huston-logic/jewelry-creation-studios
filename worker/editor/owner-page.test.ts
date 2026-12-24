@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTime, renderConfirm, renderConsent, renderMessage, renderOwnerHome, renderRemoveConfirm, type PageBase } from "./owner-page.ts";
+import { formatTime, renderConfirm, renderConnections, renderConsent, renderMessage, renderOwnerHome, renderRemoveConfirm, type PageBase } from "./owner-page.ts";
 
 const base: PageBase = {
   siteName: "Example Co",
@@ -29,6 +29,17 @@ const pages = {
   message: renderMessage({ ...base, title: "Done", body: "All good." }),
 };
 
+test("home: the Quick changes card, escaped, above the tiles and only while Edit mode is on", () => {
+  const jobs = [{ id: "new-page", words: 'Make a <new> "page"', go: { screen: "new-page" as const } }, { id: "services", words: "A service", go: { add: "services" as const }, where: { page: "/what we do", block: 1 } }];
+  const home = renderOwnerHome({ ...base, proposals: [], changes: [], editMode: true, jobs });
+  assert.ok(home.indexOf("Edit this site") < home.indexOf("What do you want to do?"));
+  assert.ok(home.indexOf("What do you want to do?") < home.indexOf("Your guide"));
+  assert.match(home, /<a class="btn" href="\/owner\/edit\?job=new-page">Make a &lt;new&gt; &quot;page&quot;<\/a>/);
+  assert.match(home, /href="\/owner\/edit\?to=%2Fwhat%20we%20do&amp;job=services">A service</);
+  assert.match(home, /href="\/owner\/edit\?job=list">More things you can do</);
+  for (const without of [{ jobs }, { editMode: true }, { editMode: true, jobs: [] }]) assert.doesNotMatch(renderOwnerHome({ ...base, proposals: [], changes: [], ...without }), /What do you want to do|quick-title/);
+});
+
 test("formatTime is fixed and tolerant", () => {
   assert.equal(formatTime("2026-01-01T12:00:00.000Z"), "2026-01-01 12:00 UTC");
   assert.equal(formatTime("later"), "later");
@@ -47,7 +58,7 @@ test("every page has the shell: lang, viewport, noindex, skip link, one h1, one 
 });
 
 test("home: sections in order and the connector address", () => {
-  const order = ["Waiting for your yes", "Recent changes", "Connect your AI app", "What you can change"].map((h) => pages.home.indexOf(`<h2>${h}</h2>`));
+  const order = ["Waiting for your yes", "Recent changes", "Connect your AI app", "What you can change"].map((h) => pages.home.indexOf(h === "Waiting for your yes" ? `<h2 id="waiting">${h}</h2>` : `<h2>${h}</h2>`));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(order.every((i) => i > 0));
   assert.match(pages.home, /<code>https:\/\/example\.test\/mcp<\/code>/);
@@ -137,4 +148,74 @@ test("no-JS upload results: labelled, focusable, alert only when a file failed, 
   const bad = renderOwnerHome({ ...base, proposals: [], changes: [], uploads: { items: [], limits, now, results: [{ name: "x.mp4", ok: false, message: "Videos can't be uploaded here." }] } });
   assert.match(bad, /role="alert"/);
   assert.match(bad, /\u201Cx\.mp4\u201D was not uploaded\. Videos/);
+});
+
+test("the owner page offers the home screen tip, and Edit this site comes first only with Edit mode on", () => {
+  const home = renderOwnerHome({ ...base, proposals: [], changes: [], editMode: true });
+  assert.match(home, /<summary>Add this to your home screen<\/summary>/);
+  assert.match(home, /iPhone: tap Share, then Add to Home Screen\./);
+  assert.match(home, /Android: open the browser menu, then Add to Home screen or Install\./);
+  assert.ok(home.indexOf("Edit this site") > 0 && home.indexOf("Edit this site") < home.indexOf("Add this to your home screen"));
+  assert.ok(home.indexOf("Add this to your home screen") < home.indexOf("Waiting for your yes"));
+  const off = renderOwnerHome({ ...base, proposals: [], changes: [] });
+  assert.doesNotMatch(off, /href="\/owner\/edit"/);
+});
+
+test("home: four tiles at the top, each a link with one line, and Edit mode off says so and goes to the waiting list", () => {
+  const on = renderOwnerHome({ ...base, proposals: [], changes: [], editMode: true });
+  for (const [href, name, line] of [
+    ["/owner/edit", "Edit this site", "Change words and photos right on your pages, then publish with one button."],
+    ["/owner/guide", "Your guide", "How your site works and how to change it."],
+    ["/owner/notes", "Your notes", "A short note on your site each month."],
+    ["/owner/connections", "Connections", "What is connected to your site."],
+  ] as const) {
+    assert.ok(on.includes(`<h2><a href="${href}">${name}</a></h2><p>${line}</p>`), name);
+  }
+  assert.ok(on.indexOf("Your guide") < on.indexOf("Waiting for your yes"));
+  assert.equal(on.match(/class="card tile"/g)?.length, 4);
+  const off = renderOwnerHome({ ...base, proposals: [], changes: [] });
+  assert.match(off, /<h2><a href="#waiting">Edit this site<\/a><\/h2><p>Edit mode isn(&#39;|')t on for this site yet\.<\/p>/);
+  assert.match(off, /<h2 id="waiting">Waiting for your yes<\/h2>/);
+});
+
+test("Connections: a tag in words for each row, the line, and a way back", () => {
+  const page = renderConnections({ ...base, rows: [{ name: "Form messages", connected: true, line: "Messages reach you." }, { name: "Payments", connected: false, line: "Not set up yet. Huston Logic connects it." }] });
+  assert.match(page, /<h1>Connections<\/h1>/);
+  assert.match(page, /This page only shows what is connected\. To connect something, use Send this to Huston Logic or write to Huston Logic\./);
+  assert.match(page, /<h2>Form messages<\/h2><p><span class="tag">Connected<\/span><\/p><p>Messages reach you\.<\/p>/);
+  assert.match(page, /<h2>Payments<\/h2><p><span class="tag">Not connected<\/span><\/p>/);
+  assert.match(page, /<a class="nav-link" href="\/owner">Back to the owner page<\/a>/);
+  assert.doesNotMatch(page, /<script|\sstyle=/);
+  assert.match(renderConnections({ ...base, rows: [{ name: "<b>x</b>", connected: false, line: "<i>" }] }), /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test("the editor says plainly when the sign-in has run out and offers Sign in again", async () => {
+  const { EDIT_SCRIPT } = await import("./edit-mode/script.ts");
+  assert.ok(EDIT_SCRIPT.includes("Your sign-in has run out. Changes you saved before this are kept. "));
+  assert.ok(EDIT_SCRIPT.includes('el("a", "", "Sign in again")'));
+  assert.ok(EDIT_SCRIPT.includes('"/owner/edit?to=" + encodeURIComponent(location.pathname)'));
+});
+
+test("text on the accent is white when it reaches 4.5 to 1 and ink when the brand color is light", () => {
+  const dark = renderOwnerHome({ ...base, proposals: [], changes: [], editMode: true });
+  assert.match(dark, /\.btn\.primary\{[^}]*color:#ffffff\}/);
+  assert.match(dark, /\.tile\[data-tone=lead\]\{[^}]*color:#ffffff\}/);
+  const light = renderOwnerHome({ ...base, theme: { ...base.theme, green: "#9ad0ff", greenDeep: "#7ab8f0" }, proposals: [], changes: [], editMode: true });
+  assert.match(light, /\.btn\.primary\{[^}]*color:#1c1917\}/);
+  assert.match(light, /\.tile\[data-tone=lead\]\{[^}]*color:#1c1917\}/);
+  assert.doesNotMatch(light, /#ffffff;color:#ffffff|background:#ffffff;color:#1c1917;display/);
+  // A mid-tone where neither reaches 4.5 to 1 takes the better of the two (white, 4.3 to 1, over ink, 4.1 to 1).
+  const mid = renderOwnerHome({ ...base, theme: { ...base.theme, green: "#7a7a7a", greenDeep: "#6a6a6a" }, proposals: [], changes: [], editMode: true });
+  assert.match(mid, /\.btn\.primary\{[^}]*color:#ffffff\}/);
+  const short = renderOwnerHome({ ...base, theme: { ...base.theme, green: "#9adf" }, proposals: [], changes: [], editMode: true });
+  assert.match(short, /\.btn\.primary\{[^}]*color:#1c1917\}/);
+});
+
+test("home: the ask box sits in the side column, after the main sections, and states carry a dot class", () => {
+  const ask = { usage: { month: "2026-01", cacheRead: 0, cacheWrite: 0, asks: 1, ended: { done: 1, question: 0, partial: 0, sent: 0 }, tokensIn: 1, tokensOut: 1, costMicros: 0 }, monthlyCredits: 10 };
+  const home = renderOwnerHome({ ...base, proposals: [proposal], changes: [{ change: 1, title: "A", state: "live", publishedAt: "2026-01-01T10:00:00.000Z" }], ask });
+  const order = ["Waiting for your yes", "Recent changes", "Ask box this month", "Connect your AI app", "What you can change"].map((h) => home.indexOf(`>${h}</h2>`));
+  assert.ok(order.every((i) => i > 0));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(home, /<li class="row" data-state="live">/);
 });

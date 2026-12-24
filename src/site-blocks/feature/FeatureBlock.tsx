@@ -3,6 +3,7 @@ import { Eyebrow } from "@/components/hl/Eyebrow";
 import { TextLink } from "@/components/hl/TextLink";
 import { Text } from "@/components/ui/Text";
 import { resolveHref } from "@/blocks/links";
+import { field } from "@/edit-mode/markers";
 import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
 import { FOCUS } from "../focus";
@@ -13,7 +14,7 @@ export function FeatureBlock({ content, variant, anchor, headingId }: BlockProps
   return (
     <section id={anchor} aria-labelledby={headingId} className={`scroll-mt-24 grid items-center ${right ? "lg:grid-cols-[1fr_58%]" : "lg:grid-cols-[58%_1fr]"}`}>
       <div className={right ? "lg:order-2" : ""}>
-        <div className="hl-feature-frame bg-ink">
+        <div className="hl-feature-frame bg-ink" {...field("/image")}>
           <Image
             src={content.image.src}
             alt={content.image.alt}
@@ -31,20 +32,20 @@ export function FeatureBlock({ content, variant, anchor, headingId }: BlockProps
         ) : null}
       </div>
       <div className={`hl-feature-words mt-6.5 max-w-feature lg:mt-0 ${right ? "lg:justify-self-end" : ""}`} data-side={right ? "right" : "left"}>
-        {content.eyebrow ? <Eyebrow className="mb-4">{content.eyebrow}</Eyebrow> : null}
-        <h2 id={headingId} className="text-h2">
+        {content.eyebrow ? <Eyebrow className="mb-4" mark={field("/eyebrow")}>{content.eyebrow}</Eyebrow> : null}
+        <h2 id={headingId} className="text-h2" {...field("/heading")}>
           <Text>{content.heading}</Text>
         </h2>
         <div className="mt-4 max-w-copy space-y-4 text-body text-ink-2 md:mt-5.5">
           {content.paragraphs.map((paragraph, index) => (
-            <p key={index}>
-              <Text>{paragraph}</Text>
+            <p key={index} {...field(`/paragraphs/${index}/text`)}>
+              <Text>{paragraph.text}</Text>
             </p>
           ))}
         </div>
         {content.link ? (
           <div className="mt-4.5 md:mt-6.5">
-            <TextLink href={resolveHref(content.link.href)}>{content.link.label}</TextLink>
+            <TextLink href={resolveHref(content.link.href)} mark={field("/link/label")}>{content.link.label}</TextLink>
           </div>
         ) : null}
       </div>

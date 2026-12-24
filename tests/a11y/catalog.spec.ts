@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type CDPSession, type Page } from "@playwright/test";
+import { type CDPSession, type Page } from "@playwright/test";
+import { expect, layoutOf, test } from "./palette-test";
 import { matchingPositions, selectedOf, type CardValues } from "../../src/blocks/catalog-filtering";
 import { exampleCatalog } from "../../src/catalog/example";
 import { formatWholeRange, materialsRange, type ItemAmounts } from "../../src/catalog/final-price";
 import { cardPathFor } from "../../src/catalog/schema";
+import { CONTACT_PATH } from "../../src/blocks/schema";
 import { catalogWords } from "../../src/content/catalog";
 import pricing from "../../src/content/pricing.json";
 import { exampleItemRoute, showcaseItemRoutes } from "../../src/lib/routes";
@@ -24,9 +26,15 @@ async function expectClean(page: Page, label: string, include?: string) {
   expect(results.violations, `Accessibility violations on ${label}: ${results.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`).join("; ")}`).toEqual([]);
 }
 
+/** One frame at 60 per second: how often a phone reports a moving finger. */
+const FRAME_MS = 16;
+
 /**
  * A finger swiping left over 80 percent of the box. Real touch events, because CDP's Input.synthesizeScrollGesture sends a
  * touch that never moves on CI's Linux Chromium (seen 2026-11-30: touchstart, then touchend, and no scroll).
+ * The moves come one frame apart, as a finger's do. Sent with no time between them, the swipe is a flick no finger can make
+ * (268 px in a few milliseconds); on a slow CI runner Chromium flung it past the next snap point, so one swipe moved two
+ * photos (2026-12-20: 5 of 240 such swipes on a 4x slowed page, 0 of 300 paced swipes).
  */
 async function swipeLeft(cdp: CDPSession, box: { x: number; y: number; width: number; height: number }) {
   const steps = 10;
@@ -34,6 +42,7 @@ async function swipeLeft(cdp: CDPSession, box: { x: number; y: number; width: nu
   const from = box.x + box.width * 0.9;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
   for (let step = 1; step <= steps; step++) {
+    await new Promise((resolve) => setTimeout(resolve, FRAME_MS));
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from - (box.width * 0.8 * step) / steps, y }] });
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -49,7 +58,7 @@ const pricedItemRoute = "/designs/51591";
 
 test.describe("with JavaScript", () => {
   test("a filter panel opens from the keyboard and Escape closes it and returns focus", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The row of filter buttons is the desktop layout.");
+    test.skip(layoutOf(testInfo) !== "desktop", "The row of filter buttons is the desktop layout.");
     const block = await open(page);
     const type = block.getByRole("button", { name: /^Type/ });
     await type.focus();
@@ -62,7 +71,7 @@ test.describe("with JavaScript", () => {
   });
 
   test("choosing two filters updates the count and the address, and the page is clean with a panel open", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The row of filter buttons is the desktop layout.");
+    test.skip(layoutOf(testInfo) !== "desktop", "The row of filter buttons is the desktop layout.");
     const block = await open(page);
     await block.getByRole("button", { name: /^Type/ }).click();
     await block.getByRole("checkbox", { name: /^Jugs/ }).check();
@@ -115,7 +124,7 @@ test.describe("with JavaScript", () => {
   });
 
   test("on a phone one Filter button opens every group, and Show N pieces closes it", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "The single Filter button is the phone layout.");
+    test.skip(layoutOf(testInfo) !== "mobile", "The single Filter button is the phone layout.");
     const block = await open(page);
     const filter = block.getByRole("button", { name: /^Filter/ });
     await filter.click();
@@ -262,7 +271,7 @@ async function markSecondImages(page: Page, requests: string[]) {
 
 test.describe("photo views", () => {
   test("a card's second photo is not requested until the card is hovered", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "Hover is the desktop behaviour.");
+    test.skip(layoutOf(testInfo) !== "desktop", "Hover is the desktop behaviour.");
     expect(manyPhotos.length).toBe(4);
     const requests: string[] = [];
     await markSecondImages(page, requests);
@@ -284,7 +293,7 @@ test.describe("photo views", () => {
   });
 
   test("a card's second photo shows, and is requested, when its link has keyboard focus", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "Keyboard focus on the cards is checked once.");
+    test.skip(layoutOf(testInfo) !== "desktop", "Keyboard focus on the cards is checked once.");
     const requests: string[] = [];
     await markSecondImages(page, requests);
     await page.goto("/blocks", { waitUntil: "networkidle" });
@@ -301,7 +310,7 @@ test.describe("photo views", () => {
   });
 
   test("on a touch screen no card's second photo is requested", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Touch is the phone behaviour.");
+    test.skip(layoutOf(testInfo) !== "mobile", "Touch is the phone behaviour.");
     const requests: string[] = [];
     await markSecondImages(page, requests);
     await page.goto("/blocks", { waitUntil: "networkidle" });
@@ -323,7 +332,7 @@ test.describe("photo views", () => {
   });
 
   test("swiping the photos moves the pressed thumbnail, and a thumbnail press moves the photos", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile", "Swiping is the phone behaviour.");
+    test.skip(layoutOf(testInfo) !== "mobile", "Swiping is the phone behaviour.");
     await page.goto(manyRoute, { waitUntil: "networkidle" });
     const strip = page.locator(".hl-strip");
     const thumbs = page.getByRole("button", { name: /^Photo \d of 4: / });
@@ -331,6 +340,8 @@ test.describe("photo views", () => {
     await expect(thumbs.nth(0)).toHaveAttribute("aria-pressed", "true");
     // Only the first full photo is drawn until the others come into view.
     await expect(strip.locator("img")).toHaveCount(1);
+    // Scroll padding would let a photo wider than the padded frame rest off its centre.
+    await expect(strip).toHaveCSS("scroll-padding-left", "auto");
     const box = await strip.boundingBox();
     expect(box).not.toBeNull();
     const cdp = await page.context().newCDPSession(page);
@@ -425,14 +436,14 @@ test.describe("without JavaScript", () => {
     const block = page.locator(BLOCK);
     await expect(block.locator("[data-card]")).toHaveCount(total);
     await expect(block.locator("[data-card]:visible")).toHaveCount(total);
-    await expect(block.getByRole("link", { name: catalogWords.askRoute("piece") })).toHaveAttribute("href", "/contact");
+    await expect(block.getByRole("link", { name: catalogWords.askRoute("piece") })).toHaveAttribute("href", CONTACT_PATH);
     // Playwright's text matching skips <noscript>, so the words are looked for in the page itself.
     expect(await page.content()).toContain(catalogWords.noScript);
   });
 
   test("a piece's page shows its default itemized price and the contact link", async ({ page }) => {
     await page.goto(pricedItemRoute, { waitUntil: "load" });
-    await expect(page.locator('noscript a[href="/contact"]')).toBeVisible();
+    await expect(page.locator(`noscript a[href="${CONTACT_PATH}"]`)).toBeVisible();
     const html = await page.content();
     expect(html).toContain(catalogWords.quote.noScript);
     // Playwright's text matching skips <noscript>, so the box is read from the page's own markup.

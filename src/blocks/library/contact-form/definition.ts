@@ -8,16 +8,18 @@ export const contactFormDefinition = defineBlock({
   fields: {
     heading: { kind: "text", label: "Booking heading", max: 60 },
     body: { kind: "text", label: "Booking text", max: 400 },
-    buttonLabel: { kind: "text", label: "Booking button label", max: 40 },
+    buttonLabel: { kind: "text", label: "Booking button label", word: "Button", max: 40 },
     unsetNote: {
       kind: "text",
       label: "Note shown while no booking link is set",
       max: 120,
+      editInPlace: false,
       help: "Visitors see this instead of a working button until the site's booking link is set up.",
     },
   },
   variants: [{ name: "default", description: "The booking column on the left, the form on the right (stacked on phones)." }],
   placement: { position: "any", maxPerPage: 1, rhythm: "compact", joinsHero: true },
+  notInPicker: "It needs the contact form set up with Huston Logic.",
   motion: { entrance: "none", reason: "People type here, so the form stays still and is usable the moment it appears." },
   fixedAnchor: "book",
   example: {

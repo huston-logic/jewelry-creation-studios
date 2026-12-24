@@ -1,9 +1,12 @@
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import { catalogWords } from "@/content/catalog";
 import type { CatalogView } from "@/blocks/types";
 import { Text } from "@/components/ui/Text";
 import { bookingTerms, refundLine } from "@/content/terms";
 import { formatWholeRange, itemizedPrice } from "@/catalog/final-price";
 import { offeredChoices } from "@/catalog/price";
+import { itemKey } from "@/edit-mode/doc-keys";
+import { docMark } from "@/edit-mode/markers";
 import { CatalogDraftTag } from "./CatalogCard";
 import { cardPrice, factsOf, materialsRangeOf, priceItemOf, pricingFor, type ItemView } from "./catalog-data";
 import { ItemizedPrice } from "./ItemizedPrice";
@@ -43,7 +46,7 @@ export function CatalogItemView({
   const final = itemizedPrice(priceItemOf(view), pricing, { options: defaults }, view.slug);
   const itemized = final.ok ? final.result : null;
   return (
-    <article className="hl-item relative overflow-x-clip pb-16 pt-10 md:pb-24 md:pt-14">
+    <article className="hl-item relative overflow-x-clip pb-16 pt-10 md:pb-24 md:pt-14" {...docMark(itemKey("catalog", view.slug))}>
       <Glow variant="green" className="hl-glow-hero" />
       <ViewItemTracker slug={view.slug} name={view.name} />
       <Container className="relative z-10">
@@ -144,7 +147,7 @@ export function CatalogItemView({
                     {catalogWords.quote.noScript}
                   </p>
                   <div className="mt-2">
-                    <TextLink href="/contact">
+                    <TextLink href={CONTACT_PATH}>
                       {catalogWords.contactRoute}
                     </TextLink>
                   </div>

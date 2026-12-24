@@ -17,7 +17,7 @@ what enforces it. `npm run check:process` fails if a rule has no "Why" or this f
 - **What:** The home page and one inner page are mocked up and approved by link in the planning chat before any build starts. A build starts only when `incoming/` holds the approved design reference and the copy deck.
 - **Why:** Feedback comes in minutes, not hours.
 - **Decided:** Grant, 2026-11-24
-- **Enforced by:** Convention (no automatic check): a build plan's first step is to check that `incoming/` holds both files.
+- **Enforced by:** Convention (no automatic check): a build plan's first step is to check that `incoming/` holds both files (and the search brief, rule 19).
 
 ### 2. A new site is one sprint
 
@@ -98,7 +98,7 @@ what enforces it. `npm run check:process` fails if a rule has no "Why" or this f
 
 ### 13. Hosting
 
-- **What:** Huston Logic hosts every client site in its own Cloudflare account, from a repo in the `huston-logic` GitHub org. The client's domain registration and mailboxes stay in the client's name, and their data stays theirs: the client keeps only the registrar and email logins. The domain's nameservers point at a zone in Huston Logic's Cloudflare account; Resend, Turnstile and uptime monitoring are Huston Logic's accounts too. On request Huston Logic offboards the client: code and hosting move to the client's own GitHub and Cloudflare, and Huston Logic's liability ends at handover. The steps are in `docs/OFFBOARDING.md` (not yet rehearsed). The hosting fee is a business fact and lives in the master doc, not here.
+- **What:** Huston Logic hosts every client site in its own Cloudflare account, from a repo in the `huston-logic` GitHub org. The client's domain registration and mailboxes stay in the client's name, and their data stays theirs: the client keeps only the registrar and email logins. The domain's nameservers point at a zone in Huston Logic's Cloudflare account; Resend, Turnstile and uptime monitoring are Huston Logic's accounts too. On request Huston Logic offboards the client: code and hosting move to the client's own GitHub and Cloudflare, and Huston Logic's liability ends at handover. The steps are in `docs/OFFBOARDING.md` (not yet rehearsed). At handoff the owner gets a site guide built from the site's own settings (`npm run handoff:guide`, `docs/EDITING.md` "The handoff guide"; it is marked DRAFT until its facts in `src/content/handoff.json` are filled in). The hosting fee is a business fact and lives in the master doc, not here.
 - **Why:** Owners want it handled for them. Hosting costs Huston Logic about $25 a month in total (Cloudflare Workers Paid $5, Resend Pro $20) whatever the number of clients. One Cloudflare account also fits Cloudflare's rule that a GitHub account points to only one Cloudflare account.
 - **Decided:** Grant, 2026-11-24
 - **Enforced by:** `docs/LAUNCH-CHECKLIST.md` section A and `docs/pipeline/client-onboarding-checklist.md` (convention, no automatic check).
@@ -137,6 +137,20 @@ what enforces it. `npm run check:process` fails if a rule has no "Why" or this f
 - **Why:** `npm run check` does not run the accessibility suite or Lighthouse, and CI runs on a slower machine than this Mac. In December 2026, `lighthouse` failed on `main` for two pages sitting just under the bar, and `a11y` failed on a PR whose suite had outgrown its 5 minute cap, while `npm run check` passed locally for both.
 - **Decided:** Grant, 2026-12-02
 - **Enforced by:** The "Protect main" ruleset's required checks (a PR cannot merge until they pass); the run's summary (convention).
+
+### 19. The search brief gates every site build
+
+- **What:** A site build starts only when `incoming/` holds the search brief as well as the design reference and copy deck from rule 1. The search brief has each page's main search phrase, the customer questions to answer, the business facts sheet, and the "During the build" rows (B1 to B10) from the Drive doc "10 Huston Logic: SEO and AI SEO Process". If it is missing, stop and say so; do not write one yourself. The PR description lists every row with its result.
+- **Why:** Claude runs the SEO checklist at every checkpoint (master doc, Decisions, 2026-11-27), and Claude Code cannot read Drive.
+- **Decided:** Grant, 2026-11-27
+- **Enforced by:** Convention (no automatic check): the build plan's first step checks that `incoming/` holds all three files.
+
+### 20. Every PR description carries an Owner note
+
+- **What:** Every pull request description has a line `Owner note: <one plain sentence>` saying what the site owner would see or understand changed ("Your menu now has a Services link."). It is one line, plain words, no markdown, links or code, under 160 characters. A PR that changes nothing the owner would notice (docs, tooling, tests, upkeep) says `Owner note: none`. The pull request template (`.github/pull_request_template.md`) has the line.
+- **Why:** The monthly note lists what Huston Logic did for the owner (`plainWords` in `scripts/owner-note/sources.mjs`). Without the line it falls back to the PR title, which reads as developer shorthand and can mislead.
+- **Decided:** Grant, 2026-12-14
+- **Enforced by:** The pull request template (the line is there to fill in); `scripts/owner-note/sources.mjs` trims the line, drops markdown and treats `none` as upkeep (tests in `scripts/owner-note-sources.test.mjs`); otherwise convention.
 
 ## What still stops for Grant
 

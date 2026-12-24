@@ -213,7 +213,7 @@ test("the new field kinds are described in plain words with their limits", () =>
 
 test("the catalog has a Collections section: every kind with fields, limits, sort and an example", () => {
   const catalog = buildCatalog([hero]);
-  assert.deepEqual(catalog.collections.map((c) => c.kind), ["posts", "videos", "episodes", "testimonials", "team", "catalog"]);
+  assert.deepEqual(catalog.collections.map((c) => c.kind), ["posts", "videos", "episodes", "testimonials", "team", "catalog", "events"]);
   const posts = catalog.collections[0];
   assert.match(posts.sort, /Newest date first/);
   assert.equal(posts.fields.find((f) => f.name === "body").kind, "body");
@@ -230,7 +230,7 @@ test("the catalog has a Collections section: every kind with fields, limits, sor
 test("the catalog has a Settings section: business, brand (roles, contrast, fonts) and notice", () => {
   const catalog = buildCatalog([hero]);
   const { business, brand, notice } = catalog.settings;
-  assert.deepEqual(business.fields.map((f) => f.name), ["name", "phone", "email", "address", "hours", "hoursNote", "social"]);
+  assert.deepEqual(business.fields.map((f) => f.name), ["name", "phone", "email", "address", "hours", "specialHours", "hoursNote", "social"]);
   assert.deepEqual(brand.colorRoles.map((r) => r.role), ["brand", "accent", "neutrals"]);
   assert.deepEqual(brand.colorRoles[0].tokens, ["green", "greenDeep", "greenEdge", "tint", "glow", "mint"]);
   assert.deepEqual(Object.keys(brand.fonts), ["display", "body", "accent"]);

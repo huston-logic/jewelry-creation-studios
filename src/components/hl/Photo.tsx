@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ImageFocus, ImageShape } from "@/blocks/schema";
+import type { FieldMark } from "@/edit-mode/markers";
 
 // One lookup per axis, written out in full so Tailwind sees every class.
 const ASPECT: Record<ImageShape, string> = {
@@ -26,12 +27,16 @@ type PhotoProps = {
   className?: string;
   /** True for a photo that is the page's largest first-screen element (a post's lead photo): it loads at once, first. */
   lead?: boolean;
+  /** Edit mode mark for the image field; it sits on the box, and the editor finds the `img` inside. */
+  mark?: FieldMark;
 };
 
 /** A photo cropped to its slot's shape (never stretched). The box holds its space before the file arrives, so nothing shifts. */
-export function Photo({ image, shape, sizes, className = "", lead = false }: PhotoProps) {
+export function Photo({ image, shape, sizes, className = "", lead = false, mark }: PhotoProps) {
+  // How wide the photo gets on each screen, for the editor only: it says when a new one is too small. A build without marks has none.
+  const reach = mark?.["data-hl-f"] ? { "data-hl-sizes": sizes } : {};
   return (
-    <div className={`relative w-full overflow-hidden rounded-card bg-tint ${ASPECT[shape]} ${className}`}>
+    <div className={`relative w-full overflow-hidden rounded-card bg-tint ${ASPECT[shape]} ${className}`} {...mark} {...reach}>
       <Image
         src={image.src}
         alt={image.alt}

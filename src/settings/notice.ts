@@ -1,5 +1,5 @@
 import type { Fields } from "../blocks/schema.ts";
-import type { Context } from "../blocks/validate.ts";
+import { vagueLinkProblem, type Context } from "../blocks/validate.ts";
 import { checkFields, isDate, isRecord } from "./check.ts";
 
 export type NoticeData = {
@@ -11,12 +11,14 @@ export type NoticeData = {
 };
 
 const WHERE = "notice.json";
+/** The most letters an announcement takes. */
+export const NOTICE_MAX = 120;
 
 /** The plain names of the notice fields, shared by the validator's messages and the editor's change list. */
 export const NOTICE_LABELS = { text: "Notice text", link: "Notice link", linkText: "Link text", linkHref: "Link", endsOn: "Last day it shows" } as const;
 
 const FIELDS: Fields = {
-  text: { kind: "text", label: NOTICE_LABELS.text, max: 120, min: 0 },
+  text: { kind: "text", label: NOTICE_LABELS.text, max: NOTICE_MAX, min: 0 },
   link: {
     kind: "object",
     label: NOTICE_LABELS.link,
@@ -39,6 +41,11 @@ export function validateNotice(data: unknown, ctx: Context): string[] {
   const known: Record<string, unknown> = {};
   for (const key of ["text", "link"]) if (rest[key] !== undefined) known[key] = rest[key];
   out.push(...checkFields(FIELDS, known, WHERE, ctx));
+  const link = data["link"];
+  if (isRecord(link) && typeof link["label"] === "string") {
+    const vague = vagueLinkProblem(link["label"], "the notice link text");
+    if (vague) out.push(`${WHERE}: ${vague}`);
+  }
   if (endsOn === undefined) out.push(`${WHERE}: "endsOn" is required (a date like 2026-12-26, or null for no end date).`);
   else if (endsOn !== null && !isDate(endsOn)) out.push(`${WHERE}: "endsOn" is ${JSON.stringify(endsOn)}; write a real date as YYYY-MM-DD, like 2026-12-26, or null.`);
   if (typeof data["text"] === "string" && data["text"].trim() === "" && data["link"] !== undefined) {

@@ -54,6 +54,14 @@ export const siteConfig = {
     // CLIENT: replace. null means not chosen yet: check:placeholders fails, the contact page shows a placeholder, and the
     // contact Worker refuses to send (502) because the automatic reply needs a booking link.
     schedulerUrl: "https://jewelrycreationstudios.com/book" as string | null,
+    /**
+     * The address of the contact page: one segment, lowercase words joined by hyphens. Owner-only (the site editor never
+     * changes this file). The thanks page is always `<pagePath>/thanks`, the page file is `src/content/pages/<name>.json`,
+     * and `bookingFallbackPath` must start with `<pagePath>#`. On a live site, changing it needs a `public/_redirects`
+     * line from the old address. After a change run `npm run sync:config`: it writes `src/blocks/contact-path.generated.ts`,
+     * the small module code reads the address from (so the browser never loads this whole file).
+     */
+    pagePath: "/contact",
     bookingFallbackPath: "/contact#book",
     /**
      * Colors the automatic reply email uses inline (an email cannot read the site's CSS). Wiring, not brand: they keep
@@ -128,6 +136,12 @@ export const siteConfig = {
     /** The account's workers.dev subdomain, used to compute preview links. */
     workersSubdomain: null as string | null,
     dailyChangeLimit: 10,
+    /**
+     * A small footer link "Site owner? Sign in" to /owner (docs/superpowers/specs/2026-12-13-edit-mode-build-9-design.md, S1).
+     * Off by default. It shows only when `enabled` above is true and the build is the production build, so it is never a dead
+     * link; a production build with it off is unchanged.
+     */
+    signInLink: false as boolean,
     /** Colors of the owner page (/owner), which the Worker draws itself and so cannot read the site's CSS. Wiring, like contact.emailColors. */
     pageColors: {
       white: "#ffffff",
@@ -143,6 +157,70 @@ export const siteConfig = {
     },
     /** A whole number written as a string, unique in the Cloudflare account (docs/HOSTING.md). 1003 is the template's own. */
     rateLimitId: "2003",
+    /**
+     * Edit mode (docs/superpowers/specs/2026-12-10-edit-mode-build-1-design.md): the signed-in owner taps text or a photo on
+     * their own site and publishes with one button, through the same checks as a chat change. Off on this site; it needs
+     * `enabled` above, and photos need `uploads` below. With it off, a production build carries nothing for it.
+     */
+    editMode: {
+      enabled: false as boolean,
+      /**
+       * Catalog editing (docs/superpowers/specs/2026-12-20-catalog-editing-design.md): the owner taps a piece, changes its words,
+       * photos and filters, hides it, and adds a new piece as a draft. Off by default; it needs Edit mode
+       * above and a site with a catalog. With it off, no catalog target or route exists and every page is unchanged.
+       */
+      catalog: { enabled: false as boolean },
+      /**
+       * Reviews (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 7.7): the owner may add a customer's review
+       * (a testimonial) after ticking a box that says the words are real and may be used. Off by default: a new review is then
+       * a request to Huston Logic. It needs Edit mode above. The ask box, suggestions and plans never add or
+       * rewrite a review, on or off. The owner's own AI app (the editor's MCP tools) acts for the owner and is not covered here.
+       */
+      reviews: false as boolean,
+      /**
+       * The site asks (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 8.2): a question with a one-tap answer on the
+       * owner home and in Edit mode, such as "Thursday is Thanksgiving. Are you closed?". Made by rules, never AI; no email is sent.
+       * Off on this site, and it does nothing while the editor is off. `country` picks the list of holidays
+       * (src/nudges/holidays.ts).
+       */
+      nudges: { enabled: false as boolean, country: "US" as string },
+      /**
+       * The ask box (docs/superpowers/specs/2026-12-10-edit-mode-build-2-design.md): the owner types what they want and an AI
+       * called by the Worker turns it into edits of the same fields. Off by default; it needs Edit mode and the Worker secret
+       * ANTHROPIC_API_KEY. `model` is "claude-haiku-5-5" or "claude-sonnet-5-5"; credits are asks (1 to 1,000), daily at most monthly.
+       */
+      ai: {
+        enabled: false as boolean,
+        model: "claude-haiku-5-5" as "claude-haiku-5-5" | "claude-sonnet-5-5",
+        /** Writes a medium ask's plan after the owner says Build (build 9). */
+        planModel: "claude-sonnet-5-5" as "claude-haiku-5-5" | "claude-sonnet-5-5",
+        monthlyCredits: 100,
+        dailyCredits: 30,
+        /**
+         * Big builds (docs/superpowers/specs/2026-12-13-edit-mode-big-asks-design.md): a big ask can be built as a preview the owner
+         * accepts or drops. `perMonth` is 0 to 10 (0 is off); above 0 it needs the ask box on. `selfServe` stays false until
+         * Huston Logic has reviewed the first ten builds. Without a build runner wired into the Worker the routes answer 404.
+         */
+        bigAsks: { perMonth: 0, selfServe: false },
+      },
+      /**
+       * Try-it mode (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md): a visitor with no account opens any
+       * page with `?try-it` and tries the editor; nothing is saved and nothing can publish. It needs neither the editor nor
+       * Edit mode above. `enabled` is the live site, `previews` the branch previews. The demo ask box (`ai`) runs on the
+       * live site only, needs the Worker secret TRY_IT_ANTHROPIC_API_KEY, and is capped per day for the site (1 to 1,000)
+       * and per visitor (1 to 20).
+       */
+      tryIt: {
+        enabled: false as boolean,
+        previews: false as boolean,
+        ai: {
+          enabled: false as boolean,
+          model: "claude-haiku-5-5" as "claude-haiku-5-5" | "claude-sonnet-5-5",
+          dailyAsks: 50,
+          visitorAsks: 5,
+        },
+      },
+    },
     /** KV namespace ids (32 hex characters): OAuth tokens, and drafts with change times. */
     kv: { oauth: null as string | null, editor: null as string | null },
     /** Pull request checks that never count when judging whether a change is stuck. */
@@ -190,6 +268,39 @@ export const siteConfig = {
    * file: no chat tool can turn it on. It changes nothing in wrangler.jsonc.
    */
   giftCardRedemption: true as boolean,
+  /**
+   * Things that end on a date come off the live site on their own (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 6.4):
+   * the announcement, days off and different hours, events. false (the default): they come down at the next publish. true: a 15-minute
+   * timer asks Cloudflare for a new build when one has ended. It needs the business's own `timeZone` above and the optional Worker secret
+   * REBUILD_HOOK_URL (docs/SECRETS.md); without the secret nothing changes. Owner-only file. After a change run `npm run sync:config`.
+   * Keep it false: the timer is not wired on this site (docs/SITE-DIFFERENCES.md, "Settings: everything new is off").
+   */
+  timed: { rebuild: false as boolean },
+  /**
+   * A site whose brand does not fit src/content/brand.json (its colors are not the template's 13 roles, its font is not
+   * curated, its logo is a drawn mark; docs/TEMPLATE.md, "A fixed brand"). false (the default) means the palette
+   * (src/app/palette.css) and the fonts (src/lib/fonts.ts) are generated from brand.json. true means they are the site's own
+   * hand-written code: `npm run sync:config` stops writing and comparing them (it still requires both, and every --hl-* color
+   * in the palette), the site editor refuses every brand change (colors, fonts, logo) and the change scope makes brand.json,
+   * palette.css and fonts.ts owner files. Owner-only file: no chat tool can turn it on.
+   */
+  fixedBrand: true as boolean,
+  /**
+   * A site whose menu is code, not page data (it lists its pages in src/content/nav.ts, or draws its own header, instead
+   * of reading each page file's `menu` entry; docs/TEMPLATE.md, "G. A fixed menu"). false (the default) means each page's
+   * `menu` entry in its JSON file is the menu and the site editor may change a page's menu name and put a new page in it.
+   * true means the site editor refuses every menu change (a page's `/menu/...`, a new page's menu entry) with one plain
+   * message and the Edit mode sheet offers none. Owner-only file: no chat tool can turn it on.
+   */
+  fixedMenu: false as boolean,
+  /**
+   * The optional motion layer (AGENTS.md "Motion rules"; docs/TEMPLATE.md, "H. Motion options"). All three are off, and a build
+   * with one off is byte-for-byte the page it was without it (no attributes, classes or script). `heroEntrance`: the first
+   * block's eyebrow, heading, intro and action rise in on load, a short stagger. `arrive`: parts inside blocks (headings,
+   * list items) fade or rise in the first time they show. `press`: cards lift on hover and focus, buttons press on tap.
+   * Reduced motion and no JavaScript show everything at rest. Owner-only file: no chat tool can change it.
+   */
+  motion: { heroEntrance: false, arrive: false, press: false } as { heroEntrance: boolean; arrive: boolean; press: boolean },
   /** Published price text. Empty means none is published (not a launch blocker). */
   prices: { website: "" },
   /** Extra origins appended to the CSP in public/_headers. */
@@ -212,5 +323,15 @@ export const siteConfig = {
     googleAds: { id: null as string | null, leadLabel: null as string | null, purchaseLabel: null as string | null },
     /** Meta Pixel ID (15 to 17 digits). */
     metaPixelId: null as string | null,
+  },
+  /**
+   * Where the monthly note reads its totals (docs/TRACKING.md, "Reports for the monthly note"). Owner-only; both null means the
+   * note leaves those sections out. `ga4PropertyId` is the GA4 property's number (digits only, not the "G-" measurement ID);
+   * `searchConsoleSite` is "sc-domain:example.com" or an https address ending in "/". The service account must be added as a
+   * viewer of each. No secret lives here.
+   */
+  reports: {
+    ga4PropertyId: null as string | null,
+    searchConsoleSite: null as string | null,
   },
 } as const;

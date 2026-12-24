@@ -6,20 +6,21 @@ export const stepColumnsDefinition = defineBlock({
   description: "Two to four numbered steps side by side on a quiet band, under a heading, with a short line beside it if wanted.",
   source: "site",
   fields: {
-    eyebrow: { kind: "text", label: "Small line above the heading", max: 40, required: false },
-    heading: { kind: "text", label: "Heading", max: 70 },
-    aside: { kind: "text", label: "Line beside the heading", max: 120, required: false },
+    eyebrow: { kind: "text", label: "The small line above the headline", max: 40, required: false },
+    heading: { kind: "text", label: "The headline", max: 70 },
+    aside: { kind: "text", label: "The line beside the headline", max: 120, required: false },
     steps: {
       kind: "list",
-      label: "Steps",
+      label: "The steps",
+      itemWord: "Step",
       min: 2,
       max: 4,
       of: {
         kind: "object",
-        label: "Step",
+        label: "One step",
         fields: {
-          lead: { kind: "text", label: "Opening words", max: 80 },
-          body: { kind: "text", label: "Text", max: 280 },
+          lead: { kind: "text", label: "The first words of the step", max: 80 },
+          body: { kind: "text", label: "The words that explain it", max: 280 },
         },
       },
     },

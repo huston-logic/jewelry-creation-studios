@@ -126,15 +126,13 @@ test("a long post ends its change list with the preview line, and a short one do
   assert.ok(proposed.text.includes("Words that go on. ".repeat(100).trim()), "the whole body is shown, never cut");
 });
 
-test("a post's change list names a long body's old and new parts in full", async () => {
+test("a post's change list names only the part of the body that changed, as it was and as it is now", async () => {
   const t = site();
   const ai = aiApp(t);
   await publishAndMerge(t, ai, proposalId(await propose(ai, "Draft a post", [addItem("posts", "new-inspection-service", post())])));
   const proposed = await propose(ai, "Fix a sentence", [{ op: "set", item: "posts/new-inspection-service", pointer: "/body/1/text", value: "We look at the roof and the walls." }]);
-  assert.match(proposed.text, /Post, was:/);
-  assert.match(proposed.text, /Post, now:/);
-  assert.ok(proposed.text.includes('Part 2 (paragraph): "We look at the roof, the walls and the foundation, and we write down what we find."'));
-  assert.ok(proposed.text.includes('Part 2 (paragraph): "We look at the roof and the walls."'));
+  assert.ok(proposed.text.includes('  Post:\n    Part 2 (paragraph), was: "We look at the roof, the walls and the foundation, and we write down what we find."\n    Part 2 (paragraph), now: "We look at the roof and the walls."'), proposed.text);
+  assert.doesNotMatch(proposed.text, /Part [134]/);
 });
 
 test("a draft post cannot be saved with a status the editor does not allow, or a slug that is taken", async () => {
@@ -330,6 +328,22 @@ test('5. "Add our Instagram link."', async () => {
   });
   assert.equal(wrong.isError, true);
   assert.match(wrong.text, /business\.json/);
+});
+
+test('5. "Add our Google listing and say customers can visit."', async () => {
+  const t = site();
+  const ai = aiApp(t);
+  const listing = "https://www.google.com/maps/place/example-co";
+  const proposed = await propose(ai, "Add listing", [setOn("business", "/listings", [listing]), setOn("business", "/staffedLocation", true)]);
+  assert.match(proposed.text, /Listing links/);
+  assert.match(proposed.text, /Staffed location:\s+was: \(nothing\)\s+now: true/);
+  const files = await publishAndMerge(t, ai, proposalId(proposed));
+  const committed = JSON.parse(files["src/content/business.json"]) as { listings: string[]; staffedLocation: boolean };
+  assert.deepEqual(committed.listings, [listing]);
+  assert.equal(committed.staffedLocation, true);
+  const wrong = await ai("propose_change", { summary: "x", operations: [setOn("business", "/listings", ["http://example.com/a"])] });
+  assert.equal(wrong.isError, true);
+  assert.match(wrong.text, /https:\/\//);
 });
 
 // ---- 6. the logo and the brand color ----

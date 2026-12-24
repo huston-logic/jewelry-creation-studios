@@ -17,7 +17,7 @@ Permanent architecture, security and content rules are in [`AGENTS.md`](./AGENTS
 | `/privacy` | Privacy policy (draft, needs review) |
 | `404` | Not found |
 
-Each page is one JSON file in `src/content/pages/` (`home.json` is `/`, `services.json` is `/services`). It holds the title, description and blocks. To take a page down, set its `status` to `"archived"`; the file stays. See [docs/BLOCKS.md](docs/BLOCKS.md) for the blocks, [docs/EDITING-LANES.md](docs/EDITING-LANES.md) for what a client can change, and [docs/CONVERT-TO-BLOCKS.md](docs/CONVERT-TO-BLOCKS.md) for an older site.
+Each page is one JSON file in `src/content/pages/` (`home.json` is `/`, `services.json` is `/services`, `services--residential.json` is `/services/residential`). It holds the title, description and blocks. To take a page down, set its `status` to `"archived"`; the file stays. See [docs/BLOCKS.md](docs/BLOCKS.md) for the blocks, [docs/EDITING-LANES.md](docs/EDITING-LANES.md) for what a client can change, and [docs/CONVERT-TO-BLOCKS.md](docs/CONVERT-TO-BLOCKS.md) for an older site.
 
 ## Develop
 
@@ -43,6 +43,8 @@ npm run check:content # page files and blocks: links, limits, plain text, alt te
 npm run check:design  # block styles use the design tokens only; motion rules
 npm run blocks:catalog  # regenerates docs/BLOCKS.md, docs/blocks.json and the section list in docs/EDITING-LANES.md
 npm run check         # check:fast, then build (the full check)
+npm run check:search -- example.com  # launch checklist D1 to D4 on a live site (robots.txt, sitemap, canonical tags, Organization data)
+npm run handoff:guide             # the owner's handoff guide: out-handoff/guide.html and guide.pdf (-- --shots photographs the try-it editor first; docs/EDITING.md, "The handoff guide")
 ```
 
 `npm run compare:screens` compares a before and after screenshot pixel by pixel, used when an older site is converted to blocks (see [docs/CONVERT-TO-BLOCKS.md](docs/CONVERT-TO-BLOCKS.md)).
@@ -132,6 +134,8 @@ Anything only [[OWNER_NAME]] can supply is written as `[[double brackets]]` in `
 npm run check:placeholders   # lists every unresolved item, exits 1 while any remain
 npm run build:launch         # runs the gate, then builds
 ```
+
+Content for a feature that is off in `site.config.ts` is skipped and listed as skipped, with the reason: booking content while `booking` is `null`, gift card content while `payments` is `null` (the list is `FEATURE_CONTENT` in `scripts/check-placeholders.mjs`). Turn the feature on and its placeholders count again. Only a `[[...]]` inside a string counts, so a JSON value such as `[["09:00", "17:00"]]` is not a placeholder.
 
 The gate also fails while any flag in `decisionsConfirmed` (`src/content/site.ts`) is `false`: publish the Review price, line-art style. Set each to `true` once [[OWNER_NAME]] has confirmed the choice.
 
@@ -376,6 +380,7 @@ The full launch checklist, with an owner and a proof for every item, is [docs/LA
 - [ ] Domain, DNS and business email working; `NEXT_PUBLIC_SITE_URL` set to the final domain
 - [ ] `email`, `schedulerUrl`, `turnstileSiteKey` set in `site.config.ts`; `src/content/business.json` and `brand.json` hold no placeholder
 - [ ] `npm run check:placeholders` passes (photos, screenshots, titles, location, background wording, musician line, certifications, privacy date)
+- [ ] The build command Cloudflare really runs (Workers & Pages, the Worker, Settings, Builds, Build configuration; `npm run build` or `npm run build:launch`) has been read, and that exact command passes locally, before anyone says a deploy is safe
 - [ ] Contact form tested end to end on desktop and phone on the live domain: the notification email to the site address, the automatic reply (SPF, DKIM and DMARC all PASS in "Show original"), the Sheet row or Pipeline app lead; then delete the test row
 - [ ] Scheduler wired and its CSP origin added
 - [ ] Old-site URLs added to `public/_redirects` and checked with `scripts/check-redirects.mjs` (see "Redirects from the old site")

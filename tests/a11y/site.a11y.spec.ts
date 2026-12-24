@@ -1,7 +1,8 @@
-import { readdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { CONTACT_PATH } from "../../src/blocks/schema";
+import { builtRoutes } from "../../src/lib/built-routes";
 import { auditRoutes, indexableRoutes, noindexRoutes, showcaseItemRoutes } from "../../src/lib/routes";
 import { KNOWN_ISSUES } from "./known-issues";
 
@@ -11,7 +12,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 
 const NOT_FOUND_PATH = "/this-page-does-not-exist";
 // Rendered differently in the browser (PartnerAwareHeading), so it is scanned as its own page.
-const PARTNER_VARIANT = "/contact?topic=partner";
+const PARTNER_VARIANT = `${CONTACT_PATH}?topic=partner`;
 
 const pages = [...auditRoutes, ...noindexRoutes, PARTNER_VARIANT, NOT_FOUND_PATH];
 
@@ -27,10 +28,17 @@ async function scrollToBottom(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       }),
   );
+}
+
+// The top-of-page scan must see the page at its top: smooth or restored scrolling could still be moving when axe runs and
+// leave the sticky header over a different section. Scroll with no animation, then wait until the page is really at 0.
+async function scrollToTop(page: Page) {
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForFunction(() => window.scrollY === 0);
 }
 
 // The ONLY rule skipped anywhere in this suite, and only in the scrolled pass (never at the top of the page).
@@ -46,6 +54,7 @@ function skipsTargetSizeWhenScrolled(path: string, projectName: string): boolean
 
 async function scan(page: Page, { scrolled = false, skipTargetSize = false } = {}) {
   if (scrolled) await scrollToBottom(page);
+  else await scrollToTop(page);
   const builder = new AxeBuilder({ page }).withTags(TAGS);
   if (scrolled && skipTargetSize) builder.disableRules(["target-size"]);
   const results = await builder.analyze();
@@ -137,24 +146,10 @@ test("known issues are still needed", async ({ page }, testInfo) => {
 test("every built page is in src/lib/routes.ts", async ({}, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Checked once, at desktop width.");
   const outDir = join(process.cwd(), "out");
-  const found: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "_next") continue;
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".html")) found.push(full);
-    }
-  };
-  walk(outDir);
-  const builtRoutes = found
-    .map((file) => relative(outDir, file).split(sep).join("/"))
-    .filter((file) => file !== "404.html" && file !== "_not-found.html")
-    .map((file) => "/" + file.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, ""))
-    .map((route) => (route === "/" ? route : route.replace(/\/$/, "")));
+  const built = builtRoutes(outDir);
   const listed = [...indexableRoutes, ...noindexRoutes, ...showcaseItemRoutes];
   expect(
-    builtRoutes.filter((route) => !listed.includes(route)).sort(),
+    built.filter((route) => !listed.includes(route)).sort(),
     "These built pages are not in src/lib/routes.ts, so they would never be scanned. Add them there.",
   ).toEqual([]);
 });
