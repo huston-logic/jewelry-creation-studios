@@ -8,6 +8,7 @@ import notice from "../content/notice.json" with { type: "json" };
 import catalog from "../content/catalog.json" with { type: "json" };
 import giftCardsFile from "../content/gift-cards.json" with { type: "json" };
 import bookingFile from "../content/booking.json" with { type: "json" };
+import voice from "../content/voice.json" with { type: "json" };
 import bookingForm from "../content/forms/booking.json" with { type: "json" };
 import quote from "../content/forms/quote.json" with { type: "json" };
 import type { ItemFile } from "./schema.ts";
@@ -38,8 +39,8 @@ const postIndex: AnyBlockDefinition = { ...base, type: "post-index", placement: 
 const registry = [base, postIndex];
 
 const page = (path: string, extra: unknown[] = [], status = "live") => ({
-  file: path === "/" ? "home.json" : `${path.slice(1)}.json`,
-  data: { path, title: "t", description: "d", status, blocks: [{ type: "first", content: { heading: "x" } }, ...extra] },
+  file: path === "/" ? "home.json" : `${path.slice(1).replace("/", "--")}.json`,
+  data: { path, title: `Page ${path}`, description: `About ${path}`, status, blocks: [{ type: "first", content: { heading: "x" } }, ...extra] },
 });
 const index = { type: "post-index", content: { heading: "x" } };
 const post = (data: Record<string, unknown> = {}): ItemFile => ({
@@ -47,7 +48,7 @@ const post = (data: Record<string, unknown> = {}): ItemFile => ({
   slug: "hello",
   data: { status: "live", title: "T", description: "D", date: "2026-03-27", body: [{ type: "paragraph", text: "Hi" }], ...data },
 });
-const site = (over: Partial<SiteInput> = {}): SiteInput => ({ pages: [page("/"), page("/contact")], items: [], forms: [], business, brand, notice, catalog, pricing, "gift-cards": giftCards, booking, ...over });
+const site = (over: Partial<SiteInput> = {}): SiteInput => ({ pages: [page("/"), page("/contact")], items: [], forms: [], business, brand, notice, catalog, pricing, "gift-cards": giftCards, booking, voice, ...over });
 const has = (problems: string[], text: string) => assert.ok(problems.some((p) => p.includes(text)), `${text} in ${JSON.stringify(problems)}`);
 
 describe("validateSite", () => {
@@ -74,6 +75,16 @@ describe("validateSite", () => {
   it("a live post without a /blog page fails, and a draft post does not", () => {
     has(validateSite(site({ items: [post()] }), registry, repo), "/blog must be a live page");
     assert.deepEqual(validateSite(site({ items: [post({ status: "draft" })] }), registry, repo), []);
+  });
+
+  it("a live post may not repeat a live page's or another post's title or description; a draft does not count", () => {
+    const pages = [page("/"), page("/contact"), page("/blog", [index])];
+    const dup = validateSite(site({ pages, items: [post({ title: "page /contact" })] }), registry, repo);
+    assert.deepEqual(dup, ['src/content/collections/posts/hello.json: the title "page /contact" is the same as src/content/pages/contact.json\'s; every page needs its own title so search engines can tell the pages apart.']);
+    has(validateSite(site({ pages, items: [post({ description: "About /blog" })] }), registry, repo), 'the description "About /blog" is the same as src/content/pages/blog.json\'s');
+    const second: ItemFile = { ...post(), slug: "again" };
+    has(validateSite(site({ pages, items: [post(), second] }), registry, repo), "src/content/collections/posts/again.json: the title \"T\" is the same as src/content/collections/posts/hello.json's");
+    assert.deepEqual(validateSite(site({ pages, items: [post({ title: "page /contact", status: "draft" })] }), registry, repo), []);
   });
 
   it("a live post needs /blog to be live and to hold a post-index block", () => {
@@ -143,6 +154,9 @@ describe("catalog rules", () => {
   it("refuses the gallery on /, /blog and /contact", () => {
     has(run(site({ pages: [page("/", [gallery]), page("/contact")], forms: [quoteForm()] })), "cannot be on /");
     has(run(site({ pages: [page("/"), page("/contact", [gallery])], forms: [quoteForm()] })), "cannot be on /contact");
+  });
+  it("keeps the gallery on a one-segment page, so a piece is never three deep", () => {
+    has(run(site({ pages: [page("/"), page("/contact"), page("/shop/all", [gallery])], forms: [quoteForm()] })), "the catalog block cannot be on /shop/all");
   });
   it("allows one live catalog page", () => {
     has(run(site({ pages: [page("/"), page("/contact"), page("/catalog", [gallery]), page("/shop", [gallery])], forms: [quoteForm()] })), "both hold a catalog block");

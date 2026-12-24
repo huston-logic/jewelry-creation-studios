@@ -2,9 +2,10 @@
 // each form destination needs. Pure functions over a config object, so they have tests (config-rules.test.mjs).
 // Names only, never values (docs/SECRETS.md).
 import { isHttpsOrigin } from "../worker/pipeline-url.ts"; // the same rule the Worker applies before it sends the secret
+import { RESERVED_PATHS } from "../src/blocks/schema.ts";
 import { fontsModule } from "../src/brand/fonts.ts";
 import { FONTS_PATH, PALETTE_PATH } from "../src/brand/generated.ts";
-import { paletteCss } from "../src/brand/palette.ts";
+import { PALETTE_VARIABLES, paletteCss } from "../src/brand/palette.ts";
 import { PAYMENT_CURRENCIES, PAYMENT_PROVIDERS } from "../src/payments/config.ts";
 import { trackingProblems } from "../src/tracking/config.ts";
 
@@ -50,6 +51,7 @@ export const EDITOR_PATHS = [
   "/owner",
   "/owner/*",
   "/oauth/*",
+  "/_sections/*",
   "/.well-known/oauth-authorization-server",
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/*",
@@ -120,6 +122,113 @@ const MAX_PHOTO_BYTES = 20_000_000; // the Images binding's input limit
 const MAX_PDF_BYTES = 10_000_000; // the scope check's PDF cap (scripts/change-scope-rules.mjs)
 const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
+const ASK_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+const ASK_KEYS = ["enabled", "model", "planModel", "monthlyCredits", "dailyCredits", "bigAsks"];
+const BIG_KEYS = ["perMonth", "selfServe"];
+
+/** Whole numbers of asks from 1 to 1,000. */
+const askCredits = (value) => Number.isInteger(value) && value >= 1 && value <= 1000;
+
+/** The ask box (`editor.editMode.ai`): the AI that turns the owner's words into edits. Nothing is checked while it is missing. */
+function askProblems(c, mode) {
+  const ai = mode.ai;
+  if (ai === undefined) return [];
+  const where = "site.config.ts  editor.editMode.ai";
+  if (typeof ai !== "object" || ai === null || Array.isArray(ai)) return [`${where} must be { enabled, model, planModel, monthlyCredits, dailyCredits }`];
+  const problems = [];
+  for (const key of Object.keys(ai)) {
+    if (!ASK_KEYS.includes(key)) problems.push(`${where}.${key} is not an ask box setting. The settings are: ${ASK_KEYS.join(", ")}`);
+  }
+  if (typeof ai.enabled !== "boolean") problems.push(`${where}.enabled must be true or false`);
+  else if (ai.enabled && mode.enabled !== true) problems.push(`${where}.enabled is true, but editor.editMode.enabled is not. The ask box lives in Edit mode, so turn Edit mode on first`);
+  if (!ASK_MODELS.includes(ai.model)) problems.push(`${where}.model must be one of ${ASK_MODELS.map((m) => `"${m}"`).join(", ")}, not ${JSON.stringify(ai.model)}`);
+  if (ai.planModel !== undefined && !ASK_MODELS.includes(ai.planModel)) problems.push(`${where}.planModel must be one of ${ASK_MODELS.map((m) => `"${m}"`).join(", ")}, not ${JSON.stringify(ai.planModel)}`);
+  for (const key of ["monthlyCredits", "dailyCredits"]) {
+    if (!askCredits(ai[key])) problems.push(`${where}.${key} must be a whole number from 1 to 1000, not ${JSON.stringify(ai[key])}`);
+  }
+  if (askCredits(ai.monthlyCredits) && askCredits(ai.dailyCredits) && ai.dailyCredits > ai.monthlyCredits) {
+    problems.push(`${where}.dailyCredits (${ai.dailyCredits}) is more than monthlyCredits (${ai.monthlyCredits}), so the daily cap could never be reached`);
+  }
+  problems.push(...bigAsksProblems(ai, where));
+  return problems;
+}
+
+/** `editor.editMode.ai.bigAsks`: { perMonth: 0 to 10, selfServe }. Above 0 the ask box must be on. */
+function bigAsksProblems(ai, ask) {
+  const big = ai.bigAsks;
+  if (big === undefined) return [];
+  const where = `${ask}.bigAsks`;
+  if (typeof big !== "object" || big === null || Array.isArray(big)) return [`${where} must be { perMonth, selfServe }`];
+  const problems = [];
+  for (const key of Object.keys(big)) {
+    if (!BIG_KEYS.includes(key)) problems.push(`${where}.${key} is not a big builds setting. The settings are: ${BIG_KEYS.join(", ")}`);
+  }
+  if (!Number.isInteger(big.perMonth) || big.perMonth < 0 || big.perMonth > 10) problems.push(`${where}.perMonth must be a whole number from 0 to 10, not ${JSON.stringify(big.perMonth)}`);
+  else if (big.perMonth > 0 && ai.enabled !== true) problems.push(`${where}.perMonth is ${big.perMonth}, but the ask box (editor.editMode.ai.enabled) is off. Big builds start from a big ask, so turn the ask box on first`);
+  if (typeof big.selfServe !== "boolean") problems.push(`${where}.selfServe must be true or false`);
+  return problems;
+}
+
+const TRY_IT_KEYS = ["enabled", "previews", "ai"];
+const TRY_IT_AI_KEYS = ["enabled", "model", "dailyAsks", "visitorAsks"];
+const TRY_IT_MAX_VISITOR_ASKS = 20; // TRY_IT_LIMITS.maxVisitorAsks in worker/editor/edit-mode/try-it/contract.ts
+
+/**
+ * Try-it mode (`editor.editMode.tryIt`): a visitor tries the editor with nothing saved. It needs neither the editor nor Edit
+ * mode, so it is checked whether or not they are on. The demo ask box (`ai`) runs on the live site only, so it needs `enabled`.
+ */
+function tryItProblems(c) {
+  const t = c.editor?.editMode?.tryIt;
+  if (t === undefined) return [];
+  const where = "site.config.ts  editor.editMode.tryIt";
+  if (typeof t !== "object" || t === null || Array.isArray(t)) return [`${where} must be { enabled, previews, ai }`];
+  const problems = [];
+  for (const key of Object.keys(t)) {
+    if (!TRY_IT_KEYS.includes(key)) problems.push(`${where}.${key} is not a try-it setting. The settings are: ${TRY_IT_KEYS.join(", ")}`);
+  }
+  for (const key of ["enabled", "previews"]) {
+    if (typeof t[key] !== "boolean") problems.push(`${where}.${key} must be true or false`);
+  }
+  const ai = t.ai;
+  if (ai === undefined) return problems;
+  if (typeof ai !== "object" || ai === null || Array.isArray(ai)) return [...problems, `${where}.ai must be { enabled, model, dailyAsks, visitorAsks }`];
+  for (const key of Object.keys(ai)) {
+    if (!TRY_IT_AI_KEYS.includes(key)) problems.push(`${where}.ai.${key} is not a demo ask box setting. The settings are: ${TRY_IT_AI_KEYS.join(", ")}`);
+  }
+  if (typeof ai.enabled !== "boolean") problems.push(`${where}.ai.enabled must be true or false`);
+  else if (ai.enabled && t.enabled === false) problems.push(`${where}.ai.enabled is true, but tryIt.enabled is not. The demo ask box runs on the live site only, so turn tryIt.enabled on first`);
+  if (!ASK_MODELS.includes(ai.model)) problems.push(`${where}.ai.model must be one of ${ASK_MODELS.map((m) => `"${m}"`).join(", ")}, not ${JSON.stringify(ai.model)}`);
+  if (!askCredits(ai.dailyAsks)) problems.push(`${where}.ai.dailyAsks must be a whole number from 1 to 1000, not ${JSON.stringify(ai.dailyAsks)}`);
+  const visitorOk = Number.isInteger(ai.visitorAsks) && ai.visitorAsks >= 1 && ai.visitorAsks <= TRY_IT_MAX_VISITOR_ASKS;
+  if (!visitorOk) problems.push(`${where}.ai.visitorAsks must be a whole number from 1 to ${TRY_IT_MAX_VISITOR_ASKS}, not ${JSON.stringify(ai.visitorAsks)}`);
+  else if (askCredits(ai.dailyAsks) && ai.visitorAsks > ai.dailyAsks) {
+    problems.push(`${where}.ai.visitorAsks (${ai.visitorAsks}) is more than dailyAsks (${ai.dailyAsks}), so one visitor could use the whole day`);
+  }
+  return problems;
+}
+
+/** The footer's sign-in link (`editor.signInLink`) needs the editor on, or it would lead to a page that does not exist. */
+function signInLinkProblems(c) {
+  const link = c.editor?.signInLink;
+  if (link === undefined) return [];
+  if (typeof link !== "boolean") return ["site.config.ts  editor.signInLink must be true or false"];
+  if (link && c.editor?.enabled !== true) return ["site.config.ts  editor.signInLink is true, but editor.enabled is not. The link would lead to a page that does not exist, so turn the editor on first"];
+  return [];
+}
+
+/** Edit mode (`editor.editMode`) is a front door on the owner's editor, so it needs the editor on. Nothing is checked while it is off. */
+function editModeProblems(c) {
+  const mode = c.editor?.editMode;
+  if (mode === undefined) return [];
+  if (typeof mode !== "object" || mode === null || typeof mode.enabled !== "boolean") {
+    return ["site.config.ts  editor.editMode must be { enabled: true } or { enabled: false }"];
+  }
+  if (mode.enabled && c.editor?.enabled !== true) {
+    return ["site.config.ts  editor.editMode.enabled is true, but editor.enabled is not. Edit mode is part of the owner's editor, so turn the editor on first"];
+  }
+  return askProblems(c, mode);
+}
+
 /**
  * Problems with `editor.uploads` (the owner's photo and PDF inbox). Nothing is checked while the block is missing. The
  * numbers are checked whether or not uploads are on; the bucket and the editor only matter once they are.
@@ -182,7 +291,24 @@ export function wranglerText(c) {
   const uploads = editor && editor.uploads?.enabled === true ? editor.uploads : null;
   const payments = c.payments ? c.payments : null;
   const booking = c.booking ? c.booking : null;
-  const secrets = [...secretsFor(c.contact, payments, booking), ...(editor ? ["GITHUB_APP_PRIVATE_KEY"] : [])];
+  const askOn = editor !== null && editor.editMode?.enabled === true && editor.editMode.ai?.enabled === true;
+  // The demo ask box (try-it mode) needs neither the editor nor Edit mode, and runs on the live site only.
+  const tryIt = c.editor?.editMode?.tryIt;
+  const tryItAskOn = tryIt?.enabled === true && tryIt.ai?.enabled === true;
+  const secrets = [
+    ...secretsFor(c.contact, payments, booking),
+    ...(editor ? ["GITHUB_APP_PRIVATE_KEY"] : []),
+    ...(askOn ? ["ANTHROPIC_API_KEY"] : []),
+    ...(tryItAskOn ? ["TRY_IT_ANTHROPIC_API_KEY"] : []),
+  ];
+  // The footer's sign-in link leads to /owner, which the editor answers on the site's own domain only (worker/index.ts): turn the
+  // workers.dev address off so the link cannot be reached where /owner is a 404. Branch previews keep their own addresses.
+  const signInLink = editor && c.editor.signInLink === true
+    ? `  // editor.signInLink is on: no workers.dev address, where /owner would be a 404 (docs/EDITING.md, "The sign-in link").
+  "workers_dev": false,
+  "preview_urls": true,
+`
+    : "";
   const rate = (name, id, lim, period) => `{ "name": "${name}", "namespace_id": "${id}", "simple": { "limit": ${lim}, "period": ${period} } }`;
   const contactRate = (id) => rate("CONTACT_RATE_LIMIT", id, limit, periodSeconds);
   const paths = ["/api/*", ...(editor ? EDITOR_PATHS : [])].map((p) => `"${p}"`).join(", ");
@@ -208,17 +334,29 @@ export function wranglerText(c) {
   "images": { "binding": "IMAGES" },
 `
       : "";
-  // The booking lock is a Durable Object. A class that has shipped cannot be dropped without a "deleted_classes" migration
-  // (which erases its data), so the migration below is kept even if booking is later turned off (docs/BOOKING.md).
+  // Durable Objects: the booking lock and the demo ask box's meter. A class that has shipped cannot be dropped without a
+  // "deleted_classes" migration (which erases its data), so each migration is kept even if its feature is later turned off.
+  // The list only ever grows at the end, booking's first, so a site that adds the other feature keeps the same list (try-it design T10).
+  const durableBindings = [
+    ...(booking ? ['{ "name": "BOOKING_LOCK", "class_name": "BookingLock" }'] : []),
+    ...(tryItAskOn ? ['{ "name": "TRY_IT_METER", "class_name": "TryItMeter" }'] : []),
+  ];
+  const durableMigrations = [
+    ...(booking ? ['{ "tag": "booking-lock-v1", "new_sqlite_classes": ["BookingLock"] }'] : []),
+    ...(tryItAskOn ? ['{ "tag": "try-it-meter-v1", "new_sqlite_classes": ["TryItMeter"] }'] : []),
+  ];
+  const durableObjects =
+    durableBindings.length === 0
+      ? ""
+      : `${booking ? "  // Serialises booking checkouts per calendar so two visitors cannot take one time (docs/BOOKING.md).\n" : ""}${tryItAskOn ? "  // Counts the try-it demo ask box's asks per visitor and per day, atomically (docs/EDITING.md, \"Try-it mode\").\n" : ""}  "durable_objects": { "bindings": [${durableBindings.join(", ")}] },
+  // Once deployed, ${durableBindings.length > 1 ? "a class" : "this class"} cannot be removed without a delete migration, which erases its data.
+  "migrations": [${durableMigrations.join(", ")}],
+`;
   const bookingBindings = booking
-    ? `  // Serialises booking checkouts per calendar so two visitors cannot take one time (docs/BOOKING.md).
-  "durable_objects": { "bindings": [{ "name": "BOOKING_LOCK", "class_name": "BookingLock" }] },
-  // Once deployed, this class cannot be removed without a delete migration, which erases its data.
-  "migrations": [{ "tag": "booking-lock-v1", "new_sqlite_classes": ["BookingLock"] }],
-  // Every 15 minutes: releases the holds of checkouts that were never paid and finishes bookings whose webhook was missed.
+    ? `${durableObjects}  // Every 15 minutes: releases the holds of checkouts that were never paid and finishes bookings whose webhook was missed.
   "triggers": { "crons": ["*/15 * * * *"] },
 `
-    : "";
+    : durableObjects;
   // A PayPal site uses no webhook, so without booking's timer it needs its own (docs/PAYMENTS.md, "PayPal").
   const paypalTimer =
     payments?.provider === "paypal" && !booking
@@ -236,7 +374,7 @@ export function wranglerText(c) {
   return `{
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "${c.domain.workerName}",
-  // The Worker entry: the contact form on /api/*${editor ? " and the owner's chat tools" : ""}. Every page and file is served from ./out.
+${signInLink}  // The Worker entry: the contact form on /api/*${editor ? " and the owner's chat tools" : ""}. Every page and file is served from ./out.
   "main": "./worker/index.ts",
   "compatibility_date": "2026-11-11",
   "assets": {
@@ -351,9 +489,48 @@ function redemptionProblems(c) {
   return problems;
 }
 
+/** Problems with the `fixedMenu` setting. Missing or false is off (each page file's `menu` entry is the menu). */
+function fixedMenuProblems(c) {
+  const f = c.fixedMenu;
+  if (f === undefined || f === true || f === false) return [];
+  return [`site.config.ts  fixedMenu must be true or false, not ${JSON.stringify(f)}`];
+}
+
+/** Problems with the `fixedBrand` setting. Missing or false is off (the palette and fonts come from brand.json). */
+function fixedBrandProblems(c) {
+  const f = c.fixedBrand;
+  if (f === undefined || f === true || f === false) return [];
+  return [`site.config.ts  fixedBrand must be true or false, not ${JSON.stringify(f)}`];
+}
+
+/**
+ * Problems with the contact page's address (`contact.pagePath`, default "/contact") and the booking fallback that points at
+ * it. One segment: lowercase words joined by single hyphens; never "/" or an address the site already owns (the same list
+ * the content check uses, `RESERVED_PATHS`).
+ */
+/** Routes that own every address under them (the blog, and the booking and gift card thank-you pages), so `<pagePath>/thanks` could not be built there. */
+const FOLDER_OWNED_PATHS = ["/blog", "/booking", "/gift-cards"];
+
+function contactPathProblems(c) {
+  const contact = c.contact ?? {};
+  const pagePath = contact.pagePath ?? "/contact";
+  const problems = [];
+  const bad = (why) => problems.push(`site.config.ts  contact.pagePath must be one address like "/contact" or "/contact-us" (lowercase words joined by hyphens), ${why}, not ${JSON.stringify(pagePath)}`);
+  if (typeof pagePath !== "string" || !/^\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pagePath)) bad("with one segment and no trailing slash");
+  else if (RESERVED_PATHS.includes(pagePath)) bad("and not an address the site already uses");
+  else if (FOLDER_OWNED_PATHS.includes(pagePath) || EDITOR_PATHS.some((p) => p.split("/")[1] === pagePath.slice(1))) bad("and not an address another part of the site owns");
+  else {
+    const fallback = contact.bookingFallbackPath;
+    if (fallback !== undefined && (typeof fallback !== "string" || !fallback.startsWith(`${pagePath}#`))) {
+      problems.push(`site.config.ts  contact.bookingFallbackPath must start with "${pagePath}#" (the contact page's section), not ${JSON.stringify(fallback)}`);
+    }
+  }
+  return problems;
+}
+
 /** One plain line per problem; an empty array means the config passes. */
 export function configProblems(c) {
-  return [...siteProblems(c), ...paymentsProblems(c), ...bookingProblems(c), ...redemptionProblems(c), ...trackingProblems(c.tracking)];
+  return [...siteProblems(c), ...contactPathProblems(c), ...paymentsProblems(c), ...bookingProblems(c), ...redemptionProblems(c), ...fixedBrandProblems(c), ...fixedMenuProblems(c), ...tryItProblems(c), ...trackingProblems(c.tracking)];
 }
 
 function siteProblems(c) {
@@ -386,7 +563,7 @@ function siteProblems(c) {
   const ids = contact.rateLimitIds;
   if (!ids || typeof ids !== "object") {
     problems.push("site.config.ts  contact.rateLimitIds is missing. Set { production, preview } to two whole numbers from docs/HOSTING.md");
-    return [...problems, ...formsProblems(c), ...editorProblems(c), ...uploadsProblems(c)];
+    return [...problems, ...formsProblems(c), ...editorProblems(c), ...uploadsProblems(c), ...editModeProblems(c), ...signInLinkProblems(c)];
   }
   let numeric = true;
   for (const key of ["production", "preview"]) {
@@ -411,7 +588,7 @@ function siteProblems(c) {
       }
     }
   }
-  return [...problems, ...formsProblems(c), ...editorProblems(c), ...uploadsProblems(c)];
+  return [...problems, ...formsProblems(c), ...editorProblems(c), ...uploadsProblems(c), ...editModeProblems(c), ...signInLinkProblems(c)];
 }
 
 /**
@@ -421,6 +598,50 @@ function siteProblems(c) {
  */
 export function brandFiles(brand) {
   return { [PALETTE_PATH]: paletteCss(brand.colors), [FONTS_PATH]: fontsModule(brand.fonts) };
+}
+
+/**
+ * The generated brand files for a site: the two from brand.json, or none when `fixedBrand` is true (the site's own code
+ * then holds the palette and the fonts, and brand.json generates nothing).
+ */
+export function brandGenerated(c, brand) {
+  return c.fixedBrand === true ? {} : brandFiles(brand);
+}
+
+/**
+ * The `--hl-*` colors a hand-written palette (fixedBrand) leaves out, as variable names. A name counts only when it is
+ * declared (`--hl-rust:`) outside a comment, so every library block keeps its colors.
+ */
+export function paletteProblems(cssText) {
+  const code = cssText.replace(/\/\*[\s\S]*?\*\//g, "");
+  return PALETTE_VARIABLES.filter((name) => !new RegExp(`(^|[\\s;{])${name}\\s*:`).test(code));
+}
+
+/**
+ * What `check:config` says about a fixed brand's two hand-written files: each must exist, and the palette must define every
+ * `--hl-*` color. `read(path)` returns the text, or null when the file is missing.
+ */
+export function fixedBrandFileProblems(read) {
+  const problems = [];
+  const palette = read(PALETTE_PATH);
+  if (palette === null) problems.push(`  - ${PALETTE_PATH} is missing. With fixedBrand true the site's own code holds it (docs/TEMPLATE.md, "A fixed brand")`);
+  else {
+    const missing = paletteProblems(palette);
+    if (missing.length > 0) problems.push(`  - ${PALETTE_PATH} leaves out ${missing.join(", ")}. Every library block uses these colors, so define each one (you may add your own)`);
+  }
+  if (read(FONTS_PATH) === null) problems.push(`  - ${FONTS_PATH} is missing. With fixedBrand true the site's own code holds it and it must export fontVariables`);
+  return problems;
+}
+
+/** The generated module that holds the contact page's address, so client code never imports the whole site.config.ts. */
+export const CONTACT_PATH_FILE = "src/blocks/contact-path.generated.ts";
+
+/** Its text for a site.config.ts `contact.pagePath` (missing means "/contact"). */
+export function contactPathSource(pagePath = "/contact") {
+  return `// Generated from site.config.ts contact.pagePath by npm run sync:config; do not edit.
+export const CONTACT_PATH: string = ${JSON.stringify(pagePath)};
+export const THANKS_PATH: string = \`\${CONTACT_PATH}/thanks\`;
+`;
 }
 
 /** First differing lines of two texts, for a drift report. */

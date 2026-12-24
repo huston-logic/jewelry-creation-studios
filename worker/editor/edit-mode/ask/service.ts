@@ -1,0 +1,723 @@
+// The ask box (design A3 to A11): one owner ask in, one outcome out. The AI only ever picks offered field ids; the Worker maps them
+// to build 1's pointers and saves them through the draft path (`editApplyAsk`), so it has no route to publish, to another page, to a
+// pointer the field list did not offer or to any tool beyond the three. Credits are taken before the call and checked in code.
+import { PAGE_PATH_RE } from "../../../../src/blocks/schema.ts";
+import { log } from "../../../env.ts";
+import { isObject } from "../../json.ts";
+import { ownerKey } from "../../owner-id.ts";
+import type { Editor, Owner } from "../../types.ts";
+import { GITHUB_DOWN } from "../../types.ts";
+import type { EditStateData, LayoutInput, LayoutSaveData, SectionChoice } from "../drafts.ts";
+import { cleanNote, noteLine, REQUEST_NOTE_MAX, sendRequest } from "../request.ts";
+import {
+  ASK_COSTS,
+  REACHES,
+  type Reach,
+  ASK_LIMITS,
+  ASK_SECTION_TOOLS,
+  ASK_TOOLS,
+  PLAN_TOOL,
+  SIZE_TOOL,
+  SIZES,
+  type AskAnswer,
+  type AskDropAnswer,
+  type AskSendAnswer,
+  type AskSettings,
+  type AskState,
+  type AskUsage,
+  SUGGEST_STYLES,
+  SUGGEST_TOOLS,
+  type SuggestAnswer,
+  type SuggestStyle,
+} from "./contract.ts";
+import { createBigDesk, type BigBuildRunner, type BigDesk } from "./big-build.ts";
+import { askKey } from "./key.ts";
+import { createMeter } from "./meter.ts";
+import { RequestKv } from "./request-kv.ts";
+import { buildPlanContext, buildPlanPrompt, filesBlock, planTools, readPlan, runPlan } from "./plan.ts";
+import { buildPrompt, type AskField, type PageSection } from "./prompt.ts";
+import { callAsk, type ProviderResult } from "./provider.ts";
+import { buildSuggestPrompt, checkedOptions, suggestTools, type SuggestField } from "./suggest.ts";
+
+/** The page's blocks without the words of list items the owner has taken out: like a removed section's, they are not published. */
+export function withoutTakenOut(data: EditStateData): NonNullable<EditStateData["page"]>["blocks"] {
+  const gone = (index: number | string, pointer: string): boolean =>
+    (data.lists ?? []).some((list) => String(list.block) === String(index) && list.removed.some((k) => pointer.startsWith(`${list.pointer}/${k}/`)));
+  return (data.page?.blocks ?? []).map((block) => ({ ...block, fields: block.fields.filter((field) => !gone(block.index, field.pointer)) }));
+}
+
+export interface AskDeps {
+  editor: Editor;
+  kv: KVNamespace;
+  settings: AskSettings;
+  /** The site's IANA time zone (`business.timeZone`): months and days roll over there. */
+  timeZone: string;
+  /** Where the API key is read from (`askKey`): the Worker's environment. */
+  env: { ANTHROPIC_API_KEY?: string | undefined };
+  fetch?: typeof fetch;
+  now?: () => Date;
+  /** Builds a big ask as a preview (B9). Production injects none, so the big routes answer 404 whatever `settings.bigAsks` says. */
+  bigRunner?: BigBuildRunner;
+}
+
+export interface AskService {
+  /** The big build desk: present only while `bigAsks.perMonth` is above 0 and a runner was injected. */
+  big?: BigDesk;
+  ask(owner: Owner, body: unknown): Promise<{ status: number; body: AskAnswer }>;
+  /** One suggestion for one text field: nothing is saved (design P6). */
+  suggest(owner: Owner, body: unknown): Promise<{ status: number; body: SuggestAnswer }>;
+  /** Build, after a say-back: takes the rest of the credits, asks the plan model and puts the plan in the draft as one step (build 9, A3). */
+  /** `body.reach` is the owner's choice in the say-back ("page" or "the whole site"); absent keeps what the AI said. */
+  build(owner: Owner, body?: Record<string, unknown>): Promise<{ status: number; body: AskAnswer }>;
+  /** Cancel or Change my ask: forgets the say-back. Nothing was spent beyond the first ask. */
+  cancel(owner: Owner): Promise<{ status: number; body: AskDropAnswer }>;
+  drop(owner: Owner): Promise<{ status: number; body: AskDropAnswer }>;
+  send(owner: Owner, body?: Record<string, unknown>): Promise<{ status: number; body: AskSendAnswer }>;
+  /** The state answer's `ask` key; `lastAsk` is what the draft already reported. */
+  state(lastAsk: { count: number } | null): Promise<AskState>;
+  usage(): Promise<AskUsage>;
+}
+
+const UNUSABLE = "That didn't work, and nothing changed. Try saying it another way.";
+const UNAVAILABLE = "The assistant could not be reached, so nothing changed and no ask was used. Try again in a minute.";
+const TAP_FIRST = "That is too much to look at at once. Tap the section you mean first, then ask.";
+const NO_PAGE = "That page can't be changed here.";
+const EXPIRED_QUESTION = "That question has timed out. Say the whole thing again.";
+const NOTHING_TO_SEND = "There is nothing to send. Ask again first.";
+const SAY_BACK_GONE = "That timed out, so nothing was spent. Say the whole thing again.";
+const KEPT = "The assistant did answer, so the extra asks are spent.";
+const PLAN_UNUSABLE = `I couldn't make a plan for that, so nothing changed. ${KEPT} Ask again from the start (that takes 1 ask).`;
+const UNAVAILABLE_BUILD = "The assistant could not be reached, so nothing changed and the extra asks were given back.";
+const BUILD_RUNNING = "Your changes are still being built.";
+const NOTHING_LANDED = `None of those changes could be made, so nothing changed. ${KEPT} This plan is gone: ask again from the start (that takes 1 ask).`;
+
+const SUGGEST_UNUSABLE = "That didn't work, and nothing changed. Try again.";
+const SUGGEST_NOT_TEXT = "Only words can get suggestions. Tap the words you mean.";
+const SUGGEST_EMPTY = "There are no words here yet, so there is nothing to make shorter or friendlier. Type some first.";
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+interface Body {
+  page: string;
+  /** The page-file index of the section the ask is aimed at, "@<id>" for a section the owner added, or null for the whole page. */
+  block: number | string | null;
+  ask: string;
+  answering: boolean;
+}
+
+function parseBody(raw: unknown): Body | string {
+  if (!isObject(raw)) return "That wasn't understood.";
+  const { page, block, ask, answering } = raw;
+  if (typeof page !== "string" || !PAGE_PATH_RE.test(page)) return "Say which page the ask is about.";
+  const section = (typeof block === "number" && Number.isInteger(block) && block >= 0) || (typeof block === "string" && /^@[a-z0-9]{6}$/.test(block));
+  if (block !== null && block !== undefined && !section) return "Say which section the ask is about.";
+  if (typeof ask !== "string") return "Type what you want changed.";
+  if (answering !== undefined && typeof answering !== "boolean") return "That wasn't understood.";
+  return { page, block: block ?? null, ask: ask.trim(), answering: answering === true };
+}
+
+/** The AI's `change_text` input: a list of { field, text } naming only offered ids, each at most once. Null when it is anything else. */
+function parseChanges(input: unknown, offered: Map<string, AskField>): { field: AskField; text: string }[] | null {
+  if (!isObject(input) || Object.keys(input).length !== 1 || !Array.isArray(input.changes)) return null;
+  if (input.changes.length < 1 || input.changes.length > ASK_LIMITS.maxChanges) return null;
+  const seen = new Set<string>();
+  const out: { field: AskField; text: string }[] = [];
+  for (const change of input.changes) {
+    if (!isObject(change) || Object.keys(change).length !== 2 || typeof change.field !== "string" || typeof change.text !== "string") return null;
+    const field = offered.get(change.field);
+    if (!field || seen.has(field.id)) return null;
+    seen.add(field.id);
+    out.push({ field, text: change.text.trim() });
+  }
+  return out;
+}
+
+const oneLine = (text: unknown, max: number): string | null => {
+  if (typeof text !== "string") return null;
+  // One line: the AI's words go into a GitHub issue and the owner's dialog, so they cannot add lines of their own.
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  return trimmed === "" ? null : trimmed.slice(0, max);
+};
+
+function stringField(input: unknown, name: string): string | null {
+  return isObject(input) && Object.keys(input).length === 1 ? (typeof input[name] === "string" ? input[name] : null) : null;
+}
+
+/** The page's sections the ask may name, by the number the prompt shows, and the designs it may add. */
+interface Structure {
+  sections: (PageSection & { key: string })[];
+  choices: SectionChoice[];
+}
+
+const isCount = (value: unknown, min: number, max: number): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+
+/** One section tool's input as a layout action, or null when it is anything but exactly what the tool takes. */
+function sectionAction(name: string, input: unknown, structure: Structure): { input: Omit<LayoutInput, "page">; words: string } | null {
+  if (!isObject(input)) return null;
+  const keys = Object.keys(input).sort().join(",");
+  const count = structure.sections.length;
+  if (name === ASK_SECTION_TOOLS.add) {
+    if (keys !== "after,type,variant" || !isCount(input.after, 0, count)) return null;
+    const choice = structure.choices.find((item) => item.type === input.type && item.variant === input.variant);
+    if (!choice) return null;
+    const after = input.after === 0 ? null : structure.sections[input.after - 1].key;
+    return { input: { action: "add", after, type: choice.type, variant: choice.variant }, words: `added a ${choice.title} section` };
+  }
+  if (name === ASK_SECTION_TOOLS.move) {
+    if (keys !== "section,to" || !isCount(input.section, 1, count) || !isCount(input.to, 1, count)) return null;
+    const section = structure.sections[input.section - 1];
+    return { input: { action: "move", block: section.key, to: input.to }, words: `moved the ${section.title} section to place ${input.to}` };
+  }
+  if (name === ASK_SECTION_TOOLS.remove) {
+    if (keys !== "section" || !isCount(input.section, 1, count)) return null;
+    const section = structure.sections[input.section - 1];
+    return { input: { action: "remove", block: section.key }, words: `removed the ${section.title} section` };
+  }
+  return null;
+}
+
+/**
+ * One request's worth of the ask service. Workers KV takes one write per key per second, so a request writes each key once: its KV writes
+ * are held (`kv`, a `RequestKv`) and its meter's refunds and counts are held, and `flush` writes them all at the end. The credits taken
+ * before the AI is called and the Build claim are the two writes that must not wait, and each is written once, straight to KV.
+ */
+function createSession(deps: AskDeps & { big?: BigDesk }) {
+  const { editor, settings } = deps;
+  const real = deps.kv;
+  const buffer = new RequestKv(real);
+  const kv = buffer as unknown as KVNamespace;
+  const now = deps.now ?? (() => new Date());
+  const meter = createMeter({ kv: real, timeZone: deps.timeZone, settings, now });
+
+  async function reply(status: number, answer: Omit<AskAnswer, "credits">, withCredits = true): Promise<{ status: number; body: AskAnswer }> {
+    return { status, body: withCredits ? { ...answer, credits: await meter.credits() } : answer };
+  }
+
+  const refuse = (message: string, withCredits = true) => reply(400, { ok: false, outcome: "refused", message }, withCredits);
+
+  async function voiceGuide(): Promise<string | null> {
+    const guide = await editor.guide();
+    return !guide.isError && isObject(guide.data) && typeof guide.data.voice === "string" ? guide.data.voice : null;
+  }
+
+  async function ask(owner: Owner, raw: unknown): Promise<{ status: number; body: AskAnswer }> {
+    const body = parseBody(raw);
+    if (typeof body === "string") return refuse(body, false);
+    if (body.ask.length < ASK_LIMITS.minAskChars || body.ask.length > ASK_LIMITS.maxAskChars) {
+      return refuse(`Type between ${ASK_LIMITS.minAskChars} and ${ASK_LIMITS.maxAskChars} characters about what you want changed.`);
+    }
+
+    const state = await editor.editState(owner, body.page);
+    if (state.isError || !state.data) return reply(502, { ok: false, outcome: "unavailable", message: state.isError ? state.text : GITHUB_DOWN });
+    const data: EditStateData = state.data;
+    if (!data.page) return refuse(NO_PAGE);
+    // Sections the owner has removed are not offered: the words in them are not published.
+    const removedKeys = new Set((data.layout?.entries ?? []).filter((entry) => entry.removed).map((entry) => entry.key));
+    const pageBlocks = withoutTakenOut(data).filter((block) => !removedKeys.has(String(block.index)));
+    const inScope = body.block === null ? pageBlocks : pageBlocks.filter((block) => block.index === body.block);
+    if (inScope.length === 0) return refuse(body.block === null ? "There is nothing on this page that can be changed here." : "That section has no words or photo description to change here. Tap another section.");
+
+    const key = await ownerKey(owner.email);
+    let earlier: { ask: string; question: string } | undefined;
+    if (body.answering) {
+      const held = await kv.get(`askq:${key}`, "json");
+      if (!isObject(held) || held.page !== body.page || typeof held.ask !== "string" || typeof held.question !== "string") return refuse(EXPIRED_QUESTION);
+      earlier = { ask: held.ask, question: held.question };
+    }
+
+    const structure = await structureOf(data);
+    const files = data.uploads === null || data.uploads === undefined ? null : filesBlock({ pages: [], draftEdits: [], uploads: data.uploads });
+    const prompt = buildPrompt({
+      sizes: { files },
+      ask: body.ask,
+      path: body.page,
+      blocks: pageBlocks,
+      draftEdits: data.draft.edits,
+      block: body.block,
+      voice: await voiceGuide(),
+      context: await editor.aiContext(owner),
+      ...(structure ? { structure: { sections: structure.sections.map(({ number, type, title }) => ({ number, type, title })), choices: structure.choices } } : {}),
+      ...(earlier ? { earlier } : {}),
+    });
+    if (prompt.fields.length === 0 || prompt.pageDataChars > ASK_LIMITS.maxPageDataChars) return refuse(TAP_FIRST);
+
+    const taken = await meter.take(key);
+    if (!taken.ok) {
+      const credits = await meter.credits();
+      if (taken.reason === "too-fast") return { status: 429, body: { ok: false, outcome: "too-fast", message: "That is a lot of asks at once. Wait a minute, then try again.", credits } };
+      const message =
+        taken.which === "month"
+          ? `Your ${settings.monthlyCredits} asks for ${taken.monthName} are used up. They renew ${credits.renews}. Tapping to edit still works.`
+          : `Today's ${settings.dailyCredits} asks are used up. They renew ${credits.renews}. Tapping to edit still works.`;
+      return { status: 429, body: { ok: false, outcome: "no-credits", message, credits } };
+    }
+
+    // A credit is given back only while no answer has come back: once the AI has answered, the ask was paid for (design A9).
+    let answered = false;
+    try {
+      const result: ProviderResult = await callAsk({ apiKey: askKey(deps.env), model: settings.model, system: prompt.system, user: prompt.user, fieldIds: prompt.fields.map((field) => field.id), size: true, ...(structure ? { sections: { types: [...new Set(structure.choices.map((choice) => choice.type))], variants: [...new Set(structure.choices.map((choice) => choice.variant))] } } : {}), ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      if (result.kind === "no-answer") {
+        await meter.refund(taken.charged);
+        log("ask_no_answer", { status: result.status });
+        return reply(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
+      }
+      answered = true;
+      await meter.addUsage(settings.model, result.usage);
+      // An answer ends a waiting "send to Huston Logic"; a question back is kept for a retry until the ask is done or sent on.
+      await kv.delete(`askout:${key}`);
+      await kv.delete(`asksize:${key}`);
+      if (result.kind === "unusable") {
+        log("ask_unusable");
+        return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
+      }
+      return await outcome(owner, key, body, earlier, prompt.fields, result, structure, data);
+    } catch {
+      if (!answered) await meter.refund(taken.charged);
+      log("ask_failed");
+      return reply(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
+    }
+  }
+
+  async function suggest(owner: Owner, raw: unknown): Promise<{ status: number; body: SuggestAnswer }> {
+    const answer = async (status: number, body: Omit<SuggestAnswer, "credits">, withCredits = true) => ({ status, body: withCredits ? { ...body, credits: await meter.credits() } : body });
+    const refused = (message: string, withCredits = true) => answer(400, { ok: false, outcome: "refused", message, problems: [message] }, withCredits);
+    if (!isObject(raw)) return refused("That wasn't understood.", false);
+    const { page, pointer, style } = raw;
+    if (typeof page !== "string" || !PAGE_PATH_RE.test(page)) return refused("Say which page the words are on.", false);
+    if (typeof pointer !== "string" || !/^\/blocks\/(\d+|@[a-z0-9]{6})\/content\/.+/.test(pointer)) return refused("Say which words you mean.", false);
+    if (typeof style !== "string" || !(SUGGEST_STYLES as readonly string[]).includes(style)) return refused("That kind of suggestion isn't available.", false);
+
+    const state = await editor.editState(owner, page);
+    if (state.isError || !state.data) return answer(502, { ok: false, outcome: "unavailable", message: state.isError ? state.text : GITHUB_DOWN });
+    const data: EditStateData = state.data;
+    if (!data.page) return refused(NO_PAGE);
+    const removedKeys = new Set((data.layout?.entries ?? []).filter((entry) => entry.removed).map((entry) => entry.key));
+    let found: { label: string; kind: string; max: number; min: number; live: unknown } | null = null;
+    for (const block of withoutTakenOut(data)) {
+      if (removedKeys.has(String(block.index))) continue;
+      for (const field of block.fields) {
+        if (`/blocks/${block.index}/content${field.pointer}` !== pointer) continue;
+        found = { label: field.label, kind: field.kind, max: field.kind === "text" ? field.max : 0, min: field.kind === "text" ? field.min : 0, live: field.value };
+      }
+    }
+    if (found === null) return refused("Those words can't be changed here.");
+    if (found.kind !== "text") return refused(SUGGEST_NOT_TEXT);
+    const draft = data.draft.edits.find((edit) => edit.page === page && edit.pointer === pointer);
+    const value = draft ? draft.value : found.live;
+    const current = typeof value === "string" ? value : "";
+    if (current.trim() === "") return refused(SUGGEST_EMPTY);
+    const field: SuggestField = { label: found.label, max: found.max, min: found.min, current };
+
+    const prompt = buildSuggestPrompt({ style: style as SuggestStyle, field, voice: await voiceGuide(), context: await editor.aiContext(owner) });
+    const key = await ownerKey(owner.email);
+    const taken = await meter.take(key);
+    if (!taken.ok) {
+      const credits = await meter.credits();
+      if (taken.reason === "too-fast") return { status: 429, body: { ok: false, outcome: "too-fast", message: "That is a lot of asks at once. Wait a minute, then try again.", credits } };
+      const message =
+        taken.which === "month"
+          ? `Your ${settings.monthlyCredits} asks for ${taken.monthName} are used up. They renew ${credits.renews}. Tapping to edit still works.`
+          : `Today's ${settings.dailyCredits} asks are used up. They renew ${credits.renews}. Tapping to edit still works.`;
+      return { status: 429, body: { ok: false, outcome: "no-credits", message, credits } };
+    }
+
+    let answered = false;
+    try {
+      const result = await callAsk({ apiKey: askKey(deps.env), model: settings.model, system: prompt.system, user: prompt.user, fieldIds: [], tools: suggestTools(), ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      if (result.kind === "no-answer") {
+        await meter.refund(taken.charged);
+        log("suggest_no_answer", { status: result.status });
+        return answer(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
+      }
+      answered = true;
+      await meter.addUsage(settings.model, result.usage);
+      const unusable = () => {
+        log("suggest_unusable");
+        return answer(200, { ok: false, outcome: "unusable", message: SUGGEST_UNUSABLE });
+      };
+      if (result.kind === "unusable") return unusable();
+      if (result.name === SUGGEST_TOOLS.cannot) {
+        const reason = oneLine(stringField(result.input, "reason"), ASK_LIMITS.maxReasonChars);
+        return reason === null ? unusable() : answer(200, { ok: true, outcome: "cannot", message: reason, reason });
+      }
+      if (result.name !== SUGGEST_TOOLS.offer) return unusable();
+      const options = checkedOptions(result.input, field);
+      return options === null ? unusable() : answer(200, { ok: true, outcome: "options", message: "Pick one.", options });
+    } catch {
+      if (!answered) await meter.refund(taken.charged);
+      log("suggest_failed");
+      return answer(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
+    }
+  }
+
+  /** The history step an ask makes: "your ask: <the first words>". */
+  const askLabel = (text: string): string => {
+    const one = text.replace(/\s+/g, " ").trim();
+    return `your ask: ${one.length > 40 ? `${one.slice(0, 39).trimEnd()}\u2026` : one}`;
+  };
+
+  async function outcome(
+    owner: Owner,
+    key: string,
+    body: Body,
+    earlier: { ask: string; question: string } | undefined,
+    fields: AskField[],
+    result: Extract<ProviderResult, { kind: "tool" }>,
+    structure: Structure | null,
+    data: EditStateData,
+  ): Promise<{ status: number; body: AskAnswer }> {
+    const unusable = async () => {
+      log("ask_unusable");
+      return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
+    };
+
+    if (result.name === SIZE_TOOL) return sizeOutcome(key, body, earlier, result.input, data, structure);
+
+    if (result.name === ASK_TOOLS.question) {
+      const question = oneLine(stringField(result.input, "question"), ASK_LIMITS.maxQuestionChars);
+      if (question === null) return unusable();
+      await kv.put(`askq:${key}`, JSON.stringify({ page: body.page, ask: earlier?.ask ?? body.ask, question }), { expirationTtl: ASK_LIMITS.holdSeconds });
+      await meter.recordEnd("question");
+      return reply(200, { ok: true, outcome: "question", message: "I have one question before I change anything.", question });
+    }
+
+    if (result.name === ASK_TOOLS.cannot) {
+      const reason = oneLine(stringField(result.input, "reason"), ASK_LIMITS.maxReasonChars);
+      if (reason === null) return unusable();
+      await kv.delete(`askq:${key}`);
+      const words = earlier ? `${earlier.ask}\n${body.ask}` : body.ask;
+      await kv.put(`askout:${key}`, JSON.stringify({ page: body.page, ask: words, reason }), { expirationTtl: ASK_LIMITS.holdSeconds });
+      return reply(200, { ok: true, outcome: "needs-us", message: "That needs something Edit mode can't do yet.", reason });
+    }
+
+    if (structure && (Object.values(ASK_SECTION_TOOLS) as string[]).includes(result.name)) return sectionOutcome(owner, key, body, result, structure);
+
+    if (result.name !== ASK_TOOLS.change) return unusable();
+    const changes = parseChanges(result.input, new Map(fields.map((field) => [field.id, field])));
+    if (changes === null) return unusable();
+    const items = changes.map(({ field, text }) => ({
+      pointer: field.pointer,
+      value: field.kind === "image" ? (isObject(field.current) ? { ...field.current, alt: text } : null) : text,
+    }));
+    const applied = await editor.editApplyAsk(owner, body.page, items, { label: askLabel(body.ask) });
+    if (applied.isError) {
+      const problems = isObject(applied.data) && Array.isArray(applied.data.problems) ? applied.data.problems.map(String) : [applied.text];
+      if (problems.length === 1 && problems[0] === GITHUB_DOWN) {
+        return reply(502, { ok: false, outcome: "unavailable", message: GITHUB_DOWN });
+      }
+      return reply(200, { ok: false, outcome: "refused", message: "That change can't be made as asked, so nothing changed.", problems });
+    }
+    await kv.delete(`askq:${key}`);
+    const done = applied.data !== null && "changed" in applied.data ? applied.data : { count: 0, changed: [] };
+    const { changed } = done;
+    const message = changed.length === 0 ? "Those words are already on the page, so nothing changed." : `Done: ${plural(changed.length, "change", "changes")}, not yet published.`;
+    await meter.recordEnd("done");
+    return reply(200, { ok: true, outcome: "done", message, count: done.count, changed });
+  }
+
+  /** The numbered sections and the designs on offer, or null when the page has no sections to number or the editor has nothing to offer. */
+  async function structureOf(data: EditStateData): Promise<Structure | null> {
+    const entries = (data.layout?.entries ?? []).filter((entry) => !entry.removed);
+    if (entries.length === 0) return null;
+    const offered = await editor.editSections();
+    if (offered.isError || !Array.isArray(offered.data) || offered.data.length === 0) return null;
+    return { sections: entries.map((entry, index) => ({ key: entry.key, number: index + 1, type: entry.type, title: entry.title })), choices: offered.data };
+  }
+
+  async function sectionOutcome(
+    owner: Owner,
+    key: string,
+    body: Body,
+    result: Extract<ProviderResult, { kind: "tool" }>,
+    structure: Structure,
+  ): Promise<{ status: number; body: AskAnswer }> {
+    const action = sectionAction(result.name, result.input, structure);
+    if (action === null) {
+      log("ask_unusable");
+      return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
+    }
+    const input = action.input as LayoutInput;
+    if (input.action === "move" && structure.sections.find((section) => section.key === input.block)?.number === input.to) {
+      await kv.delete(`askq:${key}`);
+      return reply(200, { ok: true, outcome: "done", message: "That section is already there, so nothing changed.", count: 0, changed: [] });
+    }
+    const saved = await editor.layoutSave(owner, { ...input, page: body.page }, { fromAsk: true, label: askLabel(body.ask) });
+    if (saved.isError) {
+      const problems = isObject(saved.data) && Array.isArray(saved.data.problems) ? saved.data.problems.map(String) : [saved.text];
+      if (problems.length === 1 && problems[0] === GITHUB_DOWN) return reply(502, { ok: false, outcome: "unavailable", message: GITHUB_DOWN });
+      return reply(200, { ok: false, outcome: "refused", message: "That change can't be made as asked, so nothing changed.", problems });
+    }
+    await kv.delete(`askq:${key}`);
+    const done = saved.data as LayoutSaveData;
+    const layout = {
+      action: input.action as "add" | "move" | "remove",
+      ...(done.id === undefined ? {} : { id: done.id }),
+      ...(done.position === undefined ? {} : { position: done.position, total: done.total ?? 0 }),
+    };
+    const message = `Done: ${action.words}, not yet published.`;
+    await meter.recordEnd("done");
+    return reply(200, { ok: true, outcome: "done", message, count: done.count, changed: [], layout });
+  }
+
+  interface SizeInput {
+    size: (typeof SIZES)[number];
+    understood: string[];
+    needs: string;
+    pages: string[];
+    photos: string[];
+    /** A medium ask's part that only Huston Logic can do; "" when there is none. */
+    hustonPart: string;
+    reach: Reach;
+  }
+
+  const parsed_huston = (value: unknown): string => (typeof value === "string" ? (oneLine(value, ASK_LIMITS.maxHustonPartChars) ?? "") : "");
+
+  /** size_up's input: its five keys (and `huston_part`, `reach`), a size from the list, one to three understood lines; the rest cleaned to what the plan may use. */
+  function parseSize(input: unknown, page: string): SizeInput | null {
+    if (!isObject(input)) return null;
+    const keys = Object.keys(input).filter((key) => key !== "reach" && key !== "huston_part").sort().join(",");
+    if (keys !== "needs,pages,photos,size,understood" || Object.keys(input).length > 7) return null;
+    const { size, understood, needs, pages, photos, reach } = input;
+    if (input.huston_part !== undefined && typeof input.huston_part !== "string") return null;
+    if (reach !== undefined && !(REACHES as readonly unknown[]).includes(reach)) return null;
+    if (typeof size !== "string" || !(SIZES as readonly string[]).includes(size) || !Array.isArray(understood) || typeof needs !== "string" || !Array.isArray(pages) || !Array.isArray(photos)) return null;
+    const lines = understood.map((line) => oneLine(line, ASK_LIMITS.maxUnderstoodChars)).filter((line): line is string => line !== null).slice(0, 3);
+    if (lines.length === 0) return null;
+    const unique = (list: unknown[], ok: (value: string) => boolean, max: number): string[] => [...new Set(list.filter((item): item is string => typeof item === "string" && ok(item)))].slice(0, max);
+    const listed = unique(pages, (value) => PAGE_PATH_RE.test(value), ASK_LIMITS.maxPlanPages);
+    return {
+      size: size as SizeInput["size"],
+      understood: lines,
+      needs: oneLine(needs, ASK_LIMITS.maxNeedsChars) ?? "",
+      reach: (reach as Reach | undefined) ?? (listed.some((path) => path !== page) ? "site" : "page"),
+      pages: listed,
+      photos: unique(photos, (value) => /^[a-z0-9]{8}$/.test(value), ASK_LIMITS.maxPlanPhotos),
+      hustonPart: parsed_huston(input.huston_part),
+    };
+  }
+
+  /** A medium ask is held for Build; a big or Huston Logic ask is held for Send. */
+  async function sizeOutcome(key: string, body: Body, earlier: { ask: string; question: string } | undefined, input: unknown, data: EditStateData, structure: Structure | null): Promise<{ status: number; body: AskAnswer }> {
+    const parsed = parseSize(input, body.page);
+    if (parsed === null) {
+      log("ask_unusable");
+      return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
+    }
+    await kv.delete(`askq:${key}`);
+    const asked = earlier ? `${earlier.ask}\n${body.ask}` : body.ask;
+    if (parsed.size === "medium") {
+      await kv.put(`asksize:${key}`, JSON.stringify({ sid: crypto.randomUUID().slice(0, 8), page: body.page, ask: asked, understood: parsed.understood, photos: parsed.photos, reach: parsed.reach, ...(parsed.hustonPart === "" ? {} : { huston: parsed.hustonPart }) }), { expirationTtl: ASK_LIMITS.sayBackHoldSeconds });
+      return reply(200, { ok: true, outcome: "say-back", message: "Here is what I think you want:", understood: parsed.understood, cost: ASK_COSTS.medium, reach: parsed.reach, ...(parsed.hustonPart === "" ? {} : { hustonPart: parsed.hustonPart }) });
+    }
+    const pageName = data.pages?.find((page) => page.path === body.page)?.name ?? body.page;
+    const section = body.block === null ? undefined : (structure?.sections.find((entry) => entry.key === String(body.block))?.title ?? data.layout?.entries.find((entry) => entry.key === String(body.block))?.title);
+    await kv.put(`askout:${key}`, JSON.stringify({ page: body.page, ask: asked, understood: parsed.understood, needs: parsed.needs, where: `${pageName} (${body.page})${section ? `, the ${section} section` : ""}` }), { expirationTtl: ASK_LIMITS.holdSeconds });
+    const allowance = deps.big ? await deps.big.allowance() : null;
+    return reply(200, { ok: true, outcome: "big", message: "This needs Huston Logic to build.", understood: parsed.understood, ...(parsed.needs === "" ? {} : { needs: parsed.needs }), ...(allowance ? { bigBuild: allowance } : {}) });
+  }
+
+  const toBase64 = (bytes: Uint8Array): string => {
+    let binary = "";
+    for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.subarray(at, at + 8192));
+    return btoa(binary);
+  };
+
+  async function build(owner: Owner, chosen?: Record<string, unknown>): Promise<{ status: number; body: AskAnswer }> {
+    const key = await ownerKey(owner.email);
+    const sayBack = await kv.get(`asksize:${key}`, "json");
+    if (!isObject(sayBack) || typeof sayBack.sid !== "string" || typeof sayBack.page !== "string" || typeof sayBack.ask !== "string" || !Array.isArray(sayBack.understood) || !Array.isArray(sayBack.photos)) return refuse(SAY_BACK_GONE);
+    const { sid, page, ask: asked } = sayBack;
+    const understood = sayBack.understood.filter((line): line is string => typeof line === "string");
+    const photoIds = sayBack.photos.filter((id): id is string => typeof id === "string");
+    const hustonPart = typeof sayBack.huston === "string" ? sayBack.huston : "";
+    const held = sayBack.reach === "site" ? "site" : "page";
+    const reach: Reach = chosen?.reach === "page" || chosen?.reach === "site" ? chosen.reach : held;
+
+    // One Build at a time for a say-back, and at most `maxBuildAttempts` tries. The claim is written once, before the plan call, straight
+    // to KV; a try that ends with a retry left writes `askbuilt` (once) to release it, and one that ends the say-back deletes `asksize`.
+    const claim = await real.get(`askbuild:${key}`, "json");
+    const released = await kv.get(`askbuilt:${key}`, "json");
+    const mine = isObject(claim) && claim.sid === sid && typeof claim.attempt === "number" && typeof claim.until === "number" ? { attempt: claim.attempt, until: claim.until } : null;
+    const attempt = (mine?.attempt ?? 0) + 1;
+    if (mine && !(isObject(released) && released.sid === sid && released.attempt === mine.attempt) && mine.until > now().getTime()) return reply(409, { ok: false, outcome: "refused", message: BUILD_RUNNING });
+    if (attempt > ASK_LIMITS.maxBuildAttempts) {
+      await kv.delete(`asksize:${key}`);
+      return refuse(SAY_BACK_GONE);
+    }
+
+    const extra = ASK_COSTS.medium - ASK_COSTS.small;
+    const taken = await meter.take(key, extra);
+    if (!taken.ok) {
+      const credits = await meter.credits();
+      if (taken.reason === "too-fast") return { status: 429, body: { ok: false, outcome: "too-fast", message: "That is a lot of asks at once. Wait a minute, then try again.", credits } };
+      const have = taken.which === "month" ? `You have ${credits.left} left this month, and they renew ${credits.renews}.` : `You have ${credits.dailyLeft} left today, and they renew tomorrow.`;
+      return { status: 429, body: { ok: false, outcome: "no-credits", message: `Building this takes ${extra} more asks. ${have} Nothing was spent.`, credits } };
+    }
+    await real.put(`askbuild:${key}`, JSON.stringify({ sid, attempt, until: now().getTime() + ASK_LIMITS.planTimeoutMs + 15_000 }), { expirationTtl: 300 });
+
+    // The extra asks are given back only when the service itself failed (no answer, a timeout, a non-2xx) or our own side did (the outline,
+    // GitHub, an exception). A plan the AI answered but we could not use keeps them (build 10, C1).
+    let paid = true;
+    const giveBack = async (): Promise<void> => {
+      if (!paid) return;
+      paid = false;
+      await meter.refund(taken.charged);
+    };
+    // A try that did not land: the say-back stays for one more Build while tries are left, and is gone when `end` says so.
+    const failed = async (end: boolean): Promise<void> => {
+      if (end || attempt >= ASK_LIMITS.maxBuildAttempts) await kv.delete(`asksize:${key}`);
+      else await kv.put(`askbuilt:${key}`, JSON.stringify({ sid, attempt }), { expirationTtl: ASK_LIMITS.sayBackHoldSeconds });
+    };
+    const retry = attempt < ASK_LIMITS.maxBuildAttempts ? " Press Build to try once more, or Cancel." : " That was the second try, so ask again from the start (that takes 1 ask).";
+    try {
+      const outline = await editor.planOutline(owner);
+      if (outline.isError || !outline.data) {
+        await giveBack();
+        await failed(false);
+        return reply(502, { ok: false, outcome: "unavailable", message: outline.isError ? outline.text : GITHUB_DOWN });
+      }
+      const offered = await editor.editSections();
+      const wide = outline.data;
+      // "This page" shows the plan only the page the ask was made on (when the outline holds it), so nothing else can be changed.
+      const shown = reach === "page" && wide.pages.some((entry) => entry.path === page) ? { ...wide, pages: wide.pages.filter((entry) => entry.path === page) } : wide;
+      const ctx = buildPlanContext(shown, !offered.isError && Array.isArray(offered.data) ? offered.data : [], page);
+      const images: string[] = [];
+      const sent: string[] = [];
+      for (const id of photoIds.slice(0, ASK_LIMITS.maxPlanPhotos)) {
+        if (!ctx.photos.has(id)) continue;
+        const bytes = await editor.planPhoto(id, ASK_LIMITS.planPhotoPx);
+        if (bytes) {
+          images.push(toBase64(bytes));
+          sent.push(id);
+        }
+      }
+      const prompt = buildPlanPrompt({ ask: asked, understood, ctx, voice: await voiceGuide(), files: filesBlock(outline.data), reach, context: await editor.aiContext(owner), photoIds: sent });
+      const result = await callAsk({ apiKey: askKey(deps.env), model: settings.planModel, system: prompt.system, user: prompt.user, fieldIds: [], tools: planTools(ctx), forceTool: PLAN_TOOL, maxTokens: ASK_LIMITS.maxPlanOutputTokens, timeoutMs: ASK_LIMITS.planTimeoutMs, images, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      if (result.kind === "no-answer") {
+        await giveBack();
+        await failed(false);
+        log("plan_no_answer", { status: result.status });
+        return reply(502, { ok: false, outcome: "unavailable", message: `${UNAVAILABLE_BUILD}${retry}` });
+      }
+      await meter.addUsage(settings.planModel, result.usage);
+      const plan = result.kind === "tool" && result.name === PLAN_TOOL ? readPlan(result.input, ctx) : null;
+      if (plan === null) {
+        await failed(true);
+        log("plan_unusable");
+        return reply(200, { ok: false, outcome: "unusable", message: PLAN_UNUSABLE });
+      }
+      if (plan.steps.length === 0) {
+        await failed(true);
+        log("plan_empty");
+        return reply(200, { ok: false, outcome: "refused", message: NOTHING_LANDED, ...(plan.notDone.length > 0 ? { problems: plan.notDone } : {}) });
+      }
+      const applied = await editor.planApply(owner, askLabel(asked), async (ops) => {
+        const run = await runPlan(ops, owner, plan, ctx);
+        return { landed: run.landed, value: run };
+      });
+      if (applied.isError || !applied.data) {
+        await giveBack();
+        await failed(false);
+        return reply(502, { ok: false, outcome: "unavailable", message: `${applied.isError ? applied.text : GITHUB_DOWN}${retry}` });
+      }
+      const { value: run, count } = applied.data;
+      if (run.landed === 0) {
+        await failed(true);
+        return reply(200, { ok: false, outcome: "refused", message: NOTHING_LANDED, ...(run.notDone.length > 0 ? { problems: run.notDone } : {}), count });
+      }
+      await kv.delete(`asksize:${key}`);
+      // The part only Huston Logic can do waits for the owner's choice: Send uses the same held write-up as a big ask.
+      const huston = hustonPart === "" ? {} : { hustonPart, addedEvents: run.addedEvents === true };
+      if (hustonPart !== "") {
+        const pageName = outline.data.pages.find((entry) => entry.path === page)?.name ?? page;
+        await kv.put(`askout:${key}`, JSON.stringify({ page, ask: asked, understood, needs: hustonPart, where: `${pageName} (${page}), and what was just built` }), { expirationTtl: ASK_LIMITS.holdSeconds });
+      }
+      if (run.notDone.length > 0) {
+        await meter.recordEnd("partial");
+        return reply(200, { ok: true, outcome: "partial", message: `I couldn't do ${plural(run.notDone.length, "part", "parts")}:`, count, changed: run.changed, did: run.did, tour: run.tour, notDone: run.notDone, ...huston });
+      }
+      await meter.recordEnd("done");
+      return reply(200, { ok: true, outcome: "done", message: `Done: ${plural(run.landed, "change", "changes")}, not yet published.`, count, changed: run.changed, did: run.did, tour: run.tour, ...huston });
+    } catch {
+      await giveBack();
+      await failed(false);
+      log("plan_failed");
+      return reply(502, { ok: false, outcome: "unavailable", message: `${UNAVAILABLE_BUILD}${retry}` });
+    }
+  }
+
+  return {
+    ask,
+    suggest,
+    build,
+
+    async cancel(owner: Owner): Promise<{ status: number; body: AskDropAnswer }> {
+      await kv.delete(`asksize:${await ownerKey(owner.email)}`);
+      return { status: 200, body: { ok: true, count: 0, message: "Cancelled. Nothing was changed." } };
+    },
+
+    async drop(owner: Owner): Promise<{ status: number; body: AskDropAnswer }> {
+      const result = await editor.editDropAsk(owner);
+      if (result.isError) return { status: 400, body: { ok: false, count: 0, message: result.text } };
+      const count = isObject(result.data) && typeof result.data.count === "number" ? result.data.count : 0;
+      return { status: 200, body: { ok: true, count, message: "Put back the words from before your last ask." } };
+    },
+
+    async send(owner: Owner, body?: Record<string, unknown>): Promise<{ status: number; body: AskSendAnswer }> {
+      const note = cleanNote(body?.note);
+      if (note === false) return { status: 400, body: { ok: false, message: `Your note can be at most ${REQUEST_NOTE_MAX} characters.` } };
+      const key = await ownerKey(owner.email);
+      const held = await kv.get(`askout:${key}`, "json");
+      if (!isObject(held) || typeof held.ask !== "string" || typeof held.page !== "string") return { status: 400, body: { ok: false, message: NOTHING_TO_SEND } };
+      const needs = typeof held.needs === "string" && held.needs !== "" ? held.needs : typeof held.reason === "string" ? held.reason : "";
+      const understood = Array.isArray(held.understood) ? held.understood.filter((line): line is string => typeof line === "string").join("; ") : "";
+      const where = typeof held.where === "string" ? held.where : held.page;
+      // The write-up (A5): one plain-text request, within the 2,000 characters the editor takes.
+      const writeUp = [
+        `Owner's words: ${held.ask}`,
+        `What the AI understood: ${understood === "" ? "(not given)" : understood}`,
+        `Pages and sections: ${where}`,
+        `What would need building: ${needs === "" ? "(not given)" : needs}`,
+      ].join("\n");
+      const extra = noteLine(note);
+      const sent = await sendRequest(editor, kv, owner, now(), `${writeUp.slice(0, 2000 - extra.length)}${extra}`, `Asked in Edit mode's ask box. ${needs === "" ? "" : `The AI said: ${needs}`}`.trim().slice(0, 500));
+      if (!sent.ok) return { status: sent.status, body: { ok: false, message: sent.message } };
+      await kv.delete(`askout:${key}`);
+      await meter.recordEnd("sent");
+      return { status: 200, body: { ok: true, message: sent.message, ...(sent.request === undefined ? {} : { request: sent.request }) } };
+    },
+
+    state: async (lastAsk: { count: number } | null): Promise<AskState> => ({ credits: await meter.credits(), lastAsk }),
+    usage: () => meter.usage(),
+    /** Writes what the request held, each key once. */
+    async flush(): Promise<void> {
+      await buffer.flush();
+      await meter.commit();
+    },
+  };
+}
+
+export function createAsk(given: AskDeps): AskService {
+  const big = createBigDesk({ kv: given.kv, runner: given.bigRunner, settings: given.settings.bigAsks, timeZone: given.timeZone, now: given.now ?? (() => new Date()) });
+  const deps = { ...given, ...(big ? { big } : {}) };
+  /** Runs one request in its own session, and writes what it held whether it answered or threw. */
+  async function within<T>(run: (session: ReturnType<typeof createSession>) => Promise<T>): Promise<T> {
+    const session = createSession(deps);
+    try {
+      return await run(session);
+    } finally {
+      await session.flush();
+    }
+  }
+  return {
+    ...(big ? { big } : {}),
+    ask: (owner, body) => within((session) => session.ask(owner, body)),
+    suggest: (owner, body) => within((session) => session.suggest(owner, body)),
+    build: (owner, body) => within((session) => session.build(owner, body)),
+    cancel: (owner) => within((session) => session.cancel(owner)),
+    drop: (owner) => within((session) => session.drop(owner)),
+    send: (owner, body) => within((session) => session.send(owner, body)),
+    state: (lastAsk) => within((session) => session.state(lastAsk)),
+    usage: () => within((session) => session.usage()),
+  };
+}

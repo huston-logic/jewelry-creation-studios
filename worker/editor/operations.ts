@@ -10,6 +10,8 @@ import { ADD_MAX, ADD_MIN, MULTIPLY_DECIMALS, MULTIPLY_MAX, MULTIPLY_MIN, PRICE_
 import { COLLECTION_KINDS, ITEM_STATUSES, RESERVED_POST_SLUGS, SLUG_RE, type CollectionKind, type ItemStatus } from "../../src/collections/schema.ts";
 import { SETTINGS_NAMES, type SettingsName } from "../../src/collections/site-validate.ts";
 import { CONTACT_FORM_ID, FORM_ID_RE, FORM_STATUSES, type FormStatus } from "../../src/forms/schema.ts";
+import { BRAND_FIXED_MESSAGE } from "../../src/settings/brand-fixed.ts";
+import { MENU_FIXED_MESSAGE } from "../../src/settings/menu-fixed.ts";
 import { isObject, type Json } from "./json.ts";
 import { AGENCY_NAME } from "./words.ts";
 
@@ -95,7 +97,7 @@ const OP_KEYS: Record<string, string[]> = {
   archive_page: ["op", "page"],
   restore_page: ["op", "page"],
 };
-const BLOCK_KEYS = ["type", "variant", "anchor", "content"];
+const BLOCK_KEYS = ["type", "variant", "anchor", "hidden", "content"];
 const UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
 
 export function deepEqual(a: unknown, b: unknown): boolean {
@@ -140,11 +142,11 @@ function checkAllowed(tokens: string[], page: Json, pointer: string): void {
     if (!isIndex(tokens[1]) || Number(tokens[1]) >= blocks.length) {
       refuse(`${pointer} names a block that does not exist (the page has ${blocks.length}; indexes run from 0 to ${blocks.length - 1}).`);
     }
-    if (tokens.length === 2) refuse("name what to change inside the block: content, variant or anchor.");
+    if (tokens.length === 2) refuse("name what to change inside the block: content, variant, anchor or hidden.");
     if (tokens[2] === "type") refuse("a block's type cannot be changed; remove the block and insert a new one.");
-    if (tokens[2] === "content" || ((tokens[2] === "variant" || tokens[2] === "anchor") && tokens.length === 3)) return;
+    if (tokens[2] === "content" || ((tokens[2] === "variant" || tokens[2] === "anchor" || tokens[2] === "hidden") && tokens.length === 3)) return;
   }
-  refuse(`${pointer} is not allowed; a pointer must start with /title, /description, /menu, /blocks/<index>/content, /blocks/<index>/variant or /blocks/<index>/anchor.`);
+  refuse(`${pointer} is not allowed; a pointer must start with /title, /description, /menu, /blocks/<index>/content, /blocks/<index>/variant, /blocks/<index>/anchor or /blocks/<index>/hidden.`);
 }
 
 function walk(root: unknown, tokens: string[], pointer: string): unknown {
@@ -167,7 +169,7 @@ function checkAt(at: unknown, max: number, what: string): number {
 /** The document key of an item: "<collection>/<slug>". */
 const itemKey = (kind: string, slug: string): string => `${kind}/${slug}`;
 
-export function applyOperations(pages: ReadonlyMap<string, unknown>, ops: unknown, docs: Documents = { items: new Map(), settings: new Map() }): ApplyResult {
+export function applyOperations(pages: ReadonlyMap<string, unknown>, ops: unknown, docs: Documents = { items: new Map(), settings: new Map() }, fixedBrand = false, fixedMenu = false): ApplyResult {
   if (!Array.isArray(ops)) return { ok: false, problems: ["The operations must be a list."] };
   if (ops.length > MAX_OPERATIONS) {
     return { ok: false, problems: [`Too many operations: ${ops.length}. One proposal may hold at most ${MAX_OPERATIONS}.`] };
@@ -215,7 +217,7 @@ export function applyOperations(pages: ReadonlyMap<string, unknown>, ops: unknow
   const forms = cloneAll(docs.forms ?? new Map());
   const originalForms = docs.forms ?? new Map<string, unknown>();
   const removedFromPages = new Map<string, string[]>();
-  const scope: Scope = { pages: work, items, settings, forms, originalPages: pages, originalItems: docs.items, originalForms, removedFromPages };
+  const scope: Scope = { pages: work, items, settings, forms, originalPages: pages, originalItems: docs.items, originalForms, removedFromPages, fixedBrand, fixedMenu };
 
   const moved: string[] = [];
   for (const [index, raw] of ops.entries()) {
@@ -260,6 +262,10 @@ interface Scope {
   originalItems: ReadonlyMap<string, unknown>;
   originalForms: ReadonlyMap<string, unknown>;
   removedFromPages: Map<string, string[]>;
+  /** The site's brand is fixed (`fixedBrand`): every brand change is refused. */
+  fixedBrand: boolean;
+  /** The site's menu is code (`fixedMenu`): a page's `/menu` is never set and a new page brings no menu entry. */
+  fixedMenu: boolean;
 }
 
 function applyOne(raw: unknown, scope: Scope, ids: Map<string, (string | null)[]>, moved: string[]): void {
@@ -269,6 +275,8 @@ function applyOne(raw: unknown, scope: Scope, ids: Map<string, (string | null)[]
   if (typeof op !== "string" || !OP_NAMES.includes(op)) {
     return refuse(`unknown operation; use one of ${OP_NAMES.join(", ")}.`);
   }
+  if (scope.fixedBrand && (op === "set_brand_color" || op === "set_font")) return refuse(BRAND_FIXED_MESSAGE);
+  if (scope.fixedMenu && "page" in raw && typeof raw.pointer === "string" && /^\/menu(\/|$)/.test(raw.pointer)) return refuse(MENU_FIXED_MESSAGE);
   const pointerOp = op === "set" || op === "insert_item" || op === "remove_item";
   const allowed = pointerOp ? [...OP_KEYS[op], ...TARGETS] : (OP_KEYS[op] ?? ["op", "page"]);
   for (const key of Object.keys(raw)) if (!allowed.includes(key)) refuse(`"${key}" is not a field of ${op}.`);
@@ -291,6 +299,7 @@ function applyOne(raw: unknown, scope: Scope, ids: Map<string, (string | null)[]
     if (work.has(page.path) || original.has(page.path)) {
       return refuse(`${page.path} already exists; use restore_page for an archived page or set to change it.`);
     }
+    if (scope.fixedMenu && "menu" in page) return refuse(MENU_FIXED_MESSAGE);
     const copy = structuredClone(page);
     work.set(page.path, copy);
     ids.set(page.path, Array.isArray(copy.blocks) ? copy.blocks.map(() => null) : []);
@@ -318,7 +327,7 @@ function applyOne(raw: unknown, scope: Scope, ids: Map<string, (string | null)[]
     const at = checkAt(raw.at, blocks.length + 1, "at");
     const block = raw.block;
     if (!isObject(block)) return refuse("the block must be an object with type and content.");
-    for (const key of Object.keys(block)) if (!BLOCK_KEYS.includes(key)) refuse(`"${key}" is not a field of a block; use type, variant, anchor and content.`);
+    for (const key of Object.keys(block)) if (!BLOCK_KEYS.includes(key)) refuse(`"${key}" is not a field of a block; use type, variant, anchor, hidden and content.`);
     if (typeof block.type !== "string" || !isObject(block.content)) return refuse("the block needs a type (text) and a content (object).");
     blocks.splice(at - 1, 0, structuredClone(block));
     blockIds.splice(at - 1, 0, null);
@@ -409,6 +418,7 @@ function applyDocumentPointerOp(op: string, raw: Json, scope: Scope, target: "it
   if (typeof name !== "string" || !(SETTINGS_NAMES as readonly string[]).includes(name) || !scope.settings.has(name)) {
     return refuse(`there are no settings called ${JSON.stringify(name)}; use one of ${SETTINGS_NAMES.join(", ")}.`);
   }
+  if (scope.fixedBrand && name === "brand") return refuse(BRAND_FIXED_MESSAGE);
   const doc = scope.settings.get(name) as Json;
   const guard: Guard = (tokens, pointer) => {
     if (name === "brand" && tokens[0] !== "logo") {

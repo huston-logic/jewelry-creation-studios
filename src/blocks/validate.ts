@@ -3,6 +3,7 @@
 // Import-free apart from its siblings, so Node scripts and Next both load it.
 import { BOOKING_FORM_ID } from "../booking/schema.ts";
 import {
+  CATALOG_BLOCK,
   ID_RE,
   MAX_ITEM_FILTER_VALUES,
   MAX_ITEM_OPTIONS,
@@ -10,11 +11,13 @@ import {
   QUOTE_FORM_ID,
 } from "../catalog/schema.ts";
 import type { CatalogSettings, PricingTable } from "../catalog/schema.ts";
+import { BLOG_PATH } from "../lib/blog.ts";
 import { COLLECTION_KINDS, SLUG_RE } from "../collections/schema.ts";
 import { CONTACT_FORM_ID, SHOWCASE_FORM_ID } from "../forms/schema.ts";
 import type { FormStatus } from "../forms/schema.ts";
 import { audioProviders, parseAudioUrl, parseVideoUrl, videoProviders } from "./embeds.ts";
 import {
+  ACTION_STYLES,
   BODY_HEADING_LEVELS,
   BODY_LIST_ITEMS_MAX,
   BODY_LIST_STYLES,
@@ -24,8 +27,12 @@ import {
   IMAGE_FOCUS,
   IMAGE_SHAPES,
   MENU_PLACES,
+  PAGE_PATH_RE,
   REQUIRED_LIVE,
+  RESERVED_FIRST_SEGMENTS,
   RESERVED_PATHS,
+  THANKS_PATH,
+  VAGUE_LINK_TEXT,
   fileForPath,
   pathForFile,
 } from "./schema.ts";
@@ -52,8 +59,7 @@ export type PageFile = { file: string; data: unknown; error?: string };
 
 export const PAGE_KEYS = ["path", "title", "description", "status", "menu", "blocks"];
 const MENU_KEYS = ["label", "order", "places"];
-const BLOCK_KEYS = ["type", "variant", "anchor", "content"];
-const PATH_RE = /^(?:\/|\/[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const BLOCK_KEYS = ["type", "variant", "anchor", "hidden", "content"];
 const ANCHOR_RE = /^[a-z][a-z0-9-]{0,39}$/;
 const KEBAB_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const IMAGE_RE = /^\/images\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i;
@@ -104,7 +110,24 @@ function altProblem(text: string): string | null {
   return null;
 }
 
+// Spaces, punctuation and arrows that link text may start or end with ("→ Read more", "Learn more »").
+const LINK_TEXT_TRIM = new Set([..." \t\n.,;:!?…→←»«›‹><–—-"]);
+
+/** Why link text is too vague to say where the link goes, or null. `what` names it for the message, such as "the button text". */
+export function vagueLinkProblem(text: string, what: string): string | null {
+  const chars = [...text.toLowerCase()];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && LINK_TEXT_TRIM.has(chars[start] as string)) start += 1;
+  while (end > start && LINK_TEXT_TRIM.has(chars[end - 1] as string)) end -= 1;
+  const plain = chars.slice(start, end).join("").replace(/\s+/g, " ");
+  if (!VAGUE_LINK_TEXT.includes(plain)) return null;
+  return `${what} "${text.trim()}" does not say where the link goes. Name the page or action, such as "See our services".`;
+}
+
 const LINK_HELP = "Use /page, /page#anchor, https://..., mailto:, tel:, @booking or a PDF like /files/price-sheet-k3x9q2mz.pdf.";
+
+const TRY_IT_SUFFIX = "?try-it";
 
 /** Why a link is not allowed, or null. */
 function linkProblem(href: string, ctx: Context): string | null {
@@ -138,13 +161,16 @@ function linkProblem(href: string, ctx: Context): string | null {
     return ctx.repo.fileExists(href) ? null : "is not a file in public/files/. Upload it first";
   }
   if (href.startsWith("/")) {
-    const hash = href.indexOf("#");
-    const path = hash === -1 ? href : href.slice(0, hash);
-    const anchor = hash === -1 ? null : href.slice(hash + 1);
-    if (!PATH_RE.test(path) && path !== "/contact/thanks") return `is not a page address. ${LINK_HELP}`;
+    // Try-it mode's way in (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md, T3): `<page path>?try-it`, nothing after it.
+    const tryIt = href.endsWith(TRY_IT_SUFFIX) && !href.includes("#");
+    const target = tryIt ? href.slice(0, -TRY_IT_SUFFIX.length) : href;
+    const hash = target.indexOf("#");
+    const path = hash === -1 ? target : target.slice(0, hash);
+    const anchor = hash === -1 ? null : target.slice(hash + 1);
+    if (!PAGE_PATH_RE.test(path) && path !== THANKS_PATH) return `is not a page address. ${LINK_HELP}`;
     if (anchor !== null && !ANCHOR_RE.test(anchor)) return `has a section name "${anchor}" that is not lowercase letters, numbers and hyphens`;
     if (ctx.pages === null) return null;
-    if (path === "/contact/thanks") return anchor === null ? null : "points to a section of the thanks page, which has none";
+    if (path === THANKS_PATH) return anchor === null ? null : "points to a section of the thanks page, which has none";
     const page = ctx.pages.get(path);
     if (page === undefined) return `points to ${path}, which is not a page on this site`;
     if (page.status !== "live") return `points to ${path}, which is archived; link to a live page or restore it`;
@@ -167,13 +193,14 @@ function actionFields(field: Field): Fields {
   return {
     label: { kind: "text", label: "Label", max: field.kind === "action" ? field.labelMax : 40 },
     href: { kind: "link", label: "Link" },
+    style: { kind: "choice", label: "Style", options: ACTION_STYLES, required: false },
   };
 }
 
 const childLabel = (parent: string, key: string) => (parent === "" ? `"${key}"` : `${parent}, "${key}"`);
 
 /** Checks an object's keys against its fields, then each value. `noun` names what accepts the fields, for the message. */
-function checkObject(value: unknown, fields: Fields, label: string, noun: string, where: string, ctx: Context, out: string[]): void {
+function checkObject(value: unknown, fields: Fields, label: string, noun: string, where: string, ctx: Context, out: string[], listEntry = false): void {
   const prefix = label === "" ? where : `${where}: ${label}`;
   if (!isRecord(value)) {
     out.push(label === "" ? `${where}: the content must be an object.` : `${prefix} must be an object.`);
@@ -181,7 +208,9 @@ function checkObject(value: unknown, fields: Fields, label: string, noun: string
   }
   const names = Object.keys(fields);
   for (const key of Object.keys(value)) {
-    if (!Object.hasOwn(fields, key)) out.push(`${where}: ${childLabel(label, key)} is not a field ${noun}. It accepts: ${names.join(", ")}.`);
+    if (listEntry && key === "hidden") {
+      if (value[key] !== true) out.push(`${where}: ${childLabel(label, key)} must be true (to hide the entry) or left out.`);
+    } else if (!Object.hasOwn(fields, key)) out.push(`${where}: ${childLabel(label, key)} is not a field ${noun}. It accepts: ${names.join(", ")}.`);
   }
   for (const name of names) {
     const field = fields[name] as Field;
@@ -215,7 +244,12 @@ function checkField(field: Field, value: unknown, label: string, where: string, 
       return;
     }
     case "action": {
+      const before = out.length;
       checkObject(value, actionFields(field), label, "a button accepts", where, ctx, out);
+      if (out.length === before && isRecord(value) && typeof value["label"] === "string") {
+        const vague = vagueLinkProblem(value["label"], `the button text in ${label}`);
+        if (vague) out.push(`${where}: ${vague}`);
+      }
       return;
     }
     case "image": {
@@ -258,6 +292,11 @@ function checkField(field: Field, value: unknown, label: string, where: string, 
     case "date": {
       if (typeof value !== "string" || !DATE_RE.test(value)) return say("must be a date written YYYY-MM-DD, like 2026-03-27.");
       if (!isRealDate(value)) say(`"${value}" is not a real date.`);
+      return;
+    }
+    case "datetime": {
+      if (typeof value !== "string" || !DATE_TIME_RE.test(value)) return say("must be a date and a time written YYYY-MM-DDTHH:MM, like 2026-03-27T18:30.");
+      if (!isRealDate(value.slice(0, 10)) || Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59) say(`"${value}" is not a real date and time.`);
       return;
     }
     case "number": {
@@ -337,10 +376,10 @@ function checkField(field: Field, value: unknown, label: string, where: string, 
     case "list": {
       if (!Array.isArray(value)) return say("must be a list.");
       if (value.length > field.max) say(`has ${count(value.length, "entry", "entries")}; this block takes at most ${field.max}.`);
-      else if (value.length < field.min) say(`has ${count(value.length, "entry", "entries")}; this block needs at least ${field.min}.`);
+      else if (value.filter((entry) => !(isRecord(entry) && entry["hidden"] === true)).length < field.min) say(`has ${count(value.length, "entry", "entries")}; this block needs at least ${field.min}${value.some((entry) => isRecord(entry) && entry["hidden"] === true) ? " that are not hidden" : ""}.`);
       value.forEach((item, index) => {
         const entry = `${label} entry ${index + 1}`;
-        if (field.of.kind === "object") checkObject(item, field.of.fields, entry, "this entry accepts", where, ctx, out);
+        if (field.of.kind === "object") checkObject(item, field.of.fields, entry, "this entry accepts", where, ctx, out, true);
         else checkField(field.of, item, entry, where, ctx, out);
       });
       if (field.of.kind === "object" && field.together !== undefined) {
@@ -361,6 +400,7 @@ function checkField(field: Field, value: unknown, label: string, where: string, 
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 /** True when a YYYY-MM-DD string is a day that exists (no February 30). */
 function isRealDate(text: string): boolean {
@@ -420,6 +460,8 @@ function checkInline(value: unknown, label: string, max: number, where: string, 
     if (out.length === before && isRecord(piece)) {
       length += (piece["text"] as string).length;
       visible = true;
+      const vague = vagueLinkProblem(piece["text"] as string, `the link text in ${here}`);
+      if (vague) out.push(`${where}: ${vague}`);
     }
   });
   if (!visible && pieces.every((p) => typeof p === "string")) say("is empty; it needs some text.");
@@ -533,8 +575,11 @@ export function validateRegistry(registry: readonly AnyBlockDefinition[], repo: 
     if (signature !== undefined && (signature.keyframes.trim() === "" || signature.reason.trim() === "")) {
       out.push(`${name}: a signature animation needs the name of its keyframes and a reason.`);
     }
+    if (def.notInPicker !== undefined && (typeof def.notInPicker !== "string" || def.notInPicker.trim() === "")) {
+      out.push(`${name}: notInPicker needs a plain reason (like "It needs a form made first.") or must be left out.`);
+    }
     const onlyOn = def.placement.onlyOn;
-    if (onlyOn !== undefined && !PATH_RE.test(onlyOn)) out.push(`${name}: placement onlyOn "${onlyOn}" must be a page path like /blog.`);
+    if (onlyOn !== undefined && !PAGE_PATH_RE.test(onlyOn)) out.push(`${name}: placement onlyOn "${onlyOn}" must be a page path like /blog.`);
     if (def.collection !== undefined && !(COLLECTION_KINDS as readonly string[]).includes(def.collection)) {
       out.push(`${name}: the collection "${def.collection}" is not one of ${COLLECTION_KINDS.join(", ")}.`);
     }
@@ -586,6 +631,43 @@ function checkString(data: Record<string, unknown>, key: string, min: number, ma
   }
 }
 
+export type SeoEntry = { file: string; title: unknown; description: unknown };
+
+const seoKey = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Titles and descriptions that repeat one from `earlier` or from an earlier entry in `entries`. The problem lands on the
+ * later file, so search engines can tell each page apart.
+ */
+export function duplicateSeoProblems(earlier: readonly SeoEntry[], entries: readonly SeoEntry[]): string[] {
+  const out: string[] = [];
+  const seen = { title: new Map<string, string>(), description: new Map<string, string>() };
+  const remember = (entry: SeoEntry): void => {
+    for (const key of ["title", "description"] as const) {
+      const text = entry[key];
+      if (typeof text === "string" && seoKey(text) !== "" && !seen[key].has(seoKey(text))) seen[key].set(seoKey(text), entry.file);
+    }
+  };
+  earlier.forEach(remember);
+  for (const entry of entries) {
+    for (const key of ["title", "description"] as const) {
+      const text = entry[key];
+      if (typeof text !== "string" || seoKey(text) === "") continue;
+      const other = seen[key].get(seoKey(text));
+      if (other !== undefined) {
+        out.push(`${entry.file}: the ${key} "${text.trim()}" is the same as ${other}'s; every page needs its own ${key} so search engines can tell the pages apart.`);
+      }
+    }
+    remember(entry);
+  }
+  return out;
+}
+
+/** The live pages' SEO text, for the duplicate check. Archived pages are not built, so they do not count. */
+export function liveSeoEntries(files: readonly PageFile[]): SeoEntry[] {
+  return files.flatMap(({ file, data, error }) => (error === undefined && isRecord(data) && data["status"] === "live" ? [{ file, title: data["title"], description: data["description"] }] : []));
+}
+
 function checkMenu(menu: unknown, file: string, out: string[]): void {
   if (!isRecord(menu)) {
     out.push(`${file}: "menu" must be an object with ${quoted(MENU_KEYS)}.`);
@@ -600,6 +682,8 @@ function checkMenu(menu: unknown, file: string, out: string[]): void {
     else {
       const bad = textProblem(label);
       if (bad) out.push(`${file}: menu "label" ${bad}.`);
+      const vague = vagueLinkProblem(label, 'the menu label');
+      if (vague) out.push(`${file}: ${vague}`);
     }
   }
   if (menu["order"] !== undefined && !Number.isInteger(menu["order"])) out.push(`${file}: menu "order" must be a whole number.`);
@@ -646,6 +730,7 @@ function checkBlocks(file: string, path: string, blocks: unknown, defs: Map<stri
     if (block["content"] === undefined) out.push(`${where}: "content" is missing.`);
     else out.push(...validateContent(def, block["content"], where, ctx));
 
+    if (block["hidden"] !== undefined && block["hidden"] !== true) out.push(`${where}: "hidden" must be true (to hide the section) or left out.`);
     const variant = block["variant"];
     if (variant !== undefined && (typeof variant !== "string" || !def.variants.some((v) => v.name === variant))) {
       out.push(`${where}: variant ${JSON.stringify(variant)} does not exist; this block has: ${def.variants.map((v) => v.name).join(", ")}.`);
@@ -687,6 +772,21 @@ function checkBlocks(file: string, path: string, blocks: unknown, defs: Map<stri
 }
 
 /**
+ * Why a two-level path is refused: its first segment already owns the addresses under it. null when the path is fine. An
+ * archived page is not built, so it never meets the catalog's pieces and is judged against the catalog only once it is live
+ * again (page files are never deleted, so it must not fail the check while it waits).
+ */
+function firstSegmentProblem(path: string, catalogPaths: ReadonlySet<string>, live: boolean): string | null {
+  const [first, second] = path.slice(1).split("/");
+  if (second === undefined || first === undefined) return null;
+  const owner = `/${first}`;
+  if (RESERVED_FIRST_SEGMENTS.includes(first)) return `starts with ${owner}, which the site reserves; choose another first word`;
+  if (owner === BLOG_PATH) return `starts with ${owner}, where the posts live; put the page elsewhere`;
+  if (live && catalogPaths.has(owner)) return `starts with ${owner}, the catalog page, whose pieces live under it; put the page elsewhere`;
+  return null;
+}
+
+/**
  * Judges a whole set of page files. Unreadable files are reported by name. Problems come back as plain sentences, in file
  * order; an empty list means the content is good.
  */
@@ -724,6 +824,7 @@ export function validatePages(
     ...(extra.catalog !== undefined ? { catalog: extra.catalog } : {}),
   };
 
+  const catalogPaths = new Set(readable.filter((page) => page.data["status"] === "live" && Array.isArray(page.data["blocks"]) && page.data["blocks"].some((block) => isRecord(block) && block["type"] === CATALOG_BLOCK)).map((page) => page.path));
   const fileByPath = new Map<string, string>();
   let headerLinks = 0;
   for (const { file, data, path } of readable) {
@@ -732,8 +833,9 @@ export function validatePages(
 
     if (data["path"] !== undefined) {
       if (typeof data["path"] !== "string") out.push(`${file}: "path" must be text.`);
-      else if ((RESERVED_PATHS as readonly string[]).includes(path)) out.push(`${file}: the path "${path}" is reserved by the site; choose another.`);
-      else if (!PATH_RE.test(path)) out.push(`${file}: the path "${path}" must be / or one lowercase word like /about (letters, numbers and hyphens).`);
+      else if (RESERVED_PATHS.includes(path)) out.push(`${file}: the path "${path}" is reserved by the site; choose another.`);
+      else if (!PAGE_PATH_RE.test(path)) out.push(`${file}: the path "${path}" must be /, one lowercase word like /about, or two like /services/residential (letters, numbers and hyphens; never deeper).`);
+      else if (firstSegmentProblem(path, catalogPaths, data["status"] === "live") !== null) out.push(`${file}: the path "${path}" ${firstSegmentProblem(path, catalogPaths, data["status"] === "live")}.`);
       else {
         if (pathForFile(file) !== path) out.push(`${file}: the file name must match the path. The path "${path}" belongs in ${fileForPath(path)}.`);
         const other = fileByPath.get(path);
@@ -752,6 +854,8 @@ export function validatePages(
     }
     if (data["blocks"] !== undefined) checkBlocks(file, path, data["blocks"], defs, ctx, out);
   }
+
+  out.push(...duplicateSeoProblems([], liveSeoEntries(files)));
 
   for (const { where, href } of extra.links ?? []) {
     if (failedPaths.has(href.split("#")[0] as string)) continue;

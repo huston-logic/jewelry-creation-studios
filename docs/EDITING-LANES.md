@@ -14,6 +14,10 @@ waiting for your yes, your recent changes (with Withdraw or Undo), and how to co
 
 ## How a change works
 
+There are three ways: by chat, by tapping the page, or by asking in the ask box.
+
+### By chat
+
 1. Ask your AI app for the change in plain words.
 2. Read the list it shows. It lists exactly what will change, with the old and new words.
 3. Say yes. The change goes live in a few minutes (about 5, after the same checks as every other change). Until your
@@ -22,6 +26,33 @@ waiting for your yes, your recent changes (with Withdraw or Undo), and how to co
 5. Ask "undo that" to take a change back (a change still being checked is withdrawn instead). The undo shows a list
    too, and you say yes to it.
 6. Anything outside these lanes is passed to Huston Logic.
+
+### By tapping the page (Edit mode)
+
+1. Open your owner page and choose **Edit this site**.
+2. Tap anything on the page. One sheet slides up from the bottom with big tiles, one word each. The thing you tapped comes first, as **Text**, **Image** or **Button**. Then come **Section**, **Switch page**, **New**, **Files**, **Style** and **Business**. Each tile opens its own screen, with **Back** to return.
+3. To change words, open **Text** and choose **Change the words**. On a phone, the words open in a card at the top of the screen, so the keyboard never covers them. With the ask box on, you can also pick one of the suggestions on the same screen.
+4. To move or remove a section, open **Section**. To add a section, or make a new page, open **New**. To add one more item to a list in a section (a question, a step), open **New** and choose **Item in this list**. To take an item out, tap it and open **Section**, then **Take out this item**. The photos and files you have added are in **Files**, and **Pick from your files** on an image puts one on the page. To add a team member, post, video or episode, open **New** on the section that shows them and choose **Add a ...**; to take one out, tap it, open **Section** and choose **Take out this ...**. **Design** on the **Section** screen picks another look for the section, and a video's address is changed there too. New testimonials need the client's written OK first, so they are asked for by sending the request to Huston Logic.
+5. To change a page's name in the menu, or its title and description for search, open **Switch page**. To change the brand colors or fonts, open **Style**. A color shows on the page at once. A picked font shows on the page at once. To try a whole look (the colors and fonts together), tap one under **Looks**. The page changes at once, and **Take it back** undoes it. To change your opening hours, social links, service area or address, open **Business** and press **Save facts**. To set how the site sounds, open **Business**, then **Voice**, and press **Save voice**. Each change shows as not yet live until you publish it.
+6. You see each change on the page, marked as not yet live. Nothing is live until you press **Review and publish**, read the list, then press **Publish**.
+7. The bar says when it is live. **Undo last change** takes it back.
+
+Edit mode is on only once Huston Logic has turned it on for your site.
+
+### By asking (the ask box in Edit mode)
+
+1. Tap the thing you mean first. On its first screen, **Ask for something else** asks about its section. On the **Text** screen, **Rewrite it for me** asks about the field's section. On the **Section** screen, **Ask for a change to this section** asks about that section.
+2. Type or say what you want.
+3. The box sorts what you asked into one of three sizes:
+   - **Small:** the changes show on the page at once, not yet live. This uses 1 ask.
+   - **Medium** (many changes, on many sections or pages): the box first says back what it thinks you want, with **Build**, **Change my ask** and **Cancel**. Nothing more is used until you press **Build**; a medium ask uses 5 asks in all. Then every change shows on the page, not yet live, and **Undo** takes all of them back in one go. If part of it could not be done, the box lists what was left.
+   - **Big, or one that needs Huston Logic** (something that does not exist yet, or accounts, payments or outside systems): the box says what it understood and offers **Send this to Huston Logic**, with the write-up filled in for you.
+   Or the box asks you one question.
+   (Big builds, a preview of a new section design you accept or drop, are off and not built yet; see "Big builds (off)" in docs/EDITING.md.)
+4. **Drop last ask** in the bar takes those changes back.
+5. Press **Review and publish**, read the list, then press **Publish** as usual.
+
+The ask box is on only once Huston Logic has turned it on for your site. Each ask uses one of your monthly asks; the bar shows how many are left.
 
 ## Lane 1: Do it yourself by chatting
 
@@ -34,7 +65,14 @@ Ask for any of these in plain words.
 - **Offer a PDF to download**, such as a price sheet. Works today. Upload the PDF on your owner page, then ask your AI
   app for a button or a link to it.
 - **Add, remove or reorder sections** on a page, using the sections listed below. Works today.
-- **Add a new page** made from those sections. Works today.
+- **Add a new page** made from those sections. Works today. A page can also sit under another, such as "a page under
+  Services" at `/services/residential`. It goes no deeper, and it cannot go under your blog or your catalog page.
+- **Add, move and remove sections from Edit mode, and make a new page.** Tap a section, then open **Section** to move
+  or remove it. To add one, open **New**, then **Section**, pick one of your section designs and tap its words and
+  photos. To make a new page, open **New**, then **Page**. Some sections must stay (the top section, the contact form,
+  the catalog and the post list), and the sheet says why.
+  Works today, once Edit mode is on for your site. The changes show on the page and are published with **Publish**. See the Sections and new pages part of
+  the Edit mode section in [EDITING.md](EDITING.md).
 - **Add a page to the menu.** The menu has a header, a footer and a legal line. Works today.
 - **Archive a page.** An archived page leaves the site and the menu. Nothing is deleted, and you can ask for the page
   back at any time. Works today.
@@ -51,12 +89,18 @@ Ask for any of these in plain words.
 - **Add testimonials.** You give the quote and the name of the person who said it. The AI app never writes a quote or
   a name you did not give it. Works today.
 - **Add team members.** A name, a role, an optional bio and an optional photo. Works today.
-- **Change your business details**: phone number, email address, address, opening hours and social links. They show in
-  the header and footer and on any page with a business details section. Works today.
+- **Change your business details**: phone number, email address, address, service area, opening hours and social links.
+  They show in the header and footer and on any page with a business details section. The service area shows on no
+  page yet. Works today. You can also change them on the **Business** screen in Edit mode, once Edit mode is on for your
+  site. See "Business: facts and voice" in [EDITING.md](EDITING.md).
+- **Set your voice.** The words that tell the AI how your site sounds: how it sounds, how it speaks to customers, words
+  it uses and never uses, and one example sentence. Shown on no page. Works today on the **Business** screen in Edit
+  mode, under **Voice**, once Edit mode is on for your site.
 - **Change your brand colors.** You can change the brand color and the accent color. A color that makes text hard to
   read is refused, and the AI app offers the nearest shade that passes. A brand change is previewed before you say
   yes. Works today.
 - **Choose fonts** from the list the site offers (headings, body and the italic accent). Works today.
+- **Pick a look** from the looks the site offers. A look sets the brand color, the accent color and the three fonts together. Tap **Style**, then **Looks**. It shows on every page at once, marked as not yet live, until you press **Review and publish**, then **Publish**. Works today, once Edit mode is on for your site. See the Looks part of the Edit mode section in [EDITING.md](EDITING.md).
 - **Use your logo.** Upload a logo image and it replaces the business name in the header. It must be at least 160 by
   80 pixels. Works today.
 - **Put up a site notice**: one short line at the top of every page, with an optional link and an optional last day.
@@ -119,6 +163,7 @@ Each section below is one block you can place on a page. The list says what each
 - **Quote builder**: A panel where the visitor picks a piece, chooses its options, sees the price change and asks for a quote. Name a piece to preselect it; otherwise the visitor chooses from every visible piece. It is left out of the page while no piece is visible. (You can choose a look: **panel**, one centred panel with the heading and introduction above the builder; **beside**, the heading and introduction on the left, the builder panel on the right, stacked on phones.)
 - **Gift cards**: Sells gift cards: the visitor chooses one of the amounts you list (or an amount of their own, if you allow one), says who it is for and pays on the payment company's own page. The amounts, the redeem wording and the terms come from the gift card settings, not from this block. While selling is off it shows a plain note that gift cards are not on sale. It can only be on a live page once the site's payments are set up. (You can choose a look: **panel**, one centred column: the heading and introduction above the form panel, the redeem wording and terms below it; **beside**, the heading, introduction, redeem wording and terms on the left, the form panel on the right, stacked on phones.)
 - **Booking**: Lets a visitor book a time: they choose one of your services, say how many people are coming, pick a day and a time for each session, leave their details and, where you ask for it, pay a deposit or the whole price on the payment company's own page. The services, hours, prices and wording come from the booking settings, not from this block, and every booking goes on your calendar. You can name a service to start with selected. It can only be on a live page once booking is connected for the site, and a page can hold one.
+- **Events**: The upcoming events from your Events collection, soonest first, each with its day, time, place and a short description. Events that have passed leave the list when the site is next published. Add events in the collection; this block shows them. (You can choose a look: **list**, one row per event, divided by soft lines, with its day and time above its name, place and description; **cards**, the events are cards in a grid, each with its day and time, name, place and description.)
 - **Hero with photo slideshow**: The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.
 - **Facts row**: A quiet row of short facts, each a large value with a line under it. It can open with the Google rating, which is set in one place (src/content/google-rating.json).
 - **Statement**: One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath. (You can choose a look: **drop-cap**, the first letter is a large rust capital; **plain**, a full-size heading at the left and the text, a little smaller, at the right. One column on phones.)
@@ -155,6 +200,9 @@ These need Huston Logic. Ask, and Huston Logic will tell you what it takes.
 - **Background and text colors.** The design sets these. Huston Logic changes them.
 - **Spacing, shape and motion.** The design sets these. Huston Logic changes them.
 - **A font that is not on the list.** Huston Logic checks the font and adds it. Fonts on the list are in Lane 1.
+- **Brand colors, fonts and logo on a fixed-brand site.** Some sites have a brand that does not fit the settings above
+  (their own colors, font and drawn logo, set in code). On those sites the brand colors, the fonts and the logo are Lane 3:
+  the AI app says they are set by Huston Logic and changes nothing. Looks are not offered on those sites either. Everything else in Lane 1 works as usual.
 - **Changes to how the contact form sends notes.** Huston Logic builds it.
 - **Catalog setup and the first load.** Huston Logic fills in the catalog's filters and pricing table, imports the first
   set of pieces and their photos from a spreadsheet, and adds the catalog page. After that the owner changes the catalog
