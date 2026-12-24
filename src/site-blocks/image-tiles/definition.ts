@@ -2,25 +2,25 @@ import { defineBlock } from "../../blocks/schema.ts";
 
 export const imageTilesDefinition = defineBlock({
   type: "image-tiles",
-  title: "Image tiles",
+  title: "Tall photos with links",
   description: "Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.",
   source: "site",
   fields: {
-    eyebrow: { kind: "text", label: "Small line above the heading", max: 40, required: false },
-    heading: { kind: "text", label: "Heading", max: 60 },
+    eyebrow: { kind: "text", label: "The small line above the headline", max: 40, required: false },
+    heading: { kind: "text", label: "The headline", max: 60 },
     tiles: {
       kind: "list",
-      label: "Tiles",
+      label: "The photos with their words",
       min: 3,
       max: 4,
       of: {
         kind: "object",
-        label: "Tile",
+        label: "One photo with its words",
         fields: {
-          image: { kind: "image", shape: "4:5", label: "Photo" },
-          title: { kind: "text", label: "Title", max: 40 },
-          body: { kind: "text", label: "Text", max: 140 },
-          link: { kind: "action", label: "Link", labelMax: 40 },
+          image: { kind: "image", shape: "4:5", label: "The photo" },
+          title: { kind: "text", label: "The words under the photo", max: 40 },
+          body: { kind: "text", label: "The line that explains it", max: 140 },
+          link: { kind: "action", label: "The link", labelMax: 40 },
         },
       },
     },

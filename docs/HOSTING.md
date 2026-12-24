@@ -42,7 +42,7 @@ writes about one key per file (about 120 on that test site), and every form, boo
 
 Source: Cloudflare's [Workers limits page](https://developers.cloudflare.com/workers/platform/limits/).
 
-`npm run provision -- --check <site folder>` reports the account's plan (`docs/PROVISION.md`, section 10). Choosing or
+In the site template's repo, `npm run provision -- --check <site folder>` reports the account's plan (its `docs/PROVISION.md`, section 10). Choosing or
 changing the plan is done in the Cloudflare dashboard (Billing), by Grant. It costs money, so the script never does it.
 
 ## Upload storage and Images

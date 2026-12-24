@@ -2346,7 +2346,7 @@
     },
     {
       "type": "slideshow-hero",
-      "title": "Hero with photo slideshow",
+      "title": "Top of the home page: three photos that take turns",
       "description": "The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.",
       "source": "site",
       "variants": [
@@ -2376,14 +2376,14 @@
         {
           "name": "kicker",
           "kind": "text",
-          "label": "Small italic line above the headline",
+          "label": "The small line above the headline",
           "required": true,
           "max": 60
         },
         {
           "name": "title",
           "kind": "text",
-          "label": "Headline",
+          "label": "The headline",
           "help": "The page's one main heading, in white.",
           "required": true,
           "max": 70
@@ -2391,7 +2391,7 @@
         {
           "name": "titleAccent",
           "kind": "text",
-          "label": "Last words of the headline",
+          "label": "The last words of the headline",
           "help": "Shown in gold italic after the headline.",
           "required": false,
           "max": 30
@@ -2399,28 +2399,28 @@
         {
           "name": "line",
           "kind": "text",
-          "label": "Line under the rule",
+          "label": "The line under the headline",
           "required": true,
           "max": 90
         },
         {
           "name": "action",
           "kind": "action",
-          "label": "Button",
+          "label": "The button",
           "required": true,
           "labelMax": 30
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Second link",
+          "label": "The link beside the button",
           "required": true,
           "labelMax": 40
         },
         {
           "name": "slides",
           "kind": "list",
-          "label": "Photos",
+          "label": "The photos",
           "required": true,
           "items": {
             "min": 3,
@@ -2428,13 +2428,13 @@
           },
           "of": {
             "kind": "object",
-            "label": "Photo",
+            "label": "One photo",
             "required": true,
             "fields": [
               {
                 "name": "image",
                 "kind": "image",
-                "label": "Wide photo",
+                "label": "The photo on a computer",
                 "help": "The first photo loads first; the other two after the page is ready.",
                 "required": true,
                 "shape": "3:2"
@@ -2442,7 +2442,7 @@
               {
                 "name": "phone",
                 "kind": "image",
-                "label": "Photo for phones",
+                "label": "The photo on a phone",
                 "help": "Without one, the wide photo is cropped.",
                 "required": false,
                 "shape": "4:5"
@@ -2519,13 +2519,13 @@
         {
           "name": "rating",
           "kind": "boolean",
-          "label": "Open with the Google rating",
+          "label": "Start with the Google rating",
           "required": false
         },
         {
           "name": "facts",
           "kind": "list",
-          "label": "Facts",
+          "label": "The facts",
           "required": true,
           "items": {
             "min": 2,
@@ -2533,20 +2533,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Fact",
+            "label": "One fact",
             "required": true,
             "fields": [
               {
                 "name": "value",
                 "kind": "text",
-                "label": "Value",
+                "label": "The large words or number",
                 "required": true,
                 "max": 20
               },
               {
                 "name": "label",
                 "kind": "text",
-                "label": "Line under it",
+                "label": "The line under it",
                 "required": true,
                 "max": 60
               }
@@ -2574,7 +2574,7 @@
     },
     {
       "type": "statement",
-      "title": "Statement",
+      "title": "A few large words",
       "description": "One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath.",
       "source": "site",
       "variants": [
@@ -2606,21 +2606,21 @@
         {
           "name": "heading",
           "kind": "text",
-          "label": "Small heading",
+          "label": "The small heading",
           "required": true,
           "max": 60
         },
         {
           "name": "text",
           "kind": "text",
-          "label": "Text",
+          "label": "The large words",
           "required": true,
           "max": 420
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link under the words",
           "required": false,
           "labelMax": 50
         }
@@ -2636,7 +2636,7 @@
     },
     {
       "type": "feature",
-      "title": "Feature with a photo to the edge",
+      "title": "Large photo beside words",
       "description": "A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls.",
       "source": "site",
       "variants": [
@@ -2668,7 +2668,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Cropped close to square on wide screens, taller on phones.",
           "required": true,
           "shape": "1:1"
@@ -2676,7 +2676,7 @@
         {
           "name": "number",
           "kind": "text",
-          "label": "Number under the photo",
+          "label": "The number under the photo",
           "help": "Like 01. Shown with the small line above the heading as the photo's caption.",
           "required": false,
           "max": 2
@@ -2684,21 +2684,21 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 70
         },
         {
           "name": "paragraphs",
           "kind": "list",
-          "label": "Paragraphs",
+          "label": "The paragraphs",
           "required": true,
           "items": {
             "min": 1,
@@ -2706,13 +2706,13 @@
           },
           "of": {
             "kind": "object",
-            "label": "Paragraph",
+            "label": "One paragraph",
             "required": true,
             "fields": [
               {
                 "name": "text",
                 "kind": "text",
-                "label": "Paragraph",
+                "label": "The paragraph",
                 "required": true,
                 "max": 400
               }
@@ -2722,7 +2722,7 @@
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link under the words",
           "required": false,
           "labelMax": 50
         }
@@ -2775,28 +2775,28 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 70
         },
         {
           "name": "aside",
           "kind": "text",
-          "label": "Line beside the heading",
+          "label": "The line beside the headline",
           "required": false,
           "max": 120
         },
         {
           "name": "steps",
           "kind": "list",
-          "label": "Steps",
+          "label": "The steps",
           "required": true,
           "items": {
             "min": 2,
@@ -2804,20 +2804,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Step",
+            "label": "One step",
             "required": true,
             "fields": [
               {
                 "name": "lead",
                 "kind": "text",
-                "label": "Opening words",
+                "label": "The first words of the step",
                 "required": true,
                 "max": 80
               },
               {
                 "name": "body",
                 "kind": "text",
-                "label": "Text",
+                "label": "The words that explain it",
                 "required": true,
                 "max": 280
               }
@@ -2851,7 +2851,7 @@
     },
     {
       "type": "image-tiles",
-      "title": "Image tiles",
+      "title": "Tall photos with links",
       "description": "Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.",
       "source": "site",
       "variants": [
@@ -2878,21 +2878,21 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "tiles",
           "kind": "list",
-          "label": "Tiles",
+          "label": "The photos with their words",
           "required": true,
           "items": {
             "min": 3,
@@ -2900,34 +2900,34 @@
           },
           "of": {
             "kind": "object",
-            "label": "Tile",
+            "label": "One photo with its words",
             "required": true,
             "fields": [
               {
                 "name": "image",
                 "kind": "image",
-                "label": "Photo",
+                "label": "The photo",
                 "required": true,
                 "shape": "4:5"
               },
               {
                 "name": "title",
                 "kind": "text",
-                "label": "Title",
+                "label": "The words under the photo",
                 "required": true,
                 "max": 40
               },
               {
                 "name": "body",
                 "kind": "text",
-                "label": "Text",
+                "label": "The line that explains it",
                 "required": true,
                 "max": 140
               },
               {
                 "name": "link",
                 "kind": "action",
-                "label": "Link",
+                "label": "The link",
                 "required": true,
                 "labelMax": 40
               }
@@ -2980,7 +2980,7 @@
     },
     {
       "type": "photo-band",
-      "title": "Photo band",
+      "title": "Wide photo with words over it",
       "description": "A photo across the whole page with a few words and one link over a dark gradient.",
       "source": "site",
       "variants": [
@@ -3007,7 +3007,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Leave the left side quiet: the words sit there (at the bottom on phones).",
           "required": true,
           "shape": "16:9"
@@ -3015,28 +3015,28 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "body",
           "kind": "text",
-          "label": "Text",
+          "label": "The words under the headline",
           "required": true,
           "max": 220
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link",
+          "label": "The link",
           "required": true,
           "labelMax": 40
         }
@@ -3057,7 +3057,7 @@
     },
     {
       "type": "questions",
-      "title": "Questions beside a heading",
+      "title": "Questions beside a headline",
       "description": "A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.",
       "source": "site",
       "variants": [
@@ -3084,21 +3084,21 @@
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "link",
           "kind": "action",
-          "label": "Link under the heading",
+          "label": "The link under the headline",
           "required": false,
           "labelMax": 40
         },
         {
           "name": "items",
           "kind": "list",
-          "label": "Questions",
+          "label": "The questions",
           "required": true,
           "items": {
             "min": 1,
@@ -3106,20 +3106,20 @@
           },
           "of": {
             "kind": "object",
-            "label": "Question",
+            "label": "One question and its answer",
             "required": true,
             "fields": [
               {
                 "name": "question",
                 "kind": "text",
-                "label": "Question",
+                "label": "The question",
                 "required": true,
                 "max": 140
               },
               {
                 "name": "answer",
                 "kind": "text",
-                "label": "Answer",
+                "label": "The answer",
                 "required": true,
                 "max": 900
               }
@@ -3147,7 +3147,7 @@
     },
     {
       "type": "closing-photo",
-      "title": "Closing call to action on dark",
+      "title": "Closing invitation on dark",
       "description": "The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted.",
       "source": "site",
       "variants": [
@@ -3179,7 +3179,7 @@
         {
           "name": "image",
           "kind": "image",
-          "label": "Photo",
+          "label": "The photo",
           "help": "Darkened behind the words. Used by the photo variant.",
           "required": false,
           "shape": "16:9"
@@ -3187,35 +3187,35 @@
         {
           "name": "eyebrow",
           "kind": "text",
-          "label": "Small line above the heading",
+          "label": "The small line above the headline",
           "required": false,
           "max": 40
         },
         {
           "name": "heading",
           "kind": "text",
-          "label": "Heading",
+          "label": "The headline",
           "required": true,
           "max": 60
         },
         {
           "name": "body",
           "kind": "text",
-          "label": "Text",
+          "label": "The words under the headline",
           "required": false,
           "max": 220
         },
         {
           "name": "action",
           "kind": "action",
-          "label": "Button",
+          "label": "The button",
           "required": true,
           "labelMax": 40
         },
         {
           "name": "callLead",
           "kind": "text",
-          "label": "Words before the phone number",
+          "label": "The words before the phone number",
           "help": "Like Or call. The number comes from the business details. Leave out for no phone line.",
           "required": false,
           "max": 40

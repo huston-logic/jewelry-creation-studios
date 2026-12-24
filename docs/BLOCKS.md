@@ -1525,7 +1525,7 @@ A heading and a list of things with a price each, such as services, a menu or a 
 }
 ```
 
-## Hero with photo slideshow (`slideshow-hero`)
+## Top of the home page: three photos that take turns (`slideshow-hero`)
 
 The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.
 
@@ -1541,15 +1541,15 @@ The top of the home page: three full-screen photos that crossfade slowly behind 
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `kicker` | Small italic line above the headline | yes | up to 60 characters |
-| `title` | Headline. The page's one main heading, in white. | yes | up to 70 characters |
-| `titleAccent` | Last words of the headline. Shown in gold italic after the headline. | no | up to 30 characters |
-| `line` | Line under the rule | yes | up to 90 characters |
-| `action` | Button | yes | button words up to 30 characters, a link, and optionally its look (button or link) |
-| `link` | Second link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `slides` | Photos | yes | 3 to 3 items |
-| `slides[].image` | Wide photo. The first photo loads first; the other two after the page is ready. | yes | a picture under /images/ with real alt text, shape 3:2 |
-| `slides[].phone` | Photo for phones. Without one, the wide photo is cropped. | no | a picture under /images/ with real alt text, shape 4:5 |
+| `kicker` | The small line above the headline | yes | up to 60 characters |
+| `title` | The headline. The page's one main heading, in white. | yes | up to 70 characters |
+| `titleAccent` | The last words of the headline. Shown in gold italic after the headline. | no | up to 30 characters |
+| `line` | The line under the headline | yes | up to 90 characters |
+| `action` | The button | yes | button words up to 30 characters, a link, and optionally its look (button or link) |
+| `link` | The link beside the button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `slides` | The photos | yes | 3 to 3 items |
+| `slides[].image` | The photo on a computer. The first photo loads first; the other two after the page is ready. | yes | a picture under /images/ with real alt text, shape 3:2 |
+| `slides[].phone` | The photo on a phone. Without one, the wide photo is cropped. | no | a picture under /images/ with real alt text, shape 4:5 |
 
 **Motion:** No entrance motion. The first block is the first paint, so it shows at once and never waits on motion. It carries the page's one focal animation (slideshow): Three photos of the bench crossfade on an 18 second loop. It has a pause button and is off under reduced motion.
 
@@ -1610,10 +1610,10 @@ A quiet row of short facts, each a large value with a line under it. It can open
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `rating` | Open with the Google rating | no | yes or no |
-| `facts` | Facts | yes | 2 to 4 items |
-| `facts[].value` | Value | yes | up to 20 characters |
-| `facts[].label` | Line under it | yes | up to 60 characters |
+| `rating` | Start with the Google rating | no | yes or no |
+| `facts` | The facts | yes | 2 to 4 items |
+| `facts[].value` | The large words or number | yes | up to 20 characters |
+| `facts[].label` | The line under it | yes | up to 60 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1639,7 +1639,7 @@ A quiet row of short facts, each a large value with a line under it. It can open
 }
 ```
 
-## Statement (`statement`)
+## A few large words (`statement`)
 
 One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath.
 
@@ -1654,9 +1654,9 @@ One large paragraph in the headline font under a small heading, with a link if w
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `heading` | Small heading | yes | up to 60 characters |
-| `text` | Text | yes | up to 420 characters |
-| `link` | Link | no | button words up to 50 characters, a link, and optionally its look (button or link) |
+| `heading` | The small heading | yes | up to 60 characters |
+| `text` | The large words | yes | up to 420 characters |
+| `link` | The link under the words | no | button words up to 50 characters, a link, and optionally its look (button or link) |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1673,7 +1673,7 @@ One large paragraph in the headline font under a small heading, with a link if w
 }
 ```
 
-## Feature with a photo to the edge (`feature`)
+## Large photo beside words (`feature`)
 
 A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls.
 
@@ -1688,13 +1688,13 @@ A large photo that runs to the edge of the page beside a heading, text and a lin
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Cropped close to square on wide screens, taller on phones. | yes | a picture under /images/ with real alt text, shape 1:1 |
-| `number` | Number under the photo. Like 01. Shown with the small line above the heading as the photo's caption. | no | up to 2 characters |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 70 characters |
-| `paragraphs` | Paragraphs | yes | 1 to 3 items |
-| `paragraphs[].text` | Paragraph | yes | up to 400 characters |
-| `link` | Link | no | button words up to 50 characters, a link, and optionally its look (button or link) |
+| `image` | The photo. Cropped close to square on wide screens, taller on phones. | yes | a picture under /images/ with real alt text, shape 1:1 |
+| `number` | The number under the photo. Like 01. Shown with the small line above the heading as the photo's caption. | no | up to 2 characters |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 70 characters |
+| `paragraphs` | The paragraphs | yes | 1 to 3 items |
+| `paragraphs[].text` | The paragraph | yes | up to 400 characters |
+| `link` | The link under the words | no | button words up to 50 characters, a link, and optionally its look (button or link) |
 
 **Motion:** No entrance motion. The photo has its own scroll-driven opening and drift (hl-feature-*, off under reduced motion).
 
@@ -1735,12 +1735,12 @@ Two to four numbered steps side by side on a quiet band, under a heading, with a
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 70 characters |
-| `aside` | Line beside the heading | no | up to 120 characters |
-| `steps` | Steps | yes | 2 to 4 items |
-| `steps[].lead` | Opening words | yes | up to 80 characters |
-| `steps[].body` | Text | yes | up to 280 characters |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 70 characters |
+| `aside` | The line beside the headline | no | up to 120 characters |
+| `steps` | The steps | yes | 2 to 4 items |
+| `steps[].lead` | The first words of the step | yes | up to 80 characters |
+| `steps[].body` | The words that explain it | yes | up to 280 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1772,7 +1772,7 @@ Two to four numbered steps side by side on a quiet band, under a heading, with a
 }
 ```
 
-## Image tiles (`image-tiles`)
+## Tall photos with links (`image-tiles`)
 
 Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.
 
@@ -1786,13 +1786,13 @@ Three or four tall photos, each with a title, a line and a link that says where 
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `tiles` | Tiles | yes | 3 to 4 items |
-| `tiles[].image` | Photo | yes | a picture under /images/ with real alt text, shape 4:5 |
-| `tiles[].title` | Title | yes | up to 40 characters |
-| `tiles[].body` | Text | yes | up to 140 characters |
-| `tiles[].link` | Link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `tiles` | The photos with their words | yes | 3 to 4 items |
+| `tiles[].image` | The photo | yes | a picture under /images/ with real alt text, shape 4:5 |
+| `tiles[].title` | The words under the photo | yes | up to 40 characters |
+| `tiles[].body` | The line that explains it | yes | up to 140 characters |
+| `tiles[].link` | The link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1843,7 +1843,7 @@ Three or four tall photos, each with a title, a line and a link that says where 
 }
 ```
 
-## Photo band (`photo-band`)
+## Wide photo with words over it (`photo-band`)
 
 A photo across the whole page with a few words and one link over a dark gradient.
 
@@ -1857,11 +1857,11 @@ A photo across the whole page with a few words and one link over a dark gradient
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Leave the left side quiet: the words sit there (at the bottom on phones). | yes | a picture under /images/ with real alt text, shape 16:9 |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `body` | Text | yes | up to 220 characters |
-| `link` | Link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `image` | The photo. Leave the left side quiet: the words sit there (at the bottom on phones). | yes | a picture under /images/ with real alt text, shape 16:9 |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `body` | The words under the headline | yes | up to 220 characters |
+| `link` | The link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1883,7 +1883,7 @@ A photo across the whole page with a few words and one link over a dark gradient
 }
 ```
 
-## Questions beside a heading (`questions`)
+## Questions beside a headline (`questions`)
 
 A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.
 
@@ -1897,11 +1897,11 @@ A heading at the left and questions at the right that open to show their answers
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `heading` | Heading | yes | up to 60 characters |
-| `link` | Link under the heading | no | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `items` | Questions | yes | 1 to 12 items |
-| `items[].question` | Question | yes | up to 140 characters |
-| `items[].answer` | Answer | yes | up to 900 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `link` | The link under the headline | no | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `items` | The questions | yes | 1 to 12 items |
+| `items[].question` | The question | yes | up to 140 characters |
+| `items[].answer` | The answer | yes | up to 900 characters |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1927,7 +1927,7 @@ A heading at the left and questions at the right that open to show their answers
 }
 ```
 
-## Closing call to action on dark (`closing-photo`)
+## Closing invitation on dark (`closing-photo`)
 
 The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted.
 
@@ -1942,12 +1942,12 @@ The last block on a page: a large centered heading and one button on black, over
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Darkened behind the words. Used by the photo variant. | no | a picture under /images/ with real alt text, shape 16:9 |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `body` | Text | no | up to 220 characters |
-| `action` | Button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `callLead` | Words before the phone number. Like Or call. The number comes from the business details. Leave out for no phone line. | no | up to 40 characters |
+| `image` | The photo. Darkened behind the words. Used by the photo variant. | no | a picture under /images/ with real alt text, shape 16:9 |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `body` | The words under the headline | no | up to 220 characters |
+| `action` | The button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `callLead` | The words before the phone number. Like Or call. The number comes from the business details. Leave out for no phone line. | no | up to 40 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 

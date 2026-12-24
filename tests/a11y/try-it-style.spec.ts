@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { axeClean, brandColors, brandFixedRefusal, changeWords, chooseFile, expectNoWrites, headline, isTouch, makePng, openScreen, press, sheet, SVG, tile, watch, webkitHeaders, openMore, fromChanges, changeWordsHere } from "./edit-sheet-support";
+import { axeClean, brandColors, brandFixedRefusal, chooseFile, expectNoWrites, headline, isTouch, makePng, openScreen, press, sheet, SVG, tile, watch, webkitHeaders, openMore, fromChanges, changeWordsHere } from "./edit-sheet-support";
 
 /** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
 const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
