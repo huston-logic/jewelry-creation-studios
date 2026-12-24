@@ -26,6 +26,7 @@ export const testEditorConfig = (overrides: Partial<EditorConfig> = {}): EditorC
   ignoredChecks: ["change-report", "change-scope", "Workers Builds"],
   productionBranch: "main",
   uploads: DEFAULT_UPLOADS,
+  fixedBrand: false,
   ...overrides,
 });
 
@@ -224,6 +225,7 @@ export interface TestEditor {
   kv: FakeKv;
   assets: FakeAssets;
   now: { value: Date };
+  config: EditorConfig;
 }
 
 /** An editor on a seeded site with ids p0000001, p0000002, ... and a movable clock. */
@@ -234,8 +236,9 @@ export function makeTestEditor(options: { github?: FakeGitHub; config?: Partial<
   const now = { value: new Date(TEST_NOW) };
   github.useClock(() => now.value.getTime());
   let counter = 0;
+  const config = testEditorConfig(options.config);
   const editor = createEditor({
-    config: testEditorConfig(options.config),
+    config,
     github,
     kv: kv.asNamespace(),
     assets,
@@ -245,5 +248,5 @@ export function makeTestEditor(options: { github?: FakeGitHub; config?: Partial<
     randomId: () => `p${String(++counter).padStart(7, "0")}`,
     ...options.deps,
   });
-  return { editor, github, kv, assets, now };
+  return { editor, github, kv, assets, now, config };
 }
