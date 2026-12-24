@@ -851,7 +851,34 @@ the fix. No review-a11y or design critique: nothing visible changed.
 | Time in checks | about 3 minutes: the two test files 3 times, `check:fast` once, `check` once |
 | Time waiting on CI | not counted here: CI runs after this commit is pushed; the result is in the summary to Grant |
 
-## Record: launch checks recorded (2026-12-19, moved from STATUS.md 2026-12-24, unchanged)
+## Last run: status brought up to date after launch (2026-12-07)
+
+Docs only, from a cloud session (Claude Fable) during Grant's check of all five repos. This file still said the launch PR was open.
+- Current state and Needs Grant now match GitHub (#14 merged 2026-12-04) and the live site, read on 2026-12-07.
+- Moved to `docs/history/STATUS-history.md`, unchanged: the For the master lines and the contact form fix run's section.
+- Not changed: any code, setting, secret or page. Not checked: www to the bare domain, canonical tags, structured data.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 15 minutes |
+| Commits | 1 |
+| Time in checks | under 1 minute (`check:process`) |
+| Time waiting on CI | not waited |
+
+## Record: moved from STATUS.md on 2026-12-14 (unchanged)
+
+## Last run: template port, as a draft (2026-12-13)
+
+Cloud session, Grant's run of 13 December, stage 4. One draft pull request (never merged): the template port in Needs Grant 10. No price, payment, calendar, PayPal, Sheet or secret touched; no order placed. Worker routes changed: `/api/try-it/ask` (404 while off), the editor's `/owner`, `/mcp` and OAuth paths (404 while the editor is off), `/_sections/*` (never reaches the Worker); none is on the payment path. `npm run check`, `npm run build` and `npm run build:launch` pass.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 1 hour (14:05 to 15:05 UTC) |
+| Commits | 3 plus this STATUS commit |
+| Time in checks | about 30 minutes |
+| Time waiting on CI | the draft's checks, see the PR |
+
+## Last run: launch checks recorded (2026-12-19)
 
 Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Current state, Needs Grant and For the master.
 - Needs Grant 1 and 4 are done; 3 is mostly done (www, Search Console, Bing, Crawler Hints, DNSSEC, uptime monitor).
