@@ -24,7 +24,7 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 - **Live:** jewelrycreationstudios.com serves `main`: `/site-version.json` named commit 76fc821, built 2026-12-05 06:07 UTC (read
   2026-12-07). That day `/robots.txt` allowed every crawler and named the sitemap, and the sitemap listed 334 addresses (10 pages and
   324 designs), all on the bare https domain. A merge into `main` deploys through Workers Builds.
-- **Open:** Dependabot #15 and #16. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the
+- **Open:** the template port, four pull requests (the table under Needs Grant), and Dependabot #24 and #25. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the
   live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
 - **Google rating:** 4.9 and 90 reviews (Choice Jewelers'), on Home; update `src/content/google-rating.json`. Never in structured data.
 - **Tags:** GA4, Google Ads and Meta have no IDs, so none load; the privacy page says the site uses no outside analytics.
@@ -45,6 +45,23 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 
 In order. Every step here is an account, a secret, DNS, money or a decision, so it is yours.
 
+**Look at and merge these four, in this order (this site is live, so nothing merges itself).** For each: open the preview, compare it with
+jewelrycreationstudios.com, then on GitHub choose **Create a merge commit** (not "Squash and merge": each one is built on the one before, and
+squashing makes the next one clash). Wait until `/site-version.json` on the live site names the merge before the next one. Before the first,
+in this repo's folder on your Mac: `git fetch`, `git switch claude/port-4-build-12`, `npm ci`, `npm run check:prices` (it needs Christian's
+export, which the cloud does not have), then `git switch main`.
+
+| Order | Pull request | Preview | What to look at |
+|---|---|---|---|
+| 1 | #26, the four improvements | https://763fe130-jewelry-creation-studios.granthuston7.workers.dev | `/`, `/designs`, one design, `/book`, `/cart`, `/contact`: the same as live |
+| 2 | #28, the search checks (replaces #23) | https://464bdfe1-jewelry-creation-studios.granthuston7.workers.dev | `/` and `/designs`: no page changes |
+| 3 | #27, the editor and Edit mode through build 10, off (replaces #18) | https://ea23192a-jewelry-creation-studios.granthuston7.workers.dev | `/workshop`, `/about`, `/book`, `/gift-certificates`, `/designs/51591`, `/cart`: the same as live |
+| 4 | #29, Edit mode builds 11 and 12 and the rest, off | https://aa697acb-jewelry-creation-studios.granthuston7.workers.dev | The same pages, and `/questions`. On a phone, swipe a design's photos: they now stop in the middle |
+
+After the fourth: send one message through the live contact form, and put one ring in the cart and open `/book` (no need to pay). Then close
+#18 and #23. Dependabot #25 is inside the fourth except one small package (Dependabot trims it by itself); #24 changes a workflow
+file, so it is yours to merge.
+
 1. Done 2026-12-10: a sandbox booking ran end to end on a preview (a "Bookings preview" row, test calendar sessions, emails).
 2. Done 2026-12-04: the launch PR merged (#14).
 3. Cutover, mostly done. www redirects to the bare domain (Cloudflare redirect rule, 2026-12-10). Search Console is verified under
@@ -62,27 +79,33 @@ In order. Every step here is an account, a secret, DNS, money or a decision, so 
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Port from huston-logic/site-template when Grant says: the four improvements (2026-12-07) and, once merged there, the search checks.
-    This site already has the contact form fix the template is getting.
+10. Turning the editor on for Christian, later: every new feature is in the code and off after the four pull requests above. It needs
+    accounts and secrets of its own (docs/EDITING.md) and a reviewed pull request.
 
 ## For the master
 
 Earlier lines were copied to their homes on 2026-12-07 and moved to `docs/history/STATUS-history.md`.
 
+- Jewelry Creation Studios has everything the template has, waiting in four pull requests that Grant merges by hand; all of it is switched off and no page, price, booking or payment changes. One small fault is fixed: on a phone, a swiped photo could stop off-centre.
 - Suggestion for site-template: add `observability` to the `previews` block in `wrangler.jsonc`. Previews have no logging, which made
   the Dec 3 Sheet bug slow to find.
 
-## Last run: launch checks recorded (2026-12-19)
+## Last run: the template's newest code, in four pull requests (2026-12-24)
 
-Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Current state, Needs Grant and For the master.
-- Needs Grant 1 and 4 are done; 3 is mostly done (www, Search Console, Bing, Crawler Hints, DNSSEC, uptime monitor).
-- Found on Dec 10: the production `SHEET_WEBHOOK_SECRET` did not match the Apps Script's `SHEET_SECRET`, so live rows were refused. Grant
-  reset it and the live contact form now saves. `docs/SECRETS.md` says what to do after changing the secret.
-- Not changed: any code, setting, secret or page. Not checked by me: the facts above, which are Grant's.
+Step 3 of an autonomous run over four repos, in the cloud. Plan: `docs/superpowers/plans/2026-12-24-template-port.md`.
+- **Opened, not merged:** #26, #28, #27, #29, in that order. No auto-merge on any. Merge one only when all its checks are green on GitHub.
+- **Proof in each:** the ten pages, `/cart`, the thank-you page and three design pages pixel-identical at 390 and 1440 wide; the same 341 pages and
+  334 addresses in the sitemap; payments, booking, cart, gift certificates, catalog and prices byte for byte as on `main`; no account value changed.
+- **Not run here:** `npm run check:prices` (Christian's export is only on Grant's Mac). Every file it reads from the repo is unchanged.
+- **Left out on purpose** (`docs/SITE-DIFFERENCES.md`): "Mark unavailable" on a piece, the timer that takes ended things down, and monthly counts of
+  bookings and orders. Each would change the catalog, payment or booking code.
+- **Found and fixed (#29):** on a phone, a swiped photo on a design's page could stop up to 22 pixels off-centre (on the live site since its
+  first design). Two rows shared one style name.
+- **Lines corrected in this file:** the open Dependabot numbers, and Needs Grant 10 (the port).
 
-| Measure | This run |
+| Measure | Value |
 |---|---|
-| Wall-clock time | about 10 minutes |
-| Commits | 1 |
-| Time in checks | about 3 minutes (`check`) |
-| Time waiting on CI | not waited |
+| Wall-clock time | 00:10 to 04:55 UTC on 24 December, side by side with two other repos |
+| Commits | in the pull requests |
+| Time in checks | about 2 hours of machine time, side by side with the building |
+| Time waiting on CI | about 15 minutes for each pull request |

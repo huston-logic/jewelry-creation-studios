@@ -850,3 +850,18 @@ the fix. No review-a11y or design critique: nothing visible changed.
 | Commits | 1 (this STATUS included) |
 | Time in checks | about 3 minutes: the two test files 3 times, `check:fast` once, `check` once |
 | Time waiting on CI | not counted here: CI runs after this commit is pushed; the result is in the summary to Grant |
+
+## Record: launch checks recorded (2026-12-19, moved from STATUS.md 2026-12-24, unchanged)
+
+Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Current state, Needs Grant and For the master.
+- Needs Grant 1 and 4 are done; 3 is mostly done (www, Search Console, Bing, Crawler Hints, DNSSEC, uptime monitor).
+- Found on Dec 10: the production `SHEET_WEBHOOK_SECRET` did not match the Apps Script's `SHEET_SECRET`, so live rows were refused. Grant
+  reset it and the live contact form now saves. `docs/SECRETS.md` says what to do after changing the secret.
+- Not changed: any code, setting, secret or page. Not checked by me: the facts above, which are Grant's.
+
+| Measure | This run |
+|---|---|
+| Wall-clock time | about 10 minutes |
+| Commits | 1 |
+| Time in checks | about 3 minutes (`check`) |
+| Time waiting on CI | not waited |
