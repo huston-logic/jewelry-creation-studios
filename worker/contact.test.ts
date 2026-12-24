@@ -345,8 +345,9 @@ describe("a good submission in production", () => {
 
     test("the booking link is the same in preview and never built from the request origin", async () => {
       const r = await reply({}, true);
-      assert.ok(String(r.text).includes(BOOKING));
-      assert.ok(String(r.html).includes(BOOKING));
+      // The exact line and the exact link, not the address somewhere in the text.
+      assert.ok(String(r.text).split("\n").includes(`Book a workshop: ${BOOKING}`));
+      assert.ok(String(r.html).includes(`<a href="${BOOKING}" style=`));
       assert.ok(!String(r.html).includes("workers.dev") && !String(r.text).includes("workers.dev"));
     });
 
