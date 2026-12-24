@@ -40,8 +40,8 @@ Two other parts would need a change in the payment or booking code and are left 
 `nudges.enabled` on). `src/content/handoff.json` names no plan yet, so the owner's guide builds as a draft until Grant fills it in.
 
 **What a production build has that it had not.** With everything off, every page looks as before the port. The build differs in three
-ways: class names on two pages (Home, see "Words on this site's dark bands", and `/contact/thanks`, `max-w-measure` for
-`max-w-[64ch]`), the script files, and one new public file, `/_timed.json` (the days on which a page would change by itself; none here).
+ways: class names on two pages (Home, see "Words on this site's dark bands", and `/contact/thanks`, whose text width is now the token of
+the same size), the script and style files, and one new public file, `/_timed.json` (the days on which a page would change by itself; none here).
 `public/_headers` also has the template's rule for `/brand/*.svg`.
 
 **The timer for things that end on a date is not wired here.** The template's 15-minute timer (`scheduled` in `worker/contact.ts`) also
