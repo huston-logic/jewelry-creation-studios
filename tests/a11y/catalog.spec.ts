@@ -340,6 +340,8 @@ test.describe("photo views", () => {
     await expect(thumbs.nth(0)).toHaveAttribute("aria-pressed", "true");
     // Only the first full photo is drawn until the others come into view.
     await expect(strip.locator("img")).toHaveCount(1);
+    // Scroll padding would let a photo wider than the padded frame rest off its centre.
+    await expect(strip).toHaveCSS("scroll-padding-left", "auto");
     const box = await strip.boundingBox();
     expect(box).not.toBeNull();
     const cdp = await page.context().newCDPSession(page);

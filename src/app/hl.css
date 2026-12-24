@@ -625,15 +625,28 @@
     padding-inline: 22px;
   }
 
-  /* The tiles: a strip that scrolls sideways on phones, a grid from 768px up. */
-  .hl-strip {
+  /* The tiles: a strip that scrolls sideways on phones, a grid from 768px up. Its own name, not hl-strip: that is a
+     piece's photo row, and this scroll-padding let a swiped photo rest 22px off its centre. */
+  .hl-tiles {
     display: flex;
     overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scroll-padding-inline: 22px;
   }
 
-  .hl-strip > * {
+  .hl-tiles::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hl-tiles {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .hl-tiles > * {
     flex: none;
     width: 262px;
     scroll-snap-align: start;
@@ -666,12 +679,12 @@
       padding-inline: 56px;
     }
 
-    .hl-strip {
+    .hl-tiles {
       display: grid;
       overflow: visible;
     }
 
-    .hl-strip > * {
+    .hl-tiles > * {
       width: auto;
     }
   }
