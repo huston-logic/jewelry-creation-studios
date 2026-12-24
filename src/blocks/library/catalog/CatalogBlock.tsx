@@ -1,3 +1,4 @@
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import { formatMoney } from "@/catalog/price";
 import { itemPathFor } from "@/catalog/schema";
 import { CatalogCard } from "@/components/hl/CatalogCard";
@@ -87,7 +88,7 @@ export function CatalogBlock({ content, variant, anchor, headingId, catalog }: B
           <div className="mt-14 max-w-narrow border-t border-hairline pt-8">
             <p className="text-body">{catalogWords.askRouteBody}</p>
             <div className="mt-2">
-              <TextLink href="/contact">{catalogWords.askRoute(settings.itemWord.singular)}</TextLink>
+              <TextLink href={CONTACT_PATH}>{catalogWords.askRoute(settings.itemWord.singular)}</TextLink>
             </div>
           </div>
         </div>
