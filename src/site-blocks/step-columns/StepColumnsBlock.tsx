@@ -1,6 +1,7 @@
 import { Container } from "@/components/hl/Container";
 import { Eyebrow } from "@/components/hl/Eyebrow";
 import { Text } from "@/components/ui/Text";
+import { field } from "@/edit-mode/markers";
 import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
 import type { stepColumnsDefinition } from "./definition";
@@ -13,13 +14,13 @@ export function StepColumnsBlock({ content, anchor, headingId }: BlockProps<Cont
       <Container className="py-20 md:py-32">
         <div className="mb-7.5 flex flex-wrap items-end justify-between gap-4.5 md:mb-14">
           <div>
-            {content.eyebrow ? <Eyebrow className="mb-4">{content.eyebrow}</Eyebrow> : null}
-            <h2 id={headingId} className="max-w-heading text-h2">
+            {content.eyebrow ? <Eyebrow className="mb-4" mark={field("/eyebrow")}>{content.eyebrow}</Eyebrow> : null}
+            <h2 id={headingId} className="max-w-heading text-h2" {...field("/heading")}>
               <Text>{content.heading}</Text>
             </h2>
           </div>
           {content.aside ? (
-            <p className="max-w-aside text-list text-ink-2">
+            <p className="max-w-aside text-list text-ink-2" {...field("/aside")}>
               <Text>{content.aside}</Text>
             </p>
           ) : null}
@@ -30,10 +31,10 @@ export function StepColumnsBlock({ content, anchor, headingId }: BlockProps<Cont
               <span aria-hidden="true" className="block font-display text-step text-gold-deep">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <p className="mt-4 text-item font-medium text-ink">
+              <p className="mt-4 text-item font-medium text-ink" {...field(`/steps/${index}/lead`)}>
                 <Text>{step.lead}</Text>
               </p>
-              <p className="mt-2 text-list text-ink-2">
+              <p className="mt-2 text-list text-ink-2" {...field(`/steps/${index}/body`)}>
                 <Text>{step.body}</Text>
               </p>
             </li>

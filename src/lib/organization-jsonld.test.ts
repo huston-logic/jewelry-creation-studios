@@ -149,6 +149,24 @@ describe("buildOrganizationJsonLd with a phone and an address", () => {
   });
 });
 
+describe("sameAs", () => {
+  it("keeps https links in order, without placeholders, empties or repeats", () => {
+    const data = buildOrganizationJsonLd({
+      ...full,
+      sameAs: ["https://www.instagram.com/acme", "http://old.example/a", "[[Listing]]", "", "https://www.yelp.com/biz/acme", "https://www.instagram.com/acme", "/about", " https://www.bing.com/maps?cp=1 "],
+    });
+    assert.deepEqual(data?.sameAs, ["https://www.instagram.com/acme", "https://www.yelp.com/biz/acme", "https://www.bing.com/maps?cp=1"]);
+  });
+
+  it("leaves sameAs out when nothing usable is left, or when it is not a list", () => {
+    for (const sameAs of [[], ["http://a.example", "[[x]]"], null, undefined]) {
+      const data = buildOrganizationJsonLd({ ...full, sameAs });
+      assert.ok(data);
+      assert.equal("sameAs" in data, false);
+    }
+  });
+});
+
 describe("serializeJsonLd", () => {
   it("leaves no raw < in the output, so a value cannot close the script tag", () => {
     const data = buildOrganizationJsonLd({ ...full, name: "A</script><b>", description: "<img src=x onerror=alert(1)>" });

@@ -1,0 +1,52 @@
+// The demo's color judge (Edit mode build 7, E3): the same functions the owner's Worker judges a color with
+// (src/edit-mode/judge.ts and the three src/brand files it needs), type-stripped and wrapped in one IIFE that defines
+// `window.HLJudge`. scripts/finish-build.mjs puts the result first in out/_try-it/editor.js, so the demo judges any color
+// the visitor picks in the browser with no server. The source files are plain TypeScript with erasable types only.
+import module from "node:module";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const SOURCES = ["../src/brand/color.ts", "../src/brand/contrast-pairs.ts", "../src/brand/derive.ts", "../src/edit-mode/judge.ts"];
+
+function stripTypes(code) {
+  // stripTypeScriptTypes is flagged experimental; its one warning is not news for a build log.
+  const emit = process.emitWarning;
+  process.emitWarning = (warning, ...rest) => {
+    if (String(rest[0]?.type ?? rest[0]) === "ExperimentalWarning") return;
+    return emit.call(process, warning, ...rest);
+  };
+  try {
+    return module.stripTypeScriptTypes(code, { mode: "strip" });
+  } finally {
+    process.emitWarning = emit;
+  }
+}
+
+/** Source text with its imports removed and `export ` dropped, so the files can share one function scope. */
+function flatten(code) {
+  const imports = /^import\b[^;]*;[ \t]*\n?/gm;
+  // Strip mode pads every removed type with spaces to keep columns; the padding is trimmed and empty lines dropped.
+  return stripTypes(code).replace(imports, "").replace(/[ \t]+$/gm, "").replace(/\n{2,}/g, "\n").replace(/^export\s+(?=(?:const|function|let|class)\b)/gm, "").replace(/^export\s*\{[^}]*\};?[ \t]*\n?/gm, "");
+}
+
+/** The script text: defines `window.HLJudge = { judge(palette, role, hex) }` and nothing else global. */
+export function brandJudgeScript() {
+  const parts = SOURCES.map((path) => flatten(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")));
+  return `(function () {\n${parts.join("\n")}\nwindow.HLJudge = { judge: function (palette, role, hex) { return judgeSwatch(palette, role, hex); } };\n})();\n`;
+}
+
+const FACT_SOURCES = ["../src/settings/business-facts.ts", "../src/settings/voice-keys.ts", "../src/edit-mode/ai-context.ts"];
+
+/** The script text: defines `window.HLFacts` (the business facts' checks, the hours' wording and the AI's context builders) from the same files the Worker runs. */
+export function factsScript() {
+  const parts = FACT_SOURCES.map((path) => flatten(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")));
+  return `(function () {\n${parts.join("\n")}\nwindow.HLFacts = { formatHours: formatHours, checkHours: checkHours, checkSocial: checkSocial, checkAddress: checkAddress, aiVoice: aiVoice, aiFacts: aiFacts };\n})();\n`;
+}
+
+const ITEM_SOURCES = ["../src/blocks/embeds.ts", "../src/edit-mode/item-forms.ts"];
+
+/** The script text: defines `window.HLItems` (the short forms for adding a collection item, and the address rules of videos and episodes), from the files the Worker runs. */
+export function itemsScript() {
+  const parts = ITEM_SOURCES.map((path) => flatten(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")));
+  return `(function () {\n${parts.join("\n")}\nwindow.HLItems = { forms: ITEM_ADD, words: ITEM_WORD, links: ITEM_LINK, linkProblem: linkProblem, newItemFor: newItemFor };\n})();\n`;
+}

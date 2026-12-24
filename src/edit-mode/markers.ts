@@ -1,0 +1,60 @@
+// The one helper blocks use to mark an editable field for Edit mode (design E2). A block spreads `field(pointer)` on the
+// element that holds exactly that field's text, or passes it to a primitive (HeroContent, Button, Photo) that does. The
+// pointer is relative to the block's `content`, written as RFC 6901: "/heading", "/items/0/title", "/action/label",
+// "/image". A build without markers (production with Edit mode off) gets `{}`, so its HTML is unchanged. Client components
+// use it too, so it imports only the flag, which next.config.ts picks per build (marker-flag.ts).
+import { EDIT_MARKERS } from "@/edit-mode/marker-flag";
+
+export type FieldMark = { "data-hl-f"?: string };
+
+const NONE: FieldMark = Object.freeze({});
+
+export function field(pointer: string): FieldMark {
+  return EDIT_MARKERS ? { "data-hl-f": pointer } : NONE;
+}
+
+/** Marks for a client component, spread into its props: no `marks` prop at all when the build has no markers (even an undefined prop is written into the page's data). */
+export function clientMarks<T>(marks: T): { marks?: T } {
+  return EDIT_MARKERS ? { marks } : {};
+}
+
+/** On a label's text span: which arrow character the page draws after it, so the editor edits the words only. */
+export function arrowMark(char: string): { "data-hl-arrow"?: string } {
+  return EDIT_MARKERS ? { "data-hl-arrow": char } : {};
+}
+
+/** The wrapper attributes: the page path on the renderer's root, the block's index in the page file on each block. */
+export function pageMark(path: string): { "data-hl-page"?: string } {
+  return EDIT_MARKERS ? { "data-hl-page": path } : {};
+}
+
+/** On a block with hidden list entries: which entries of which list the page file holds that this build leaves out (JSON, `hiddenLists`), so the editor maps a shown place back to its place in the file. */
+export function hidMark(lists: readonly unknown[]): { "data-hl-hid"?: string } {
+  return EDIT_MARKERS && lists.length > 0 ? { "data-hl-hid": JSON.stringify(lists) } : {};
+}
+
+/** A hidden section's stand-in in a build that carries marks: nothing for visitors to see, a place for the editor's "Hidden" bar. */
+export function goneMark(index: number, name: string): { "data-hl-b"?: string; "data-hl-gone"?: string } {
+  return EDIT_MARKERS ? { "data-hl-b": String(index), "data-hl-gone": name } : {};
+}
+
+export function blockMark(index: number | undefined): { "data-hl-b"?: string } {
+  return EDIT_MARKERS && index !== undefined ? { "data-hl-b": String(index) } : {};
+}
+
+/** On the element that holds a document's fields (a post's page, a team card, the business details): its key, `item:<kind>/<slug>` or `settings:business`. Fields inside use `field(pointer)` relative to that document. */
+export function docMark(key: string): { "data-hl-doc"?: string } {
+  return EDIT_MARKERS ? { "data-hl-doc": key } : {};
+}
+
+/** On the logo's home link: its accessible name with "{name}" where the logo's description or the business name goes, so the editor labels a draft logo the way the site does. */
+export function logoMark(labelPattern: string): { "data-hl-logo"?: string } {
+  return EDIT_MARKERS ? { "data-hl-logo": labelPattern } : {};
+}
+
+export type LookMark = { "data-hl-look"?: string; "data-hl-look-set"?: string };
+
+/** On a button's link: which look it has now ("button" or "link"), so the editor can tell and swap it. Nothing in a build without markers. */
+export function lookMark(look: string, explicit = false): LookMark {
+  return EDIT_MARKERS ? { "data-hl-look": look, ...(explicit ? { "data-hl-look-set": "" } : {}) } : {};
+}

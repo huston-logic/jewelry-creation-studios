@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import { formatWholeRange, itemizedPrice } from "@/catalog/final-price";
 import { offeredChoices, priceRange } from "@/catalog/price";
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import type { PriceItem, PricingTable } from "@/catalog/schema";
 import { catalogWords } from "@/content/catalog";
 import { providers } from "@/content/providers";
