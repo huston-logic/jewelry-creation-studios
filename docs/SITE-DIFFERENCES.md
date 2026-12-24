@@ -39,6 +39,11 @@ Two other parts would need a change in the payment or booking code and are left 
 `catalog`, `timed.rebuild` and the three `motion` options are off in `site.config.ts` (the template ships `editMode.enabled` and
 `nudges.enabled` on). `src/content/handoff.json` names no plan yet, so the owner's guide builds as a draft until Grant fills it in.
 
+**What a production build has that it had not.** With everything off, every page looks as before the port. The build differs in three
+ways: class names on two pages (Home, see "Words on this site's dark bands", and `/contact/thanks`, `max-w-measure` for
+`max-w-[64ch]`), the script files, and one new public file, `/_timed.json` (the days on which a page would change by itself; none here).
+`public/_headers` also has the template's rule for `/brand/*.svg`.
+
 **The timer for things that end on a date is not wired here.** The template's 15-minute timer (`scheduled` in `worker/contact.ts`) also
 asks for a new build (`runTimed` in `worker/timed.ts`); on this site it is as it was before the port, because it finishes payments and
 removes booking holds. So before `timed.rebuild` is ever turned on here, the timer must be wired in a reviewed change of its own.
@@ -91,6 +96,9 @@ update must keep it.
   shows the booking block with its services; all are removed from a production build.
 - **The cart** `/cart` is a noindex code page.
 
+- **The search data** on Home holds the address and the phone number, never opening hours or days off (`src/lib/organization-jsonld.ts`
+  is this site's own; the template's adds the hours of a staffed location).
+
 ## This site's own blocks
 
 Their labels are plain owner words, and `questions` says it answers the FAQ job (`serves`). `tests/a11y/taps/words-sweep-site.spec.ts` taps
@@ -118,3 +126,8 @@ section, the other page and the menu room from the page files (`edit-sheet-suppo
 The a11y job runs in three shards (`a11y shard N of 3`) with an `a11y` aggregate job that is the required check. The
 Playwright cap in `playwright.config.ts` (`globalTimeout`) is 13 minutes per shard and CI uses three workers, which leaves two
 minutes inside the shard job's 15 minute limit. The preview server (`scripts/preview.mjs`) compresses each file once.
+
+**More time for three browser specs.** `edit-mode-catalog.spec.ts` (6 of its 9 tests), `try-it-catalog.spec.ts` (2 of its 4) and
+`edit-mode-sections.spec.ts` (its one long test) call `test.slow()`, which the template's do not: 90 seconds in place of 30. The first
+two scan `/blocks` with axe twice or more in one test, and that page is longer here because it also shows this site's own sections. The
+third walks through sections, a new page, a publish and an undo in one test. Only the time allowed changed, no assertion.

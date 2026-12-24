@@ -2,9 +2,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { exampleCardPaths, exampleCatalog } from "../../src/catalog/example";
 import { activate, assets, axeClean, chooseFile, isTouch, JPEG, ownerSession, pageFiles, press, SITE, sheet, tile } from "./edit-sheet-support";
 
-// These run on /blocks, the longest page there is (the library's sections and this site's own), and scan it with axe several times: three times the usual 30 seconds.
-test.slow();
-
 // Catalog editing in Edit mode, PR 1 (docs/superpowers/specs/2026-12-20-catalog-editing-design.md: E1 to E3, P1, P2, P4, Q7) as the owner
 // sees it, on the showcase's example catalog (/blocks and /blocks/catalog/<piece>): tap a piece, the Piece tile first, its screen, a new
 // draft piece, and hiding and showing. Every /owner/** request is answered by the real Worker route code over the editor's fakes.
@@ -81,6 +78,8 @@ const card = (page: Page, slug: string): Locator => page.locator(`[data-hl-doc="
 const photoAlts = (view: Locator): Promise<string[]> => view.locator(".frows img").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("alt") ?? ""));
 
 test("a card opens its Piece screen; it is axe-clean with big targets, and the name changes", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   const { bar, touch } = await start(page, context, browserName, testInfo);
   const view = await openPiece(page, card(page, FIRST.slug), touch, FIRST_NAME);
   await expect(view.getByText("Visitors see:")).toBeVisible();
@@ -117,6 +116,8 @@ test("a card opens its Piece screen; it is axe-clean with big targets, and the n
 });
 
 test("photos: make cover, earlier and later reorder them, Remove keeps at least one, and Add a photo uploads", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   const { bar, touch } = await start(page, context, browserName, testInfo, `/blocks/catalog/${MANY.slug}`);
   const view = await openPiece(page, page.locator("h1").first(), touch, String(MANY.data["name"]));
   const rows = view.locator(".frows li");
@@ -191,6 +192,8 @@ test("a hidden piece is found under Catalog, Not on your site, and shown again; 
 });
 
 test("New, Piece: a short form with a photo starts a draft, and Show on the site makes it ready", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   const { bar, touch } = await start(page, context, browserName, testInfo);
   const dlg = await openAt(page, card(page, FIRST.slug), touch);
   await activate(page, tile(dlg, "More"), touch);
@@ -236,6 +239,8 @@ test("New, Piece: a short form with a photo starts a draft, and Show on the site
 });
 
 test("a piece's amount shows the new visitor price and saves as one step with Undo; a refused change says why and keeps Save off", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   const { bar, touch } = await start(page, context, browserName, testInfo);
   const view = await openPiece(page, card(page, AMOUNTS.slug), touch, String(AMOUNTS.data["name"]));
   const prices = view.getByRole("group", { name: "Prices" });
@@ -305,6 +310,8 @@ test("a piece's amount shows the new visitor price and saves as one step with Un
 });
 
 test("the Prices screen: a change that moves ten or more prices warns and says how many, and still saves", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   const { bar, touch } = await start(page, context, browserName, testInfo);
   const dlg = await openAt(page, card(page, FIRST.slug), touch);
   await activate(page, tile(dlg, "More"), touch);
@@ -354,6 +361,8 @@ test("the Prices screen: a change that moves ten or more prices warns and says h
 });
 
 test("a bulk price ask is said back with the Worker's lines and a warning, and Build lands it as one step with Undo", async ({ page, context, browserName }, testInfo) => {
+  // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+  test.slow();
   // Asking is offered only on a page the site holds as a file; the showcase is code, so its HTML is served at the catalog page's address.
   await page.route(`**${CATALOG_PAGE}`, async (route) => route.fulfill({ response: await route.fetch({ url: new URL("/blocks", route.request().url()).href }) }));
   const { bar, touch } = await start(page, context, browserName, testInfo, CATALOG_PAGE, {});

@@ -4,9 +4,6 @@ import { scaleChoice } from "../../src/edit-mode/catalog/scale";
 import { shownPrice } from "../../src/edit-mode/catalog/shown-price";
 import { activate, axeClean, chooseFile, isTouch, PNG, press, sheet, tile, webkitHeaders } from "./edit-sheet-support";
 
-// These run on /blocks, the longest page there is (the library's sections and this site's own), and scan it with axe several times: three times the usual 30 seconds.
-test.slow();
-
 // Catalog editing in try-it mode (docs/superpowers/specs/2026-12-20-catalog-editing-design.md, K4): the showcase's example catalog on
 // /blocks?try-it, with no sign-in. The changes stay in this tab (sessionStorage), and nothing is asked of /owner.
 const FIRST = exampleCatalog.items[0]!;
@@ -64,6 +61,8 @@ test.describe("catalog editing in try-it mode, at 390 wide", () => {
   });
 
   test("a new piece starts as a draft in the tab, is shown and hidden, and is found under Catalog", async ({ page }, testInfo) => {
+    // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+    test.slow();
     const touch = isTouch(testInfo);
     await page.goto("/blocks?try-it");
     const bar = page.getByRole("region", { name: "Edit mode demo" });
@@ -128,6 +127,8 @@ test.describe("catalog editing in try-it mode, at 390 wide", () => {
   });
 
   test("the catalog sample ask says how many prices move, Build raises them as one step, the Prices screen shows the new amount, and Undo puts it back", async ({ page }, testInfo) => {
+    // Several axe scans of /blocks, a very long page here: three times the usual 30 seconds.
+    test.slow();
     const touch = isTouch(testInfo);
     // The sample raises the Small size by 5%. A card on this site shows a piece's own amounts or its base price, never an option's, so
     // the change is read on the Prices screen, and the card's price stays as it was.
