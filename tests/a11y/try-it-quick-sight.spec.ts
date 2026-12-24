@@ -1,7 +1,7 @@
 // What a job shows once its sheet has closed (Edit mode build 12, the final round), in the demo on the sample page. See
 // edit-mode-quick-sight.spec.ts; here the page is long, so a thing left where it was is thousands of pixels away.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { activate, backFromForm, comesIntoSight, expectNoWrites, isTouch, markInSight, midwayDownATallPart, openAsk, sheet, tile, watch, watchMoves, webkitHeaders, whollySeen } from "./edit-sheet-support";
+import { activate, backFromForm, comesIntoSight, expectNoWrites, isTouch, markInSight, midwayDownATallPart, openAsk, sheet, tile, watch, watchMoves, webkitHeaders, whollySeen, headline, HOME_LAST } from "./edit-sheet-support";
 import { demoReady, openSample } from "./taps/driver";
 
 const bar = (page: Page): Locator => page.getByRole("region", { name: "Edit mode demo" });
@@ -81,8 +81,9 @@ test("an ask's first change is in sight before its words change", async ({ page,
   await webkitHeaders(page, browserName);
   await page.goto("/?try-it");
   await demoReady(page);
-  const title = page.locator('[data-block="hero"] [data-hl-f="/title"]');
-  const ask = await openAsk(page, page.locator('[data-block="closing-cta"] [data-hl-f]').first(), touch);
+  // Home's headline, asked about from Home's last part, far below it.
+  const title = headline(page);
+  const ask = await openAsk(page, page.locator(`[data-block="${HOME_LAST}"] [data-hl-f]:not([data-hl-photo])`).first(), touch);
   await activate(page, ask.getByRole("button", { name: "Make the whole page friendlier" }), touch);
   await title.evaluate((n) => {
     const old = n.textContent;

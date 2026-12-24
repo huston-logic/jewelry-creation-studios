@@ -273,6 +273,7 @@ export const siteConfig = {
    * the announcement, days off and different hours, events. false (the default): they come down at the next publish. true: a 15-minute
    * timer asks Cloudflare for a new build when one has ended. It needs the business's own `timeZone` above and the optional Worker secret
    * REBUILD_HOOK_URL (docs/SECRETS.md); without the secret nothing changes. Owner-only file. After a change run `npm run sync:config`.
+   * Keep it false: the timer is not wired on this site (docs/SITE-DIFFERENCES.md, "Settings: everything new is off").
    */
   timed: { rebuild: false as boolean },
   /**

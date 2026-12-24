@@ -94,10 +94,13 @@ function offeredFields(body: unknown): { id: string; label: string }[] {
   return blocks.flatMap((block) => (isRecord(block) && Array.isArray(block.fields) ? block.fields : [])).filter(isRecord).map((field) => ({ id: String(field.id), label: String(field.label) }));
 }
 
+/** Whether a field's label is a headline's: "Headline" in the template's sections, "The headline" in this site's own. */
+const isHeadline = (label: string): boolean => label === "Headline" || label === "The headline";
+
 /** The headline's id when one is offered, else the first field's; and the field after it. */
 function headlineAndNext(body: unknown): [string, string] {
   const fields = offeredFields(body);
-  const at = Math.max(0, fields.findIndex((field) => field.label === "Headline"));
+  const at = Math.max(0, fields.findIndex((field) => isHeadline(field.label)));
   return [fields[at]?.id ?? "f1", fields[at + 1]?.id ?? "f2"];
 }
 

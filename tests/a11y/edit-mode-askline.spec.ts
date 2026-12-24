@@ -288,12 +288,13 @@ test("with no way to listen the microphone says to use the keyboard's, and a rea
   await expect(headline(page)).not.toHaveText("A shorter headline");
 });
 
-test("Move this down from the line says why when the section cannot move (the template's Home has a hero and a closing section that stay put), and costs nothing", async ({ page, context, browserName }, testInfo) => {
+test("Move this down from the line says why when the section cannot move (the closing section stays at the bottom), and costs nothing", async ({ page, context, browserName }, testInfo) => {
   const touch = isTouch(testInfo);
   const { rig } = await start(page, context, browserName, touch);
   const before = await order(page);
-  const second = page.locator(SECOND_TEXT.selector).first();
-  await openAsk(page, second, touch);
+  // The page's last section is the closing one, which stays at the bottom.
+  const last = page.locator("[data-hl-b]").last().locator('[data-hl-f="/heading"]').first();
+  await openAsk(page, last, touch);
   await line(page).box.fill("move this down");
   await activate(page, line(page).send, touch);
   // The reason is the Section screen's own for its Move down button, said in the line; no AI is asked and nothing moves.

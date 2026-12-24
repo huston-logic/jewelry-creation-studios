@@ -78,7 +78,7 @@ test.describe("Edit mode on a computer, signed in, at 1280 wide", () => {
     await expect(hero).toHaveAttribute("data-hl-hover", "");
     expect(await hero.evaluate((n) => getComputedStyle(n).outlineStyle)).toBe("dashed");
     // A paragraph of words that are not a field outlines the words a click would name; a gap outlines the section.
-    const para = page.locator(`[data-block="${SECOND_TEXT.block}"] p:not([data-hl-f])`).first();
+    const para = page.locator(`[data-block="${SECOND_TEXT.block}"] p:not([data-hl-f]):not(.addnote):visible`).first();
     if (await para.count()) {
       await para.scrollIntoViewIfNeeded();
       await para.hover();
@@ -111,6 +111,8 @@ test.describe("Edit mode on a computer, signed in, at 1280 wide", () => {
     // A section behind the panel opens in the same one panel.
     await clickMore(page, hero);
     const wrap = page.locator(`[data-block="${SECOND_TEXT.block}"]`).first();
+    // Its corner on screen: the panel's own thing may be far from it.
+    await wrap.evaluate((n) => window.scrollBy({ top: n.getBoundingClientRect().top - 150, behavior: "instant" }));
     const at = (await wrap.boundingBox())!;
     await page.mouse.click(at.x + 3, at.y + 3);
     await expect(sheet(page, "This part of the page")).toBeVisible();

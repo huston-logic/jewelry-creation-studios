@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorker } from "./contact.ts";
 import type { WorkerConfig } from "./config.ts";
-import type { ContactEnv } from "./env.ts";
 import { comesDownOnItsOwn, isRebuildHook, runTimed, TIMED_PATH, type TimedDeps } from "./timed.ts";
 
 const HOOK = "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/0123abcd-0000-4000-8000-0123456789ab";
@@ -84,16 +82,4 @@ test("comesDownOnItsOwn needs the setting and a usable hook", () => {
   assert.equal(comesDownOnItsOwn({}, { REBUILD_HOOK_URL: HOOK }), false);
   assert.equal(comesDownOnItsOwn({ timed: { rebuild: true } }, {}), false);
   assert.equal(comesDownOnItsOwn({ timed: { rebuild: true } }, { REBUILD_HOOK_URL: "https://evil.test" }), false);
-});
-
-test("the Worker's timer runs it on a site with no payments and no booking", async () => {
-  const { workerConfig } = await import("./config.ts");
-  const posts: string[] = [];
-  const config: WorkerConfig = { ...workerConfig, payments: null, booking: null, timed: { rebuild: true }, workerName: "acme", editor: { ...workerConfig.editor, siteUrl: "https://acme.test" } };
-  const worker = createWorker(config, undefined, undefined, { timedFetch: (async (url: string) => (posts.push(url), new Response(""))) as unknown as typeof fetch });
-  const env: ContactEnv = { SITE_ENV: "production", REBUILD_HOOK_URL: HOOK, ASSETS: { fetch: async () => Response.json({ v: 1, zone: "UTC", next: [MOMENT] }) } as unknown as Fetcher };
-  await worker.scheduled({ scheduledTime: MOMENT + MINUTE, cron: "*/15 * * * *", noRetry() {} } as ScheduledController, env);
-  assert.deepEqual(posts, [HOOK]);
-  await worker.scheduled({ scheduledTime: MOMENT + 20 * MINUTE, cron: "*/15 * * * *", noRetry() {} } as ScheduledController, env);
-  assert.equal(posts.length, 1);
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { TRY_IT_STEPS } from "../../src/edit-mode/try-it-steps";
-import { expectNoWrites, expectShortened, headline, HEADLINE_RAW, sheet, watch, webkitHeaders, typingBox, isTouch } from "./edit-sheet-support";
+import { expectNoWrites, expectShortened, headline, HEADLINE_RAW, sheet, watch, webkitHeaders, typingBox, isTouch, brandFixedRefusal } from "./edit-sheet-support";
 
 // `?try-it=<step>` (src/edit-mode/try-it-steps.ts): a link into the demo at one screen. Each one opens the demo, takes the value out of
 // the address, and shows its screen; a value that is not a step is the plain demo. Nothing is sent or saved.
@@ -30,7 +30,7 @@ test.describe("?try-it=<step> links into the demo, at 390 wide", () => {
     await page.goto("/?try-it=style");
     const style = sheet(page, "Style");
     await expect(style).toBeVisible({ timeout: 15_000 });
-    await expect(style.getByRole("button", { name: /^(Logo|Headings|Body|Accent):/ }).first()).toBeVisible();
+    if (!(await brandFixedRefusal(style))) await expect(style.getByRole("button", { name: /^(Logo|Headings|Body|Accent):/ }).first()).toBeVisible();
     expect(new URL(page.url()).search).toBe("?try-it");
     expectNoWrites(seen);
   });

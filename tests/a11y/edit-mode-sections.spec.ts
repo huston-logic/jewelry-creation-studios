@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { registry } from "../../src/blocks/definitions";
 import { partHeading } from "../../src/edit-mode/owner-words";
-import { activate, ADD, assets, axeClean, changeWords, HEADLINE, isTouch, NEW_PAGE_HEADLINE, openScreen, order, ownerSession, press, SECOND_INDEX, SECOND_TEXT, sheet, type OwnerRig, openMore, SECOND_PART, asText, fromChanges, toReview } from "./edit-sheet-support";
+import { activate, ADD, assets, axeClean, changeWords, HEADLINE, isTouch, NEW_PAGE_HEADLINE, openScreen, order, ownerSession, press, SECOND_INDEX, SECOND_TEXT, sheet, type OwnerRig, openMore, SECOND_PART, asText, fromChanges, toReview, pagesWithMenuRoom } from "./edit-sheet-support";
 
 // Edit mode's sections and new pages in a real browser (docs/superpowers/specs/2026-12-10-edit-mode-build-4-design.md, S9), at
 // phone width, as the sheet shows them since build 5: a tap on a section's words opens the sheet, whose "This section" and "This page"
@@ -32,10 +32,12 @@ test.describe("sections and new pages in Edit mode, at 390 wide", () => {
   let rig: OwnerRig;
   test.beforeEach(async ({ page, context, browserName }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    rig = await ownerSession(page, context, browserName, undefined, { assets });
+    rig = await ownerSession(page, context, browserName, pagesWithMenuRoom(), { assets });
   });
 
   test("add, edit, move, remove and take back, make a new page with two sections, review, publish, go live and undo", async ({ page }, testInfo) => {
+    // One long walk through sections, a new page, a publish and an undo: three times the usual 30 seconds.
+    test.slow();
     const touch = isTouch(testInfo);
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });

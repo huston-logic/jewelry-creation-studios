@@ -2,6 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { exampleCardPaths, exampleCatalog } from "../../src/catalog/example";
 import { activate, assets, axeClean, chooseFile, isTouch, JPEG, ownerSession, pageFiles, press, SITE, sheet, tile } from "./edit-sheet-support";
 
+// These run on /blocks, the longest page there is (the library's sections and this site's own), and scan it with axe several times: three times the usual 30 seconds.
+test.slow();
+
 // Catalog editing in Edit mode, PR 1 (docs/superpowers/specs/2026-12-20-catalog-editing-design.md: E1 to E3, P1, P2, P4, Q7) as the owner
 // sees it, on the showcase's example catalog (/blocks and /blocks/catalog/<piece>): tap a piece, the Piece tile first, its screen, a new
 // draft piece, and hiding and showing. Every /owner/** request is answered by the real Worker route code over the editor's fakes.
@@ -15,13 +18,18 @@ const MUG = ITEMS.find((item) => item.slug.includes("mug"))!;
 const MANY = ITEMS.find((item) => (item.data["photos"] as unknown[]).length === 4)!;
 const MANY_PHOTOS = MANY.data["photos"] as { src: string; alt: string }[];
 
-/** The Worker's copy of the site: the template's pages, a live catalog page, the catalog's settings and pricing, and the example's pieces as piece files. */
+/** This site's own live catalog page: a site has one, so the example's pieces are shown there. */
+const CATALOG_PAGE = Object.entries(pageFiles())
+  .filter(([path]) => path.startsWith("src/content/pages/"))
+  .map(([, text]) => JSON.parse(text) as { path?: string; status?: string; blocks?: { type: string }[] })
+  .find((page) => page.status === "live" && page.blocks?.some((block) => block.type === "catalog"))!.path!;
+
+/** The Worker's copy of the site: this site's pages (its live catalog page is one of them), the catalog's settings and pricing, and the example's pieces as piece files. */
 function files(): Record<string, string> {
   const out: Record<string, string> = {
     ...pageFiles(),
     "src/content/catalog.json": json(exampleCatalog.settings),
     "src/content/pricing.json": json({ ...exampleCatalog.pricing, amounts: { [AMOUNTS.slug]: { "glaze-colour": { ash: 0, celadon: 20, cobalt: 35, rust: 25 } } } }),
-    "src/content/pages/catalog.json": json({ path: "/catalog", title: "Catalog", description: "Pieces made to order.", status: "live", blocks: [{ type: "hero", content: { title: "The catalog" } }, { type: "catalog", content: { heading: "Pieces" } }] }),
   };
   for (const path of exampleCardPaths) out[`public${path}`] = "card-bytes";
   for (const item of ITEMS) {
@@ -81,7 +89,8 @@ test("a card opens its Piece screen; it is axe-clean with big targets, and the n
   await expect(view.locator("h3").first()).toHaveText("Words");
   for (const part of ["Words", "Photos", "Filters", "This piece"]) await expect(view.getByRole("group", { name: part })).toBeVisible();
   await expect(view.getByRole("button", { name: "Add a photo" })).toBeVisible();
-  await expect(view.getByRole("button", { name: "Mark unavailable" })).toBeVisible();
+  // Marking a piece unavailable is left out on this site: the cart and the checkout would still sell it (docs/SITE-DIFFERENCES.md).
+  await expect(view.getByRole("button", { name: /^Mark (un)?available$/ })).toHaveCount(0);
   await expect(view.getByRole("button", { name: "Hide from the site" })).toBeVisible();
   await axeClean(page);
   await expectTargets(view);
@@ -142,28 +151,20 @@ test("photos: make cover, earlier and later reorder them, Remove keeps at least 
   await expect.poll(() => photoAlts(sheet(page, PIECE))).toEqual([a, d, b, "The jug on a table, from above"]);
 });
 
-test("filters save as one change, and a piece is marked unavailable and available again", async ({ page, context, browserName }, testInfo) => {
+test("filters save as one change", async ({ page, context, browserName }, testInfo) => {
   const { bar, touch } = await start(page, context, browserName, testInfo);
   const name = FIRST_NAME;
   const view = await openPiece(page, card(page, FIRST.slug), touch, name);
   const size = view.getByRole("group", { name: "Filters" }).getByRole("group", { name: "Size" });
   const sizes = FIRST.data["filters"] as Record<string, string[]>;
-  const other = exampleCatalog.settings.filters.find((f) => f.id === "size")!.values.find((v) => v.id !== sizes["size"]![0])!;
+  const other = exampleCatalog.settings.filters.find((f) => f.id === "piece-size")!.values.find((v) => v.id !== sizes["piece-size"]![0])!;
   await expect(size.getByRole("checkbox", { name: other.label })).not.toBeChecked();
   await size.getByRole("checkbox", { name: other.label }).check();
   await press(view.getByRole("button", { name: "Save filters" }), touch);
   await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
   await expect(view.getByRole("button", { name: "Save filters" })).toBeFocused();
   await expect(size.getByRole("checkbox", { name: other.label })).toBeChecked();
-
-  await press(view.getByRole("button", { name: "Mark unavailable" }), touch);
-  await expect(view.getByText("Not available right now", { exact: true })).toBeVisible();
-  await expect(view.getByRole("button", { name: "Mark available" })).toBeFocused();
-  await expect(bar.getByText("2 changes", { exact: true })).toBeVisible();
   await axeClean(page);
-  await press(view.getByRole("button", { name: "Mark available" }), touch);
-  await expect(view.getByText("Not available right now", { exact: true })).toHaveCount(0);
-  await expect(view.getByRole("button", { name: "Mark unavailable" })).toBeFocused();
 });
 
 test("a hidden piece is found under Catalog, Not on your site, and shown again; nothing is deleted", async ({ page, context, browserName }, testInfo) => {
@@ -354,8 +355,8 @@ test("the Prices screen: a change that moves ten or more prices warns and says h
 
 test("a bulk price ask is said back with the Worker's lines and a warning, and Build lands it as one step with Undo", async ({ page, context, browserName }, testInfo) => {
   // Asking is offered only on a page the site holds as a file; the showcase is code, so its HTML is served at the catalog page's address.
-  await page.route("**/catalog", async (route) => route.fulfill({ response: await route.fetch({ url: new URL("/blocks", route.request().url()).href }) }));
-  const { bar, touch } = await start(page, context, browserName, testInfo, "/catalog", {});
+  await page.route(`**${CATALOG_PAGE}`, async (route) => route.fulfill({ response: await route.fetch({ url: new URL("/blocks", route.request().url()).href }) }));
+  const { bar, touch } = await start(page, context, browserName, testInfo, CATALOG_PAGE, {});
   const dlg = sheet(page, "Ask");
   await activate(page, tile(await openAt(page, card(page, FIRST.slug), touch), "Ask"), touch);
   await dlg.getByRole("textbox", { name: "Ask for a change" }).fill("raise every small size price by 5%");

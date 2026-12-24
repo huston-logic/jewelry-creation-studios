@@ -228,9 +228,9 @@ test.describe("the tap sheet on the home page", () => {
     await expect(page.getByRole("region", { name: "Edit mode" }).getByText("No changes yet")).toBeVisible();
     const dlg = await openMore(page, headline(page), mobile);
     const sheetTop = (await dlg.boundingBox())!.y;
-    // A spot above the sheet that is not the headline: the top of the page, which is the header.
+    // A spot above the sheet that is not the headline: the first link on screen in the header (its menu button is a control of the site, which a tap leaves alone).
     const target = await page.evaluate((limit) => {
-      const h = document.querySelector("header a, header button");
+      const h = Array.from(document.querySelectorAll("header a")).find((a) => !a.closest("[inert]") && a.getClientRects().length > 0);
       if (!h) return null;
       const r = h.getBoundingClientRect();
       return r.bottom < limit && r.top >= 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -277,6 +277,8 @@ test.describe("the tap sheet on the home page", () => {
     const firstMark = page.getByRole("button", { name: /^Section 1 of \d+: / }).first();
     await firstMark.focus();
     await page.keyboard.press("Tab");
+    // A section that starts with a list has the first item's own options button before the item's field.
+    if (await page.getByRole("button", { name: /^.+ 1 of \d+: options$/ }).first().evaluate((n) => (n.getRootNode() as ShadowRoot).activeElement === n).catch(() => false)) await page.keyboard.press("Tab");
     const inFirst = await page.evaluate(() => document.activeElement === document.querySelector("[data-hl-page] > [data-hl-b]")?.querySelector("[data-hl-f]"));
     expect(inFirst).toBe(true);
     await expect(second).not.toBeFocused();

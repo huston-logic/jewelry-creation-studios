@@ -39,6 +39,10 @@ Two other parts would need a change in the payment or booking code and are left 
 `catalog`, `timed.rebuild` and the three `motion` options are off in `site.config.ts` (the template ships `editMode.enabled` and
 `nudges.enabled` on). `src/content/handoff.json` names no plan yet, so the owner's guide builds as a draft until Grant fills it in.
 
+**The timer for things that end on a date is not wired here.** The template's 15-minute timer (`scheduled` in `worker/contact.ts`) also
+asks for a new build (`runTimed` in `worker/timed.ts`); on this site it is as it was before the port, because it finishes payments and
+removes booking holds. So before `timed.rebuild` is ever turned on here, the timer must be wired in a reviewed change of its own.
+
 ## Brand: `fixedBrand` is `true`
 
 The colors are this site's gold palette (STYLE-GUIDE section 2), the logo is the drawn mark in `public/brand/` (never

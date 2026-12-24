@@ -194,6 +194,23 @@ export const sheet = (page: Page, name?: string | RegExp): Locator => (name === 
  * whose header is full still makes a new page, only without a menu entry.
  */
 export const MENU_ROOM: boolean = Object.entries(pageFiles()).filter(([path, text]) => path.startsWith("src/content/pages/") && /"status":\s*"live"/.test(text) && /"places":\s*\[[^\]]*"header"/.test(text)).length < MAX_HEADER_LINKS;
+/**
+ * This site's pages with room for one more in the header. Its header already lists as many pages as fit, and the editor refuses a new
+ * page there (edit-mode-new-page.spec.ts checks the refusal), so a spec that makes a page takes the last page's header link away first.
+ */
+export function pagesWithMenuRoom(): Record<string, string> {
+  const files = pageFiles();
+  if (SITE.fixedMenu || MENU_ROOM) return files;
+  const inHeader = Object.entries(files)
+    .filter(([path]) => path.startsWith("src/content/pages/"))
+    .map(([path, text]) => ({ path, page: JSON.parse(text) as { status?: string; menu?: { order?: number; places?: string[] } } }))
+    .filter(({ page }) => page.status === "live" && page.menu?.places?.includes("header"))
+    .sort((a, b) => (b.page.menu?.order ?? 0) - (a.page.menu?.order ?? 0));
+  const { path, page } = inHeader[0]!;
+  const places = page.menu!.places!.filter((place) => place !== "header");
+  files[path] = `${JSON.stringify({ ...page, menu: { ...page.menu, places: places.length > 0 ? places : ["footer"] } }, null, 2)}\n`;
+  return files;
+}
 export const SITE = { fixedBrand: siteConfig.fixedBrand === true, fixedMenu: siteConfig.fixedMenu === true };
 
 export interface TappableText {
@@ -332,6 +349,26 @@ export const otherPageUrl = (suffix = ""): RegExp => new RegExp(`${OTHER_PAGE.pa
 /** A live page other than Home that both the header's menu and the footer's link to; null on a site with none, or whose menu is code. */
 const menuFile = SITE.fixedMenu ? undefined : liveFiles.find((file) => file.path !== "/" && ["header", "footer"].every((place) => file.menu?.places?.includes(place)));
 export const MENU_PAGE: { path: string; label: string } | null = menuFile ? { path: menuFile.path as string, label: String(menuFile.menu?.label) } : null;
+
+/** Whether any of this site's pages holds a picture under /images/ (the template's pages hold none), so "Change a photo" is among its jobs. */
+export const HAS_PHOTOS: boolean = readdirSync("src/content/pages").some((name) => name.endsWith(".json") && /"(?:src|image)":\s*"\/images\//.test(readFileSync(`src/content/pages/${name}`, "utf8")));
+
+/**
+ * A job that adds to a list on a page: a question where a live page has a list of questions (the template's /services), else a
+ * service. `page` matches the address of the page with that list; `from` is a live page without it, to start on.
+ */
+export const ADD_JOB: { id: string; page: RegExp; from: string; button: RegExp } = (() => {
+  const serves = (need: "faq" | "services") => (type: unknown) => type === need || registry.find((d) => d.type === type)?.serves?.includes(need) === true;
+  // Home first: it is the first page the editor looks on.
+  const pages = [...liveFiles].sort((a, b) => Number(b.path === "/") - Number(a.path === "/"));
+  const need = pages.some((file) => file.blocks?.some((block) => serves("faq")(block.type))) ? "faq" : "services";
+  const has = (file: PageFile): boolean => file.blocks?.some((block) => serves(need)(block.type)) === true;
+  const on = pages.find(has);
+  const without = pages.find((file) => !has(file));
+  if (!on || !without) throw new Error("The specs need a list of questions or services on a live page, and a live page without it.");
+  const at = on.path === "/" ? "/" : `${(on.path as string).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}/?`;
+  return { id: need === "faq" ? "question-answer" : "services", page: new RegExp(`^https?://[^/]+${at}(?:[?#].*)?$`), from: without.path as string, button: need === "faq" ? /^Add a question/ : /^Add a service/ };
+})();
 
 /** This site's blog: whether the build has the template's example post page. A site whose blog is off (its page file is archived) has none, and says so. */
 export const BLOG_BUILT = existsSync("out/blog/example.html");

@@ -7,11 +7,16 @@ import { openClosure, announcement, closed, closureNotice, dayAfter, days, expec
 // for a page with hours and an announcement (the template's own site has neither): its words are the rig's business and notice files.
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const visit = { path: "/visit", title: "Visit the shop", description: "Where the shop is and when it is open, all in one place.", status: "live", blocks: [{ type: "hero", content: { title: "Visit" } }, { type: "business-details", content: { heading: "Find us" } }] };
+/** This site's own pages with their business details sections hidden (two of them show the hours), for the case where no page shows hours. */
+const withoutHours = (): Record<string, string> => Object.fromEntries(Object.entries(pageFiles()).filter(([path]) => path.startsWith("src/content/pages/")).map(([path, text]) => {
+  const page = JSON.parse(text) as { blocks: { type: string }[] };
+  return [path, json({ ...page, blocks: page.blocks.map((block) => (block.type === "business-details" ? { ...block, hidden: true } : block)) })];
+}));
 const files = (site: { notice?: unknown; visit?: boolean; specialHours?: unknown }): Record<string, string> => ({
   ...pageFiles(),
   "src/content/business.json": json({ ...sampleSite.business, listings: ["https://g.page/example-bakery"], staffedLocation: false, ...(site.specialHours ? { specialHours: site.specialHours } : {}) }),
   "src/content/notice.json": json(site.notice ?? sampleSite.notice),
-  ...(site.visit === false ? {} : { "src/content/pages/visit.json": json(visit) }),
+  ...(site.visit === false ? withoutHours() : { "src/content/pages/visit.json": json(visit) }),
 });
 /** Words of the page the rig has a file for: what a spec taps to reach More and Ask. */
 const phone = (page: Page): Locator => page.locator('[data-block="business-details"] [data-hl-f="/phone"]');

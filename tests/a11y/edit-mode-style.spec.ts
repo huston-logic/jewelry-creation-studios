@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
+import { siteConfig } from "../../site.config";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile, openMore, fromChanges, changeWordsHere } from "./edit-sheet-support";
+import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile, openMore, fromChanges, changeWordsHere, drawPhotoPage, makeRig, pageFiles, photoPage, routeOwner, startWords, webkitHeaders } from "./edit-sheet-support";
 
 /** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
 const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
@@ -325,4 +326,46 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await view.getByLabel("The line under the title").fill("too short");
     await expect(view.getByText(/Under 50 doesn't tell searchers enough/)).toBeVisible();
   });
+});
+
+// A site's own header may draw its logo as a picture with the business name in words beside it (Dylan's site does).
+test("a logo with the name in words beside it: the picture opens the logo, the words are typed", async ({ page, browserName }, testInfo) => {
+  const touch = isTouch(testInfo);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { file, src } = photoPage("/edit-demo", "Edit demo");
+  await webkitHeaders(page, browserName);
+  await routeOwner(page, await makeRig({ ...pageFiles(), "src/content/pages/edit-demo.json": JSON.stringify(file, null, 2) + "\n", [`public${src}`]: "image-bytes" }, { assets }));
+  await drawPhotoPage(page, "/edit-demo");
+  await page.evaluate((business) => {
+    // This site draws its logo itself, with no marks, so its home link stands in for the template's marked one.
+    const link = document.querySelector<HTMLElement>("header a[data-hl-logo]") ?? document.querySelector<HTMLElement>('header a[href="/"]:has(img)')!;
+    if (!link.hasAttribute("data-hl-logo")) {
+      link.setAttribute("data-hl-logo", "");
+      link.replaceChildren(business);
+    }
+    if (link.querySelector('img ~ [data-hl-f="/name"]')) return;
+    const name = document.createElement("span");
+    // The name as it is saved: the editor only takes words that are the site's own.
+    name.append(...link.childNodes);
+    name.setAttribute("data-hl-doc", "settings:business");
+    name.setAttribute("data-hl-f", "/name");
+    for (const mark of ["data-hl-doc", "data-hl-f"]) link.removeAttribute(mark);
+    const mark = document.createElement("img");
+    mark.alt = "";
+    mark.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48'/%3E%3C/svg%3E";
+    link.replaceChildren(mark, name);
+    // The editor waits until React has taken over every marked element, and it reads that from this key.
+    const key = Object.keys(link).find((k) => k.startsWith("__reactFiber"))!;
+    Object.assign(name, { [key]: true });
+  }, String((JSON.parse(readFileSync("src/content/business.json", "utf8")) as { name: string }).name));
+  await page.addScriptTag({ url: "/owner/edit/editor.js" });
+  await expect(page.getByRole("region", { name: "Edit mode" }).getByText("No changes yet")).toBeVisible();
+  const logo = page.locator("header a[data-hl-logo]");
+  const words = await startWords(page, logo.locator('[data-hl-f="/name"]'), touch);
+  await expect(words).not.toHaveText("");
+  await page.keyboard.press("Escape");
+  // The picture has no words to focus, so it is pointed at on both.
+  if (touch) await logo.locator("img").tap();
+  else await logo.locator("img").click();
+  await expect(sheet(page, siteConfig.fixedBrand ? undefined : "Logo")).toBeVisible();
 });
