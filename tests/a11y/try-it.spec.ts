@@ -4,7 +4,7 @@ import { registry } from "../../src/blocks/definitions";
 import type { AnyBlockDefinition } from "../../src/blocks/schema";
 import { showcase } from "../../src/content/showcase";
 import { tryItPage } from "../../src/edit-mode/try-it-pages";
-import { activate, axeClean, chooseFile, expectNoWrites, headline as heroHeadline, HEADLINE_LABEL, isTouch, openScreen, openSheet, OTHER_PAGE, otherPageUrl, PNG, press, sheet, startWords, tile, watch, webkitHeaders } from "./edit-sheet-support";
+import { activate, axeClean, expectNoWrites, headline as heroHeadline, HEADLINE_LABEL, isTouch, openScreen, OTHER_PAGE, otherPageUrl, press, sheet, startWords, watch, webkitHeaders, blocksHydrated, openAsk, openThing, openChooser, fromChanges, makePng } from "./edit-sheet-support";
 
 // Try-it mode in a real browser (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md, T12): the built site, opened the
 // way a visitor opens it. Nothing here is signed in, and no request may go to the owner's routes or write anything.
@@ -49,9 +49,9 @@ test("a visitor opens ?try-it, changes a headline, resets, and exits; nothing is
   await expect(bar).toBeVisible();
   await expect(bar.getByText("Demo", { exact: true })).toBeVisible();
   await expect(bar.getByText("No changes yet")).toBeVisible();
-  // The demo says nothing is saved, where the owner's bar has Review and publish (which a demo never has).
-  await expect(bar.getByText("This is a demo. On your own site, this is where you publish.")).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Review and publish" })).toHaveCount(0);
+  // The demo says nothing is saved, where the owner's bar has Publish (which a demo never has).
+  await expect(bar.getByText("This is a demo.")).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Publish" })).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Undo last change" })).toBeHidden();
   await axeClean(page);
 
@@ -69,17 +69,16 @@ test("a visitor opens ?try-it, changes a headline, resets, and exits; nothing is
     await activate(page, page.getByRole("region", { name: "Edit text" }).getByRole("button", { name: "Done" }), touch);
   }
   await expect(headline).toHaveText("A headline I typed");
-  await expect(bar.getByText("1 change, only in this tab")).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Review and publish" })).toHaveCount(0);
+  await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Publish" })).toBeVisible();
 
-  const before = bar.getByRole("button", { name: "Show before" });
-  await activate(page, before, touch);
+  await fromChanges(page, /^Show (before|my changes)$/, touch);
   await expect(headline).toHaveText(original);
-  await activate(page, before, touch);
+  await fromChanges(page, /^Show (before|my changes)$/, touch);
   await expect(headline).toHaveText("A headline I typed");
   await axeClean(page);
 
-  await Promise.all([page.waitForEvent("load"), activate(page, bar.getByRole("button", { name: "Reset" }), touch)]);
+  await Promise.all([page.waitForEvent("load"), fromChanges(page, "Reset", touch)]);
   await expect(bar).toBeVisible();
   await expect(bar.getByText("No changes yet")).toBeVisible();
   await expect(heroHeadline(page)).toHaveText(original);
@@ -107,6 +106,7 @@ test("a photo is read in the browser, shown on the page, and put back by Reset",
 
   await page.goto("/blocks");
   await page.waitForLoadState("networkidle");
+  await page.waitForFunction(blocksHydrated);
   await page.evaluate(() => {
     const heroWrap = document.querySelector('[data-block="hero"][data-hl-b]')!;
     const root = heroWrap.parentElement!;
@@ -136,48 +136,49 @@ test("a photo is read in the browser, shown on the page, and put back by Reset",
     await page.keyboard.press("Enter");
   }
   await expect(headline).toHaveText("Typed in the demo");
+  // The words show as soon as they are typed, but the edit ends only when its save does (the demo first looks for the same
+  // words on the other pages, which it fetches). Until then the editor ignores a key on another field, and at the end it puts
+  // focus back on the words: an Enter on the photo sent earlier opens nothing (CI, 2026-12-20). The bar counts the change
+  // when the edit ends.
+  await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
 
-  // The photo is tapped like the words: the sheet, then Swap photo; the old "Change photo" button and dialog are gone.
+  // The photo is tapped like the words: one big button, Choose a photo; the old "Change photo" button and dialog are gone.
   await expect(page.locator("button[aria-label^='Change photo']")).toHaveCount(0);
-  await openSheet(page, holder, touch, "Photo");
+  await openThing(page, holder, touch, "Photo");
   const dlg = sheet(page);
   await axeClean(page);
-  await openScreen(page, dlg, "Image", touch);
-  const chooser = page.waitForEvent("filechooser");
-  await press(dlg.getByRole("button", { name: "Take or choose a photo" }), touch);
-  await chooseFile(page, await chooser, { name: "team.png", mimeType: "image/png", buffer: PNG });
-  await expect(dlg.getByText("Photo added. It stays in this browser.")).toBeVisible();
+  await openChooser(page, dlg, touch, { name: "team.png", mimeType: "image/png", buffer: makePng(1200, 900) });
+  await expect(dlg.getByText("Does the description still fit?")).toBeVisible();
+  await expect(img).toHaveAttribute("alt", originalAlt!);
   await axeClean(page);
+  await openScreen(page, dlg, "Describe it", touch);
   await dlg.getByLabel("Describe the photo").fill("A tiny test picture");
   await press(dlg.getByRole("button", { name: "Save" }), touch);
   await expect(dlg).toBeHidden();
   await expect(img).toHaveAttribute("src", /^data:image\/png/);
   await expect(img).toHaveAttribute("alt", "A tiny test picture");
-  await expect(bar.getByText("2 changes, only in this tab")).toBeVisible();
+  await expect(bar.getByText("2 changes", { exact: true })).toBeVisible();
 
   // Which part to keep when it is cropped is its own row.
-  await openSheet(page, holder, touch, "Photo");
-  await openScreen(page, dlg, "Image", touch);
+  await openThing(page, holder, touch, "Photo");
   await press(dlg.getByRole("button", { name: "Choose what shows" }), touch);
   await dlg.getByLabel("Top").check();
   await press(dlg.getByRole("button", { name: "Save" }), touch);
   await expect(dlg).toBeHidden();
   await expect(img).toHaveCSS("object-position", /50% 0%|center top|top/);
-  await expect(bar.getByText("2 changes, only in this tab")).toBeVisible();
+  await expect(bar.getByText("2 changes", { exact: true })).toBeVisible();
   await axeClean(page);
 
-  const before = bar.getByRole("button", { name: "Show before" });
-  await activate(page, before, touch);
+  await fromChanges(page, /^Show (before|my changes)$/, touch);
   await expect(headline).toHaveText(original);
   await expect(img).toHaveAttribute("src", originalSrc!);
   await expect(img).toHaveAttribute("alt", originalAlt!);
-  await activate(page, before, touch);
+  await fromChanges(page, /^Show (before|my changes)$/, touch);
   await expect(img).toHaveAttribute("src", /^data:image\/png/);
 
   // The description is required; leaving the view without saving keeps the saved one.
-  await openSheet(page, holder, touch, "Photo");
-  await openScreen(page, dlg, "Image", touch);
-  await press(dlg.getByRole("button", { name: "Change its description" }), touch);
+  await openThing(page, holder, touch, "Photo");
+  await press(dlg.getByRole("button", { name: "Describe it" }), touch);
   await expect(dlg.getByLabel("Describe the photo")).toHaveValue("A tiny test picture");
   await dlg.getByLabel("Describe the photo").fill("");
   await press(dlg.getByRole("button", { name: "Save" }), touch);
@@ -186,7 +187,7 @@ test("a photo is read in the browser, shown on the page, and put back by Reset",
   await expect(dlg).toBeHidden();
   await expect(img).toHaveAttribute("alt", "A tiny test picture");
 
-  await Promise.all([page.waitForEvent("load"), activate(page, bar.getByRole("button", { name: "Reset" }), touch)]);
+  await Promise.all([page.waitForEvent("load"), fromChanges(page, "Reset", touch)]);
   await expect(heroHeadline(page)).toHaveText(original);
   await expect(page.locator('[data-block="photo-text"] [data-hl-f="/image"] img').first()).toHaveAttribute("src", originalSrc!);
   expectNoWrites(seen);
@@ -201,9 +202,13 @@ test("the demo ask box: a stubbed Turnstile, a fixed answer and the used-up shee
   await page.route("**/_try-it/editor.js", (route: Route) => route.fulfill({ status: 200, contentType: "application/javascript", body: script }));
   await page.route("https://challenges.cloudflare.com/**", (route: Route) => route.fulfill({ status: 200, contentType: "text/javascript", body: TURNSTILE_STUB }));
   const sent: Record<string, unknown>[] = [];
+  // The answer waits for the test, so the ask screen (and the check slotted into it) can be looked at while the ask is out.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/api/try-it/ask", async (route: Route) => {
     if (route.request().method() === "POST") {
       sent.push(route.request().postDataJSON() as Record<string, unknown>);
+      await gate;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -217,14 +222,13 @@ test("the demo ask box: a stubbed Turnstile, a fixed answer and the used-up shee
   await page.goto("/?try-it");
   const bar = page.getByRole("region", { name: "Edit mode demo" });
   await expect(bar).toBeVisible();
-  // The bar has no Ask button and no credits line any more: asking is the sheet's "Something else" row.
+  // The bar has no Ask button and no credits line any more: asking is the Ask screen of whatever was tapped.
   await expect(bar.getByRole("button", { name: "Ask", exact: true })).toHaveCount(0);
   const headline = heroHeadline(page);
   await expect.poll(async () => {
-    // Once the demo's status has come back, the ask row opens the ask box; until then it opens the Send screen.
-    const dlg = await openSheet(page, headline, touch, HEADLINE_LABEL);
-    await activate(page, tile(dlg, "Ask for something else"), touch);
-    const there = await sheet(page, "Something else").count();
+    // Once the demo's status has come back, Ask has the suggestions under its line.
+    const dlg = await openAsk(page, headline, touch, HEADLINE_LABEL);
+    const there = await dlg.getByRole("group", { name: "Or pick one (each uses 1 ask):" }).count();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog.sheet")).toBeHidden();
     await expect(headline).not.toHaveAttribute("data-hl-target", /.*/);
@@ -232,32 +236,33 @@ test("the demo ask box: a stubbed Turnstile, a fixed answer and the used-up shee
   }).toBe(1);
   await axeClean(page);
 
-  const top = await openSheet(page, headline, touch, HEADLINE_LABEL);
-  await activate(page, tile(top, "Ask for something else"), touch);
-  const dialog = sheet(page, "Something else");
+  await openAsk(page, headline, touch, HEADLINE_LABEL);
+  const dialog = sheet(page);
   await expect(dialog).toBeVisible();
+  await axeClean(page);
+  await dialog.getByLabel("Ask for a change").fill("Make the headline different");
+  await activate(page, dialog.getByRole("button", { name: "Send", exact: true }), touch);
   await expect(dialog.locator("slot[name=hl-try-ts]")).toHaveCount(1);
   await axeClean(page);
-  await dialog.getByLabel("What would you like to change?").fill("Make the headline different");
-  await activate(page, dialog.getByRole("button", { name: "Send", exact: true }), touch);
+  release();
   await expect(dialog).toBeHidden();
 
   expect(sent).toHaveLength(1);
   // Aimed at the section that was tapped (block 0), where the old bar's Ask aimed at the whole page.
   expect(sent[0]).toMatchObject({ page: "/", block: 0, ask: "Make the headline different", edits: [], token: "test-token-1" });
   await expect(headline).toHaveText("Asked headline");
-  await expect(bar.getByText("1 change, only in this tab", { exact: true })).toBeVisible();
+  await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
   await axeClean(page);
 
   // The demo's asks are used up for today: the sheet says when they are back and offers none.
-  const again = await openSheet(page, headline, touch, HEADLINE_LABEL);
-  await expect(again.getByText("Suggestions are back tomorrow.")).toBeVisible();
-  await expect(again.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+  const again = await openAsk(page, headline, touch, HEADLINE_LABEL);
+  await expect(again.getByText("Asks are back tomorrow.")).toBeVisible();
+  await expect(again.getByRole("group", { name: /^Or pick one/ })).toHaveCount(0);
   await axeClean(page);
   await page.keyboard.press("Escape");
   await expect(again).toBeHidden();
 
-  await activate(page, bar.getByRole("button", { name: "Drop last ask" }), touch);
+  await fromChanges(page, "Drop last ask", touch);
   await expect(headline).not.toHaveText("Asked headline");
   await expect(bar.getByText("No changes yet")).toBeVisible();
 });

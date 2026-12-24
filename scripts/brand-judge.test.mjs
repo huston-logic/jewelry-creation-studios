@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
-import { brandJudgeScript, factsScript, itemsScript } from "./brand-judge.mjs";
+import { brandJudgeScript, catalogScript, factsScript, itemsScript } from "./brand-judge.mjs";
 import { judgeSwatch } from "../src/edit-mode/judge.ts";
+import { exampleCatalog } from "../src/catalog/example.ts";
+import { shownPrice } from "../src/edit-mode/catalog/shown-price.ts";
+import { scaleBase, scaleChoice } from "../src/edit-mode/catalog/scale.ts";
 import { aiFacts, aiVoice } from "../src/edit-mode/ai-context.ts";
 import { checkAddress, checkHours, checkSocial, formatHours } from "../src/settings/business-facts.ts";
 
@@ -107,4 +110,39 @@ test("the items script defines only window.HLItems and judges addresses and form
   const values = { title: "Tour", url: "https://vimeo.com/76979871" };
   assert.equal(JSON.stringify(window.HLItems.newItemFor("videos", values, "2026-01-02", 3, new Set())), JSON.stringify(newItemFor("videos", values, "2026-01-02", 3, new Set())));
   assert.equal(JSON.stringify(window.HLItems.newItemFor("testimonials", {}, "2026-01-02", 3, new Set())), JSON.stringify(newItemFor("testimonials", {}, "2026-01-02", 3, new Set())));
+  // The review's form is there for a demo that allows it, and is no part of the forms every section offers.
+  assert.equal(window.HLItems.forms.testimonials, undefined);
+  assert.equal(JSON.stringify(window.HLItems.reviewForm.fields.map((field) => field.name)), JSON.stringify(["quote", "name", "role"]));
+  const day = { name: "Fair", day: "2026-06-05", time: "09:30" };
+  assert.equal(JSON.stringify(window.HLItems.newItemFor("events", day, "2026-01-02", 3, new Set())), JSON.stringify(newItemFor("events", day, "2026-01-02", 3, new Set())));
+});
+
+test("the catalog script defines only window.HLCatalog and shows every example piece the price its card shows", () => {
+  const script = catalogScript();
+  assert.doesNotMatch(script, /^\s*(import|export)\b/m);
+  const window = {};
+  const context = vm.createContext({ window });
+  vm.runInContext(script, context);
+  assert.deepEqual(Object.keys(window), ["HLCatalog"]);
+  assert.deepEqual(Object.keys(context), ["window"]);
+  assert.ok(exampleCatalog.items.length >= 60);
+  for (const { slug, data } of exampleCatalog.items) {
+    const item = { price: data.price, options: data.options, perPerson: data.perPerson === true };
+    assert.equal(window.HLCatalog.shownPrice(item, exampleCatalog.pricing, slug), shownPrice(item, exampleCatalog.pricing, slug), slug);
+  }
+});
+
+test("the catalog script scales a choice and the base prices exactly as src/edit-mode/catalog/scale.ts does, limits included", () => {
+  const window = {};
+  vm.runInContext(catalogScript(), vm.createContext({ window, structuredClone }));
+  const table = { ...exampleCatalog.pricing, amounts: { "small-jug-cobalt-glaze": { "glaze-colour": { ash: 0, cobalt: 35 } } } };
+  for (const [group, choice, percent] of [["size", "small", 5], ["glaze-colour", "cobalt", 5], ["size", "large", -50], ["size", "huge", 5], ["glaze-colour", "ash", 5], ["size", "small", 100000]]) {
+    // A table crosses the vm boundary as data: compare by JSON, as the page's own fetch result would.
+    assert.equal(JSON.stringify(window.HLCatalog.scaleChoice(JSON.parse(JSON.stringify(table)), group, choice, percent, 1)), JSON.stringify(scaleChoice(table, group, choice, percent, 1)), `${group} ${choice} ${percent}`);
+  }
+  const items = exampleCatalog.items.slice(0, 5).map(({ slug, data }) => ({ slug, price: data.price }));
+  for (const percent of [5, -50, 100]) {
+    assert.equal(JSON.stringify(window.HLCatalog.scaleBase(JSON.parse(JSON.stringify(items)), percent, 1)), JSON.stringify(scaleBase(items, percent, 1)), String(percent));
+  }
+  assert.equal(window.HLCatalog.scaleChoice(table, "size", "small", 5, 1).table.groups[1].choices[0].multiply, 1.05);
 });

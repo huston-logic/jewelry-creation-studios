@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { partHeading } from "../../src/edit-mode/owner-words";
 import { deflateSync } from "node:zlib";
 import { siteConfig } from "../../site.config";
 import { registry } from "../../src/blocks/definitions";
@@ -6,9 +7,20 @@ import { MAX_HEADER_LINKS } from "../../src/blocks/validate";
 import type { AnyBlockDefinition } from "../../src/blocks/schema";
 import { CONTACT_PATH } from "../../src/blocks/schema";
 import { showcase } from "../../src/content/showcase";
+import { ownerWord } from "../../src/edit-mode/owner-words";
 import { tryItPage } from "../../src/edit-mode/try-it-pages";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type BrowserContext, type FileChooser, type Locator, type Page, type Request as PwRequest, type TestInfo } from "@playwright/test";
+import { expect, test, type BrowserContext, type FileChooser, type Locator, type Page, type Request as PwRequest, type TestInfo } from "@playwright/test";
+
+/**
+ * True once React has hydrated every block on the page. A spec that rebuilds the showcase in the browser (replaceChildren) must
+ * wait for this: surgery before hydration makes React re-render the root on the mismatch and put the removed blocks back.
+ */
+export const blocksHydrated = (): boolean => {
+  const blocks = [...document.querySelectorAll("[data-hl-b]")];
+  return blocks.length > 0 && blocks.every((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")));
+};
+
 
 // Shared by the Edit mode browser specs (docs/superpowers/specs/2026-12-11-edit-mode-build-5-design.md): the owner rig's routing,
 // the axe check, and the few moves every spec makes through the sheet (tap or press Enter on a thing, then a row of the sheet).
@@ -21,15 +33,19 @@ export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
 
 // The Worker's fakes are loaded by a variable path, so the site's type check (which leaves worker/ to its own tsconfig) does not read them.
 export interface OwnerRig {
-  t: { github: { merge(change: number): void; pulls: readonly { mergeCommitSha: string | null }[] }; assets: { commit: string | null } };
+  t: { now: { value: Date }; github: { merge(change: number): void; pulls: readonly { mergeCommitSha: string | null }[] }; assets: { commit: string | null; fetch(request: Request | globalThis.Request): Promise<Response> } };
   handle(request: Request | globalThis.Request): Promise<Response>;
 }
 export interface RigOptions {
   ai?: { monthlyCredits?: number; dailyCredits?: number; bigAsks?: { perMonth: number; selfServe?: boolean } };
-  site?: { fixedBrand?: boolean; fixedMenu?: boolean };
+  site?: { fixedBrand?: boolean; fixedMenu?: boolean; catalog?: boolean; reviews?: boolean };
   /** A scripted mock big build runner (worker/editor/edit-mode/ask/big-build.ts). */
   bigRunner?: unknown;
   assets?: { fetch(request: Request | globalThis.Request): Promise<Response> };
+  /** Turns the site's questions on, for this country's holidays (US when it names none). */
+  nudges?: { country?: string };
+  /** The Worker's clock (ISO); it stands still. */
+  now?: string;
 }
 interface Rigs {
   makeOwnerRig(pages: Record<string, string>, options?: RigOptions): Promise<OwnerRig>;
@@ -103,12 +119,17 @@ export async function routeOwner(page: Page, rig: OwnerRig): Promise<void> {
     const req = route.request();
     const url = new URL(req.url());
     const headers: Record<string, string> = { ...req.headers() };
+    const sentOrigin = req.headers()["origin"];
+    const sentSite = req.headers()["sec-fetch-site"];
     for (const name of ["host", "content-length", "origin", "referer", "sec-fetch-site"]) delete headers[name];
     headers["cf-access-jwt-assertion"] = await accessToken();
     const method = req.method();
     if (method !== "GET" && method !== "HEAD") {
-      headers.origin = RIG_SITE;
-      headers["sec-fetch-site"] = "same-origin";
+      // The test server's own origin, or none, stands for the rig's site; `null` and any foreign origin go through unchanged.
+      // Playwright may not show a route the browser's Sec-Fetch-Site, so it is filled in when missing (owner-page.spec.ts
+      // checks the real one with a real server).
+      headers.origin = sentOrigin === undefined || sentOrigin === url.origin ? RIG_SITE : sentOrigin;
+      headers["sec-fetch-site"] = sentSite ?? "same-origin";
     }
     let body = method === "GET" || method === "HEAD" ? undefined : (req.postDataBuffer() ?? undefined);
     const file = chosen.get(page);
@@ -132,7 +153,7 @@ export const makeRig = async (pages: Record<string, string>, options: RigOptions
 /** A signed-in owner with a rig, on a page that is routed to it. */
 export async function ownerSession(page: Page, context: BrowserContext, browserName: string, pages: Record<string, string> = pageFiles(), options: RigOptions = {}): Promise<OwnerRig> {
   const rig = await makeRig(pages, options);
-  await context.addCookies([{ name: "hl_edit", value: "1", url: BASE }]);
+  await context.addCookies([{ name: "hl_edit", value: "1", url: test.info().project.use.baseURL ?? BASE }]);
   await webkitHeaders(page, browserName);
   await routeOwner(page, rig);
   return rig;
@@ -180,19 +201,20 @@ export interface TappableText {
   block: string;
   /** The field's pointer inside the block, such as "/title". */
   pointer: string;
-  /** The field's label in the block definition: the name the sheet shows for it. */
+  /** The plain word the editor shows for it (src/edit-mode/owner-words.ts), never the block definition's own label. */
   label: string;
   /** Finds it on the page that has the block (the first one). */
   selector: string;
 }
 
-const textFieldsOf = (block: string): [string, { label: string; required?: boolean; max?: number }][] => {
+type TextField = { label: string; required?: boolean; max?: number; word?: string };
+const textFieldsOf = (block: string): [string, TextField][] => {
   const def = registry.find((d) => d.type === block);
   if (!def) throw new Error(`The block "${block}" is not in this site's registry (src/blocks/definitions.ts).`);
-  return Object.entries(def.fields).flatMap(([name, field]) => (field.kind === "text" ? [[name, field as { label: string; required?: boolean; max?: number }] as [string, { label: string; required?: boolean; max?: number }]] : []));
+  return Object.entries(def.fields).flatMap(([name, field]) => (field.kind === "text" ? [[name, field as TextField] as [string, TextField]] : []));
 };
 
-const tappable = (block: string, pointer: string, label: string): TappableText => ({ block, pointer, label, selector: `[data-block="${block}"] [data-hl-f="${pointer}"]` });
+const tappable = (block: string, pointer: string, field: TextField): TappableText => ({ block, pointer, label: ownerWord({ kind: "text", pointer, ...field }), selector: `[data-block="${block}"] [data-hl-f="${pointer}"]` });
 
 /** The first text field of `block` that is required (a headline), or optional when `optional` (an introduction). */
 export function firstTextOf(block: string, optional = false): TappableText {
@@ -200,7 +222,7 @@ export function firstTextOf(block: string, optional = false): TappableText {
   // A required headline wins over an earlier small line (a kicker): the editor names a title, heading or headline field "This headline".
   const found = (!optional && fields.find(([name]) => /^(title|heading|headline)$/.test(name))) || fields[0];
   if (!found) throw new Error(`The block "${block}" has no ${optional ? "optional" : "required"} text field for the specs to tap.`);
-  return tappable(block, `/${found[0]}`, found[1].label);
+  return tappable(block, `/${found[0]}`, found[1]);
 }
 
 const homeFile: { blocks?: { type?: unknown; content?: Record<string, unknown> }[] } = JSON.parse(readFileSync("src/content/pages/home.json", "utf8"));
@@ -236,13 +258,13 @@ export const OPTIONAL_LINE: TappableText | null = (() => {
     if (typeof block.type !== "string") continue;
     // A line of its own that can be taken away: not the last words of a headline, and not a short mark such as a number.
     const field = textFieldsOf(block.type).find(([name, f]) => f.required === false && !/headline|heading|title/i.test(f.label) && (f.max ?? 0) >= 40 && typeof block.content?.[name] === "string" && block.content[name] !== "");
-    if (field) return tappable(block.type, `/${field[0]}`, field[1].label);
+    if (field) return tappable(block.type, `/${field[0]}`, field[1]);
   }
   return null;
 })();
 
 /** The next thing on Home with words of its own: the first later section's first required text field (the template's highlights heading). */
-const homeBlocks = (homeFile.blocks ?? []) as { type: string; variant?: string }[];
+const homeBlocks = (homeFile.blocks ?? []) as { type: string; variant?: string; content?: unknown }[];
 /** How many places on the site (every text in every page file) hold exactly these words: the editor asks "Change it everywhere?" when more than one does. */
 const stringCounts = new Map<string, number>();
 const countStrings = (value: unknown): void => {
@@ -252,8 +274,7 @@ const countStrings = (value: unknown): void => {
 };
 for (const [path, text] of Object.entries(pageFiles())) if (path.startsWith("src/content/pages/")) countStrings(JSON.parse(text));
 // The next thing on Home with words of its own that stand nowhere else on the site (a spec that edits it expects no "everywhere" question).
-const secondBlock =
-  (homeFile.blocks ?? []).slice(1).find((b) => {
+const secondBlock = ((homeFile.blocks ?? []).slice(1).find((b) => {
     const type = b.type;
     if (typeof type !== "string") return false;
     // One section of its kind on Home, so a spec that removes it can tell it is gone.
@@ -261,15 +282,18 @@ const secondBlock =
     if (!textFieldsOf(type).some(([, f]) => f.required !== false)) return false;
     const words = b.content?.[firstTextOf(type).pointer.slice(1)];
     return typeof words === "string" && (stringCounts.get(words.trim()) ?? 0) === 1;
-  }) ?? homeBlocks.slice(1).find((b) => textFieldsOf(b.type).some(([, f]) => f.required !== false));
+  }) ?? homeBlocks.slice(1).find((b) => textFieldsOf(b.type).some(([, f]) => f.required !== false))) as (typeof homeBlocks)[number] | undefined;
 if (!secondBlock) throw new Error("src/content/pages/home.json needs a second section with a required text field for the specs to tap.");
-export const SECOND_TEXT: TappableText = firstTextOf((secondBlock as { type: string }).type);
+export const SECOND_TEXT: TappableText = firstTextOf(secondBlock.type);
 export const SECOND_LABEL = SECOND_TEXT.label;
 /** The type of Home's last section (the template's closing call to action). */
 export const HOME_LAST: string = String(homeBlocks[homeBlocks.length - 1]?.type);
 /** Where that section sits on Home (0 is the top one), and its title as the sheet names it. */
-export const SECOND_INDEX = homeBlocks.indexOf(secondBlock as { type: string });
-export const SECOND_TITLE: string = registry.find((d) => d.type === (secondBlock as { type: string }).type)?.title ?? (secondBlock as { type: string }).type;
+export const SECOND_INDEX = homeBlocks.indexOf(secondBlock);
+/** How the editor names a Home section: its own heading in quotes, cut at 40 letters. */
+const partName = (content: unknown): string => { const words = partHeading(content); return words === "" ? "this part of the page" : `\u201c${words}\u201d`; };
+export const SECOND_PART: string = partName(secondBlock.content);
+export const SECOND_TITLE: string = registry.find((d) => d.type === secondBlock.type)?.title ?? secondBlock.type;
 /** A section the specs add to Home: the first of these library sections that the picker still offers there (not on Home already, or allowed more than once). */
 const homeTypes = homeBlocks.map((b) => b.type);
 const addType = ["faq", "prose", "highlights", "steps"].find((type) => {
@@ -277,7 +301,9 @@ const addType = ["faq", "prose", "highlights", "steps"].find((type) => {
   return !!def && (!homeTypes.includes(type) || def.placement.maxPerPage > 1);
 });
 if (!addType) throw new Error("Every library section the specs add is already on Home at its limit.");
-export const ADD = { type: addType, title: registry.find((d) => d.type === addType)!.title };
+export const ADD = { type: addType, title: registry.find((d) => d.type === addType)!.title, part: partName(registry.find((d) => d.type === addType)!.example) };
+/** Words for a RegExp, taken as they are. */
+export const asText = (words: string): string => words.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** How the sheet names a design: the variant's name in words (the Design screen's own rule). */
 export const designName = (variant: string): string => variant.charAt(0).toUpperCase() + variant.slice(1).replace(/-/g, " ");
@@ -292,7 +318,7 @@ export const DESIGNED: { text: TappableText; now: string; others: string[] } | n
   : null;
 
 /** Another live page of this site: the first page file that is not Home and has a section with words. `name` is what the editor calls it (its menu name, else its title). */
-interface PageFile { path?: string; title?: string; status?: string; menu?: { label?: string }; blocks?: { type?: unknown }[] }
+interface PageFile { path?: string; title?: string; status?: string; menu?: { label?: string; places?: string[] }; blocks?: { type?: unknown }[] }
 const liveFiles = readdirSync("src/content/pages")
   .filter((file) => file.endsWith(".json"))
   .map((file) => ({ ...(JSON.parse(readFileSync(`src/content/pages/${file}`, "utf8")) as PageFile), file }))
@@ -302,6 +328,10 @@ if (!otherFile) throw new Error("The specs need a second live page with a sectio
 export const OTHER_PAGE = { file: `src/content/pages/${otherFile.file}`, path: otherFile.path as string, name: otherFile.menu?.label ?? otherFile.title ?? (otherFile.path as string), text: firstTextOf(otherFile.blocks?.[0]?.type as string) };
 /** The address pattern of that page, as a RegExp that allows a trailing slash. */
 export const otherPageUrl = (suffix = ""): RegExp => new RegExp(`${OTHER_PAGE.path.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}/?${suffix}$`);
+
+/** A live page other than Home that both the header's menu and the footer's link to; null on a site with none, or whose menu is code. */
+const menuFile = SITE.fixedMenu ? undefined : liveFiles.find((file) => file.path !== "/" && ["header", "footer"].every((place) => file.menu?.places?.includes(place)));
+export const MENU_PAGE: { path: string; label: string } | null = menuFile ? { path: menuFile.path as string, label: String(menuFile.menu?.label) } : null;
 
 /** This site's blog: whether the build has the template's example post page. A site whose blog is off (its page file is archived) has none, and says so. */
 export const BLOG_BUILT = existsSync("out/blog/example.html");
@@ -373,15 +403,84 @@ export async function brandFixedRefusal(style: Locator): Promise<boolean> {
   return true;
 }
 
-/** Taps (or presses Enter on) a thing on the page and waits for the sheet. */
-export async function openSheet(page: Page, thing: Locator, touch: boolean, name?: string | RegExp): Promise<Locator> {
+/** The words being typed: the box of the top card on a touch screen, the words themselves with a mouse. */
+export async function typingBox(page: Page, touch: boolean): Promise<Locator> {
+  if (touch) {
+    const card = page.getByRole("dialog").filter({ has: page.locator("[contenteditable]") });
+    await expect(card).toBeVisible();
+    const box = card.locator("[contenteditable]");
+    await expect(box).toBeFocused();
+    return box;
+  }
+  const field = page.locator("[contenteditable]");
+  await expect(field).toBeFocused();
+  return field;
+}
+
+/** Taps (or presses Enter on) a thing that has a screen of its own (a photo, a section, a link, something fixed) and waits for that screen. */
+export async function openThing(page: Page, thing: Locator, touch: boolean, name?: string | RegExp): Promise<Locator> {
   await thing.scrollIntoViewIfNeeded();
   await activate(page, thing, touch);
   const dlg = sheet(page, name);
   await expect(dlg).toBeVisible();
-  // The sheet puts focus on its first row a moment after it is up; a move made before that would be undone by it.
+  // The screen puts focus on its first button a moment after it is up; a move made before that would be undone by it.
   await expect(dlg.locator(":focus:not(.sclose)")).toHaveCount(1);
   return dlg;
+}
+
+/** Taps a thing, then the quiet button `which` that every thing has: under the words being typed, or at the end of the thing's own screen. */
+async function openQuiet(page: Page, thing: Locator, touch: boolean, which: "Ask" | "More", name?: string): Promise<Locator> {
+  await thing.scrollIntoViewIfNeeded();
+  await activate(page, thing, touch);
+  // What was tapped, by its word: the card's or the sheet's name, or the name of the words typed in place.
+  if (name !== undefined) await expect(page.getByRole("dialog", { name, exact: true }).or(page.locator(`[contenteditable][aria-label="${name}"]`)).first()).toBeVisible();
+  const quiet = page.getByRole("button", { name: which, exact: true }).and(page.locator(`[data-act="${which.toLowerCase()}"]`));
+  await expect(quiet).toBeVisible();
+  await expect(page.locator(":focus:not(#hl-edit-host)")).toHaveCount(1);
+  await activate(page, quiet, touch);
+  const dlg = sheet(page, which);
+  await expect(dlg).toBeVisible();
+  await expect(dlg.locator(":focus:not(.sclose)")).toHaveCount(1);
+  return dlg;
+}
+/** The tiles, from a tap on `thing`; `name` is the thing's own word, checked on the way. */
+export const openMore = (page: Page, thing: Locator, touch: boolean, name?: string): Promise<Locator> => openQuiet(page, thing, touch, "More", name);
+/** The ask line and what fits under it, from a tap on `thing`. */
+export const openAsk = (page: Page, thing: Locator, touch: boolean, name?: string): Promise<Locator> => openQuiet(page, thing, touch, "Ask", name);
+/** Reaches the tiles from a tap on `thing`: what most specs start from. */
+export const openSheet = openMore;
+
+/** What the bar keeps in Your changes (Show before, Redo, Discard all changes, Undo last change, Drop last ask, Reset, Exit): the count, then the button. */
+export async function fromChanges(page: Page, name: string | RegExp, touch: boolean): Promise<void> {
+  const bar = page.getByRole("region", { name: /^Edit mode/ });
+  await activate(page, bar.getByRole("button", { name: /^(\d+ changes?|No changes yet)$/ }), touch);
+  const dlg = sheet(page, "Your changes");
+  await expect(dlg).toBeVisible();
+  await expect(dlg.locator(":focus:not(.sclose)")).toHaveCount(1);
+  await press(typeof name === "string" ? dlg.getByRole("button", { name, exact: true }) : dlg.getByRole("button", { name }), touch);
+}
+/** Closes Your changes when it is still open (Redo leaves it open), so the page is there to look at. */
+export async function closeChanges(page: Page): Promise<void> {
+  await expect(sheet(page, "Your changes")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.sheet")).toBeHidden();
+}
+
+/** The screen Publish ends on when nothing is worth a line. */
+export const READY = "Ready to publish";
+/** Publish in the bar, to the one screen before publishing: "Ready to publish", or "Before you publish" where the check has something to say about the site's own words (an example's placeholder, say). */
+export async function toReview(page: Page, touch: boolean): Promise<Locator> {
+  await activate(page, page.getByRole("region", { name: /^Edit mode/ }).getByRole("button", { name: "Publish" }), touch);
+  const next = page.getByRole("dialog", { name: /^(Before you publish|Ready to publish)$/ });
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  return next;
+}
+
+/** On a photo's screen, Choose a photo and the file picked in the chooser it opens. */
+export async function openChooser(page: Page, dlg: Locator, touch: boolean, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await press(dlg.getByRole("button", { name: "Choose a photo", exact: true }), touch);
+  await chooseFile(page, await chooser, file);
 }
 
 /** A tile (or a row) of the sheet, by its word. */
@@ -399,31 +498,15 @@ export async function openScreen(page: Page, dlg: Locator, name: string, touch: 
   return view;
 }
 
-/**
- * The sheet's hero tile (Text, or Button for a button's label), then the words: with the ask box off the tile types at once, with it
- * on a screen opens first and "Change the words" is its first row. In the top card on a touch screen, in place with the keyboard on desktop.
- */
+/** Taps words (or a button): they are ready to type at once, with no sheet in between. */
 export async function startWords(page: Page, thing: Locator, touch: boolean): Promise<Locator> {
-  const dlg = await openSheet(page, thing, touch);
-  await activate(page, dlg.getByRole("button", { name: /^(Text|Button)$/ }), touch);
-  const words = dlg.getByRole("button", { name: "Change the words", exact: true });
-  await expect(async () => {
-    const closed = await page.locator("dialog.sheet").isHidden();
-    expect(closed || (await words.isVisible())).toBe(true);
-  }).toPass();
-  if (await words.isVisible()) await activate(page, words, touch);
+  await thing.scrollIntoViewIfNeeded();
+  await activate(page, thing, touch);
   await expect(page.locator("dialog.sheet")).toBeHidden();
-  if (touch) {
-    const card = page.getByRole("dialog").filter({ has: page.locator("[contenteditable]") });
-    await expect(card).toBeVisible();
-    return card.getByRole("textbox");
-  }
-  const field = page.locator("[contenteditable]");
-  await expect(field).toBeFocused();
-  return field;
+  return typingBox(page, touch);
 }
 
-/** Changes a thing's words through the sheet. `text` null leaves the words as typed so far. */
+/** Changes a thing's words. `text` null leaves the words as typed so far. */
 export async function changeWords(page: Page, thing: Locator, touch: boolean, text: string): Promise<void> {
   const box = await startWords(page, thing, touch);
   if (touch) {
@@ -473,6 +556,42 @@ export function expectNoWrites(seen: PwRequest[]): void {
   expect(seen.filter((r) => r.method() !== "GET" && r.method() !== "HEAD").map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
 }
 
+/**
+ * Opens `address`, which ends in a job's fragment, and once its screen (`title`) is up writes the fragment back into the address, as the
+ * page's own start-up does when it is late (the framework writes the address it was loaded with once more). The address must end clean
+ * and the job must not run again: not now, not after a reload (even one that is faster than the clean-up), not on Back.
+ */
+export async function comesBack(page: Page, address: string, title: string): Promise<void> {
+  const screen = sheet(page, title);
+  const bar = page.getByRole("region", { name: /^Edit mode/ });
+  const clean = (): Promise<void> => expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+  const back = (reload: boolean): Promise<void> => page.evaluate(([to, again]) => { history.replaceState(history.state, "", to as string); if (again) location.reload(); }, [address, reload] as const);
+  const plain = async (): Promise<void> => {
+    await expect(bar).toBeVisible();
+    await clean();
+    // Longer than the editor takes to open a job.
+    await page.waitForTimeout(600);
+    await expect(page.locator("dialog.sheet")).toBeHidden();
+  };
+  await page.goto(address);
+  await expect(screen).toBeVisible();
+  await clean();
+  await back(false);
+  await clean();
+  await expect(screen).toBeVisible();
+  await page.keyboard.press("Escape");
+  await plain();
+  await page.reload();
+  await plain();
+  const loaded = page.waitForEvent("load");
+  await back(true);
+  await loaded;
+  await plain();
+  await page.goto("/contact");
+  await page.goBack();
+  await plain();
+}
+
 /** The page's visible sections, by block type, in the order they show. */
 export const order = (page: Page): Promise<string[]> =>
   page.locator("[data-hl-page] > [data-hl-b]").evaluateAll((nodes) => nodes.filter((n) => getComputedStyle(n).display !== "none").map((n) => n.getAttribute("data-block") ?? ""));
@@ -505,6 +624,7 @@ export function photoPage(path: string, title: string): { file: { path: string; 
 export async function drawPhotoPage(page: Page, path: string): Promise<void> {
   await page.goto("/blocks");
   await page.waitForLoadState("networkidle");
+  await page.waitForFunction(blocksHydrated);
   await page.evaluate((to) => {
     const heroWrap = document.querySelector('[data-block="hero"][data-hl-b]')!;
     const root = heroWrap.parentElement!;
@@ -516,7 +636,13 @@ export async function drawPhotoPage(page: Page, path: string): Promise<void> {
 }
 
 /** A solid PNG of the given size (a see-through logo-sized rectangle with a dark bar), made here so no file needs to be kept. */
-export function makePng(width: number, height: number): Buffer {
+export const makePng = (width: number, height: number): Buffer => drawPng(width, height, (_, y) => (y > height / 3 && y < (2 * height) / 3 ? [0x1e, 0x4f, 0xa3, 0xff] : [0, 0, 0, 0]));
+
+/** A flat photo whose one busy part, its subject, is a checked band across the top. */
+export const subjectAtTop = (width: number, height: number): Buffer => drawPng(width, height, (x, y) => (y < height / 5 && ((x >> 3) + (y >> 3)) % 2 === 0 ? [0x20, 0x20, 0x20, 0xff] : [0xd8, 0xd0, 0xc4, 0xff]));
+
+/** A PNG with the color `at` gives each of its pixels. */
+export function drawPng(width: number, height: number, at: (x: number, y: number) => readonly number[]): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -543,10 +669,7 @@ export function makePng(width: number, height: number): Buffer {
   const rows: Buffer[] = [];
   for (let y = 0; y < height; y++) {
     const row = Buffer.alloc(1 + width * 4);
-    for (let x = 0; x < width; x++) {
-      const bar = y > height / 3 && y < (2 * height) / 3;
-      row.set(bar ? [0x1e, 0x4f, 0xa3, 0xff] : [0, 0, 0, 0], 1 + x * 4);
-    }
+    for (let x = 0; x < width; x++) row.set(at(x, y), 1 + x * 4);
     rows.push(row);
   }
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))]);
@@ -587,6 +710,7 @@ export function exampleItems(type: string, list: string): number {
 async function rearrangeDemo(page: Page, types: readonly string[], path: string): Promise<void> {
   await page.goto("/blocks");
   await page.waitForLoadState("networkidle");
+  await page.waitForFunction(blocksHydrated);
   await page.evaluate(([list, to]) => {
     const wraps = (list as string[]).map((type) => document.querySelector(`[data-block="${type}"][data-hl-b]`)!);
     const root = wraps[0]!.parentElement!;
@@ -597,15 +721,15 @@ async function rearrangeDemo(page: Page, types: readonly string[], path: string)
 }
 
 /** The owner's editor on a made-up page of `types` (after a hero), over the rig, with nothing of the site's own pages involved. */
-export async function openOwnerDemo(page: Page, browserName: string, types: readonly string[], options: RigOptions & { /** Changes the Worker's copy of the sections (not the page's HTML). */ fileBlocks?: (blocks: { type: string; content: Record<string, unknown> }[]) => unknown[]; /** Changes the page's DOM after the sections are gathered and before the editor starts. */ domTweak?: (page: Page) => Promise<void> } = {}): Promise<OwnerRig> {
-  const { fileBlocks, domTweak, ...rigOptions } = options;
+export async function openOwnerDemo(page: Page, browserName: string, types: readonly string[], options: RigOptions & { /** Changes the Worker's copy of the sections (not the page's HTML). */ fileBlocks?: (blocks: { type: string; content: Record<string, unknown> }[]) => unknown[]; /** Changes the page's DOM after the sections are gathered and before the editor starts. */ domTweak?: (page: Page, rig: OwnerRig) => Promise<void>; /** More files of the site's repo (a blog's). */ files?: Record<string, string> } = {}): Promise<OwnerRig> {
+  const { fileBlocks, domTweak, files, ...rigOptions } = options;
   const blocks = showcaseBlocksOf(types);
   const demo = { path: "/edit-demo", title: "Edit demo", description: "A page made to try Edit mode.", status: "live", blocks: fileBlocks ? fileBlocks(blocks) : blocks };
-  const rig = await makeRig({ ...pageFiles(), "src/content/pages/edit-demo.json": `${JSON.stringify(demo, null, 2)}\n` }, { assets, ...rigOptions });
+  const rig = await makeRig({ ...pageFiles(), ...files, "src/content/pages/edit-demo.json": `${JSON.stringify(demo, null, 2)}\n` }, { assets, ...rigOptions });
   await webkitHeaders(page, browserName);
   await routeOwner(page, rig);
   await rearrangeDemo(page, types, "/edit-demo");
-  if (domTweak) await domTweak(page);
+  if (domTweak) await domTweak(page, rig);
   await page.addScriptTag({ url: "/owner/edit/editor.js" });
   return rig;
 }
@@ -625,4 +749,93 @@ export async function openTryDemo(page: Page, browserName: string, types: readon
   });
   await rearrangeDemo(page, types, "/try-demo");
   await page.addScriptTag({ url: "/_try-it/editor.js" });
+}
+
+/** The footer's phone opens "Phone, email and address" (every page shows it): the new number, Save, and the sheet is closed. */
+export async function changeFooterPhone(page: Page, phone: Locator, touch: boolean, number: string): Promise<void> {
+  const view = await openThing(page, phone, touch, "Phone, email and address");
+  await view.getByLabel("Phone", { exact: true }).fill(number);
+  await press(view.getByRole("button", { name: "Save", exact: true }), touch);
+  await expect(view.locator(".savebar").getByText("Saved, not published.", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.sheet")).toBeHidden();
+}
+
+/** Walks a new item's lines in the card: one word (and its place) in each, Next until Done, and waits until it is kept. */
+export async function fillNewItem(page: Page, touch: boolean, words = "Fresh words"): Promise<void> {
+  const card = page.locator("dialog.card[open]");
+  for (let line = 1; line < 10; line++) {
+    await expect(card.locator(":focus")).toHaveCount(1);
+    const label = await card.locator("#hl-card-label").innerText();
+    await page.keyboard.type(`${words} ${line}`);
+    const done = card.getByRole("button", { name: /^(Next|Done)$/ });
+    const last = (await done.innerText()) === "Done";
+    await press(done, touch);
+    if (last) break;
+    await expect(card.locator("#hl-card-label")).not.toHaveText(label);
+  }
+  await expect(card).toHaveCount(0);
+}
+
+/** An answer held back until the test lets it go: a wait in milliseconds is over too soon on a busy machine. */
+export async function holdBack(page: Page, url: string): Promise<{ letGo: () => void }> {
+  let letGo = (): void => undefined;
+  const held = new Promise<void>((go) => { letGo = go; });
+  await page.route(url, async (route) => { await held; await route.fallback(); });
+  return { letGo };
+}
+
+/** Where the page can be seen: below the site's own top bar, above `edge` (the editor's line or its sheet). Which of `things` stand wholly in it now; nothing is scrolled to find out. */
+export async function whollySeen(page: Page, things: Locator, edge: Locator): Promise<number> {
+  const top = await page.locator("header").first().evaluate((n) => n.getBoundingClientRect().bottom);
+  const bottom = await edge.evaluate((n) => n.getBoundingClientRect().top);
+  return things.evaluateAll((nodes, [from, to]) => nodes.filter((n) => {
+    const r = n.getBoundingClientRect();
+    return r.height > 0 && r.top >= from! - 1 && r.bottom <= to! + 1;
+  }).length, [top, bottom]);
+}
+/** One of `things` comes wholly into sight within two seconds. It is asked of their boxes, before any tap: a tap would bring a thing into view by itself. */
+export async function comesIntoSight(page: Page, things: Locator, edge: Locator, what?: string): Promise<void> {
+  await expect.poll(() => whollySeen(page, things, edge), { message: what, timeout: 2_000, intervals: [50] }).toBeGreaterThan(0);
+}
+/** A page of the demo or the rig with one part made taller than the screen, scrolled so that its top is well above it. */
+export async function midwayDownATallPart(page: Page): Promise<void> {
+  await page.locator("[data-hl-page] > [data-hl-b]").nth(1).evaluate((n) => {
+    (n as HTMLElement).style.minHeight = "2000px";
+    window.scrollBy({ top: n.getBoundingClientRect().top + 700, behavior: "instant" });
+  });
+}
+/** The keyboard is on a part's own mark, and the mark is wholly in sight. */
+export async function markInSight(page: Page, line: Locator): Promise<void> {
+  const mark = page.getByRole("button", { name: /^Section \d+ of \d+/ }).and(page.locator(":focus"));
+  await expect(mark).toHaveCount(1);
+  await comesIntoSight(page, mark, line);
+}
+/** Types into the open form's first box, goes Back as a phone does, and says what became of the form. The page must still be there. */
+export async function backFromForm(page: Page, form: Locator): Promise<{ open: boolean; typed: string | null }> {
+  const address = page.url();
+  const box = form.getByRole("textbox").first();
+  await box.fill("Sam Example");
+  await page.goBack();
+  // Longer than a page takes to go, and a sheet to close.
+  await page.waitForTimeout(700);
+  expect(page.url()).toBe(address);
+  await expect(page.getByRole("region", { name: /^Edit mode/ })).toHaveCount(1);
+  const open = await form.isVisible();
+  return { open, typed: open ? await box.inputValue() : null };
+}
+/** Counts every move of the page from here on; the answer reads it once the sheet's own history entry is gone and the page has had time to draw. */
+export async function watchMoves(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { hlMoves: number };
+    w.hlMoves = 0;
+    window.addEventListener("scroll", () => { w.hlMoves += 1; });
+  });
+  return async () => {
+    await page.waitForFunction(() => !(history.state as { hlSheet?: number } | null)?.hlSheet);
+    return page.evaluate(async () => {
+      for (let i = 0; i < 30; i += 1) await new Promise((next) => requestAnimationFrame(next));
+      return (window as unknown as { hlMoves: number }).hlMoves;
+    });
+  };
 }

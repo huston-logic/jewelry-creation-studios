@@ -23,9 +23,13 @@ export function arrowMark(char: string): { "data-hl-arrow"?: string } {
   return EDIT_MARKERS ? { "data-hl-arrow": char } : {};
 }
 
-/** The wrapper attributes: the page path on the renderer's root, the block's index in the page file on each block. */
-export function pageMark(path: string): { "data-hl-page"?: string } {
-  return EDIT_MARKERS ? { "data-hl-page": path } : {};
+/**
+ * The wrapper attributes: the page path on the renderer's root, the block's index in the page file on each block. `own` says the page stands
+ * for a made-up site of its own: its business details, announcement and items are that site's, so the owner's editor leaves them alone.
+ * For such a page on a live site. The sample page at /blocks/sample has no need of it: a production build leaves that page out.
+ */
+export function pageMark(path: string, own = false): { "data-hl-page"?: string; "data-hl-own"?: string } {
+  return EDIT_MARKERS ? { "data-hl-page": path, ...(own ? { "data-hl-own": "" } : {}) } : {};
 }
 
 /** On a block with hidden list entries: which entries of which list the page file holds that this build leaves out (JSON, `hiddenLists`), so the editor maps a shown place back to its place in the file. */
@@ -33,9 +37,13 @@ export function hidMark(lists: readonly unknown[]): { "data-hl-hid"?: string } {
   return EDIT_MARKERS && lists.length > 0 ? { "data-hl-hid": JSON.stringify(lists) } : {};
 }
 
-/** A hidden section's stand-in in a build that carries marks: nothing for visitors to see, a place for the editor's "Hidden" bar. */
-export function goneMark(index: number, name: string): { "data-hl-b"?: string; "data-hl-gone"?: string } {
-  return EDIT_MARKERS ? { "data-hl-b": String(index), "data-hl-gone": name } : {};
+/**
+ * The stand-in of a section the page leaves out, in a build that carries marks: nothing for visitors to see, a place for the editor's
+ * "Hidden" bar. `ended` is the last day (YYYY-MM-DD) of a section that is out only because that day has passed; its stand-in is
+ * `hidden`, because the editor gives a stand-in its section's padding, a blank gap while an ended section has no bar.
+ */
+export function goneMark(index: number, name: string, ended?: string): { "data-hl-b"?: string; "data-hl-gone"?: string; "data-hl-ended"?: string; hidden?: true } {
+  return EDIT_MARKERS ? { "data-hl-b": String(index), "data-hl-gone": name, ...(ended === undefined ? {} : { "data-hl-ended": ended, hidden: true as const }) } : {};
 }
 
 export function blockMark(index: number | undefined): { "data-hl-b"?: string } {
@@ -50,6 +58,11 @@ export function docMark(key: string): { "data-hl-doc"?: string } {
 /** On the logo's home link: its accessible name with "{name}" where the logo's description or the business name goes, so the editor labels a draft logo the way the site does. */
 export function logoMark(labelPattern: string): { "data-hl-logo"?: string } {
   return EDIT_MARKERS ? { "data-hl-logo": labelPattern } : {};
+}
+
+/** On a hidden copy of how a card's top looks with no photo, beside a card that has one: the editor draws a new post without a photo from it. Null in a build without markers. */
+export function bareMark(): { "data-hl-bare": string; hidden: true } | null {
+  return EDIT_MARKERS ? { "data-hl-bare": "", hidden: true } : null;
 }
 
 export type LookMark = { "data-hl-look"?: string; "data-hl-look-set"?: string };

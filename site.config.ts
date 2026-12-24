@@ -159,11 +159,31 @@ export const siteConfig = {
     rateLimitId: "2003",
     /**
      * Edit mode (docs/superpowers/specs/2026-12-10-edit-mode-build-1-design.md): the signed-in owner taps text or a photo on
-     * their own site and publishes with one button, through the same checks as a chat change. Off by default; it needs
+     * their own site and publishes with one button, through the same checks as a chat change. Off on this site; it needs
      * `enabled` above, and photos need `uploads` below. With it off, a production build carries nothing for it.
      */
     editMode: {
       enabled: false as boolean,
+      /**
+       * Catalog editing (docs/superpowers/specs/2026-12-20-catalog-editing-design.md): the owner taps a piece, changes its words,
+       * photos and filters, hides it, and adds a new piece as a draft. Off by default; it needs Edit mode
+       * above and a site with a catalog. With it off, no catalog target or route exists and every page is unchanged.
+       */
+      catalog: { enabled: false as boolean },
+      /**
+       * Reviews (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 7.7): the owner may add a customer's review
+       * (a testimonial) after ticking a box that says the words are real and may be used. Off by default: a new review is then
+       * a request to Huston Logic. It needs Edit mode above. The ask box, suggestions and plans never add or
+       * rewrite a review, on or off. The owner's own AI app (the editor's MCP tools) acts for the owner and is not covered here.
+       */
+      reviews: false as boolean,
+      /**
+       * The site asks (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 8.2): a question with a one-tap answer on the
+       * owner home and in Edit mode, such as "Thursday is Thanksgiving. Are you closed?". Made by rules, never AI; no email is sent.
+       * Off on this site, and it does nothing while the editor is off. `country` picks the list of holidays
+       * (src/nudges/holidays.ts).
+       */
+      nudges: { enabled: false as boolean, country: "US" as string },
       /**
        * The ask box (docs/superpowers/specs/2026-12-10-edit-mode-build-2-design.md): the owner types what they want and an AI
        * called by the Worker turns it into edits of the same fields. Off by default; it needs Edit mode and the Worker secret
@@ -249,6 +269,13 @@ export const siteConfig = {
    */
   giftCardRedemption: true as boolean,
   /**
+   * Things that end on a date come off the live site on their own (docs/superpowers/specs/2026-12-22-edit-mode-build-12-design.md, 6.4):
+   * the announcement, days off and different hours, events. false (the default): they come down at the next publish. true: a 15-minute
+   * timer asks Cloudflare for a new build when one has ended. It needs the business's own `timeZone` above and the optional Worker secret
+   * REBUILD_HOOK_URL (docs/SECRETS.md); without the secret nothing changes. Owner-only file. After a change run `npm run sync:config`.
+   */
+  timed: { rebuild: false as boolean },
+  /**
    * A site whose brand does not fit src/content/brand.json (its colors are not the template's 13 roles, its font is not
    * curated, its logo is a drawn mark; docs/TEMPLATE.md, "A fixed brand"). false (the default) means the palette
    * (src/app/palette.css) and the fonts (src/lib/fonts.ts) are generated from brand.json. true means they are the site's own
@@ -265,6 +292,14 @@ export const siteConfig = {
    * message and the Edit mode sheet offers none. Owner-only file: no chat tool can turn it on.
    */
   fixedMenu: false as boolean,
+  /**
+   * The optional motion layer (AGENTS.md "Motion rules"; docs/TEMPLATE.md, "H. Motion options"). All three are off, and a build
+   * with one off is byte-for-byte the page it was without it (no attributes, classes or script). `heroEntrance`: the first
+   * block's eyebrow, heading, intro and action rise in on load, a short stagger. `arrive`: parts inside blocks (headings,
+   * list items) fade or rise in the first time they show. `press`: cards lift on hover and focus, buttons press on tap.
+   * Reduced motion and no JavaScript show everything at rest. Owner-only file: no chat tool can change it.
+   */
+  motion: { heroEntrance: false, arrive: false, press: false } as { heroEntrance: boolean; arrive: boolean; press: boolean },
   /** Published price text. Empty means none is published (not a launch blocker). */
   prices: { website: "" },
   /** Extra origins appended to the CSP in public/_headers. */
@@ -287,5 +322,15 @@ export const siteConfig = {
     googleAds: { id: null as string | null, leadLabel: null as string | null, purchaseLabel: null as string | null },
     /** Meta Pixel ID (15 to 17 digits). */
     metaPixelId: null as string | null,
+  },
+  /**
+   * Where the monthly note reads its totals (docs/TRACKING.md, "Reports for the monthly note"). Owner-only; both null means the
+   * note leaves those sections out. `ga4PropertyId` is the GA4 property's number (digits only, not the "G-" measurement ID);
+   * `searchConsoleSite` is "sc-domain:example.com" or an https address ending in "/". The service account must be added as a
+   * viewer of each. No secret lives here.
+   */
+  reports: {
+    ga4PropertyId: null as string | null,
+    searchConsoleSite: null as string | null,
   },
 } as const;

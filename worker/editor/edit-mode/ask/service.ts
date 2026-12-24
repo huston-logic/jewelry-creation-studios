@@ -2,12 +2,15 @@
 // to build 1's pointers and saves them through the draft path (`editApplyAsk`), so it has no route to publish, to another page, to a
 // pointer the field list did not offer or to any tool beyond the three. Credits are taken before the call and checked in code.
 import { PAGE_PATH_RE } from "../../../../src/blocks/schema.ts";
+import { formatDates, isDay } from "../../../../src/settings/special-hours.ts";
+import { todayIn } from "../../../../src/settings/notice.ts";
 import { log } from "../../../env.ts";
 import { isObject } from "../../json.ts";
 import { ownerKey } from "../../owner-id.ts";
 import type { Editor, Owner } from "../../types.ts";
 import { GITHUB_DOWN } from "../../types.ts";
-import type { EditStateData, LayoutInput, LayoutSaveData, SectionChoice } from "../drafts.ts";
+import { CATALOG_WARN_PIECES, type ClosureSaveData, type EditStateData, type LayoutInput, type LayoutSaveData, type SectionChoice } from "../drafts.ts";
+import { BASE_PIECES_MAX, parsePriceChange, possessive, sayBackLines, type AskCatalog, type PriceChange } from "../price-change.ts";
 import { cleanNote, noteLine, REQUEST_NOTE_MAX, sendRequest } from "../request.ts";
 import {
   ASK_COSTS,
@@ -16,6 +19,7 @@ import {
   ASK_LIMITS,
   ASK_SECTION_TOOLS,
   ASK_TOOLS,
+  HOURS_TOOL,
   PLAN_TOOL,
   SIZE_TOOL,
   SIZES,
@@ -25,19 +29,29 @@ import {
   type AskSettings,
   type AskState,
   type AskUsage,
+  type AskCredits,
+  DESCRIBE_TOOL,
+  type DescribeAnswer,
+  type PhotoDescription,
   SUGGEST_STYLES,
   SUGGEST_TOOLS,
+  TIDY_TOO_LONG,
+  TIDY_TOOL,
+  type TidyAnswer,
+  type TidyPost,
   type SuggestAnswer,
   type SuggestStyle,
 } from "./contract.ts";
 import { createBigDesk, type BigBuildRunner, type BigDesk } from "./big-build.ts";
 import { askKey } from "./key.ts";
-import { createMeter } from "./meter.ts";
+import { buildDescribePrompt, describeTools, readDescriptions } from "./describe.ts";
+import { createMeter, monthStamp, type Taken } from "./meter.ts";
 import { RequestKv } from "./request-kv.ts";
 import { buildPlanContext, buildPlanPrompt, filesBlock, planTools, readPlan, runPlan } from "./plan.ts";
 import { buildPrompt, type AskField, type PageSection } from "./prompt.ts";
-import { callAsk, type ProviderResult } from "./provider.ts";
-import { buildSuggestPrompt, checkedOptions, suggestTools, type SuggestField } from "./suggest.ts";
+import { callAsk, type ProviderInput, type ProviderResult } from "./provider.ts";
+import { buildSuggestPrompt, checkedOptions, suggestTools, typedWords, type SuggestField } from "./suggest.ts";
+import { buildTidyPrompt, readPost, tidyTools } from "./tidy.ts";
 
 /** The page's blocks without the words of list items the owner has taken out: like a removed section's, they are not published. */
 export function withoutTakenOut(data: EditStateData): NonNullable<EditStateData["page"]>["blocks"] {
@@ -66,6 +80,10 @@ export interface AskService {
   ask(owner: Owner, body: unknown): Promise<{ status: number; body: AskAnswer }>;
   /** One suggestion for one text field: nothing is saved (design P6). */
   suggest(owner: Owner, body: unknown): Promise<{ status: number; body: SuggestAnswer }>;
+  /** A plain sentence for each of up to six of the owner's uploaded photos: nothing is saved (build 12). */
+  describe(owner: Owner, body: unknown): Promise<{ status: number; body: DescribeAnswer }>;
+  /** The owner's rough notes as a post, for them to read and change: nothing is saved (build 12). */
+  tidy(owner: Owner, body: unknown): Promise<{ status: number; body: TidyAnswer }>;
   /** Build, after a say-back: takes the rest of the credits, asks the plan model and puts the plan in the draft as one step (build 9, A3). */
   /** `body.reach` is the owner's choice in the say-back ("page" or "the whole site"); absent keeps what the AI said. */
   build(owner: Owner, body?: Record<string, unknown>): Promise<{ status: number; body: AskAnswer }>;
@@ -91,10 +109,22 @@ const UNAVAILABLE_BUILD = "The assistant could not be reached, so nothing change
 const BUILD_RUNNING = "Your changes are still being built.";
 const NOTHING_LANDED = `None of those changes could be made, so nothing changed. ${KEPT} This plan is gone: ask again from the start (that takes 1 ask).`;
 
+const PRICE_REFUSED = "That price change can't be made as asked, so nothing changed. The extra asks are spent. This change is gone: ask again from the start (that takes 1 ask).";
+
 const SUGGEST_UNUSABLE = "That didn't work, and nothing changed. Try again.";
 const SUGGEST_NOT_TEXT = "Only words can get suggestions. Tap the words you mean.";
 const SUGGEST_EMPTY = "There are no words here yet, so there is nothing to make shorter or friendlier. Type some first.";
 
+const NO_PHOTOS = "Say which photos to describe.";
+const TOO_MANY_PHOTOS = `Up to ${ASK_LIMITS.maxDescribePhotos} photos can be described at once.`;
+const PHOTO_GONE = "One of those photos isn't in your uploads any more. Add it again.";
+const DESCRIBE_UNUSABLE = "The assistant couldn't describe these photos. Write a few words for each.";
+const NO_NOTES = "Type your notes first, then tidy them up.";
+const TITLE_TOO_LONG = `A title can have at most ${ASK_LIMITS.maxTidyTitleChars} letters.`;
+const TIDY_STRAY = "The assistant added a web address that isn't in your notes, so its post wasn't used and no asks were spent. Try again, or write it by hand.";
+const TIDY_UNFIT = "The assistant's post didn't fit your site's rules. Try again, or write it by hand.";
+
+const overMessage = (word: { plural: string }): string => `One publish can change at most ${BASE_PIECES_MAX} ${possessive(word.plural)} own prices, so Huston Logic will make this change for you.`;
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 interface Body {
@@ -103,17 +133,19 @@ interface Body {
   block: number | string | null;
   ask: string;
   answering: boolean;
+  /** A string the owner's tap named; whether it is an offered field is decided where the prompt is built. */
+  tapped?: string;
 }
 
 function parseBody(raw: unknown): Body | string {
   if (!isObject(raw)) return "That wasn't understood.";
-  const { page, block, ask, answering } = raw;
+  const { page, block, ask, answering, tapped } = raw;
   if (typeof page !== "string" || !PAGE_PATH_RE.test(page)) return "Say which page the ask is about.";
   const section = (typeof block === "number" && Number.isInteger(block) && block >= 0) || (typeof block === "string" && /^@[a-z0-9]{6}$/.test(block));
   if (block !== null && block !== undefined && !section) return "Say which section the ask is about.";
   if (typeof ask !== "string") return "Type what you want changed.";
   if (answering !== undefined && typeof answering !== "boolean") return "That wasn't understood.";
-  return { page, block: block ?? null, ask: ask.trim(), answering: answering === true };
+  return { page, block: block ?? null, ask: ask.trim(), answering: answering === true, ...(typeof tapped === "string" ? { tapped } : {}) };
 }
 
 /** The AI's `change_text` input: a list of { field, text } naming only offered ids, each at most once. Null when it is anything else. */
@@ -226,14 +258,20 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     }
 
     const structure = await structureOf(data);
+    // Catalog editing: the ids a price_change may name. With it off this answers at once with null and the AI is not told the key exists.
+    const catalogIds = await editor.catalogAskContext(owner);
+    const catalog = !catalogIds.isError && catalogIds.data ? catalogIds.data : undefined;
     const files = data.uploads === null || data.uploads === undefined ? null : filesBlock({ pages: [], draftEdits: [], uploads: data.uploads });
     const prompt = buildPrompt({
+      hours: { today: today() },
       sizes: { files },
+      ...(catalog ? { catalog } : {}),
       ask: body.ask,
       path: body.page,
       blocks: pageBlocks,
       draftEdits: data.draft.edits,
       block: body.block,
+      ...(body.tapped !== undefined ? { tapped: body.tapped } : {}),
       voice: await voiceGuide(),
       context: await editor.aiContext(owner),
       ...(structure ? { structure: { sections: structure.sections.map(({ number, type, title }) => ({ number, type, title })), choices: structure.choices } } : {}),
@@ -255,10 +293,11 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     // A credit is given back only while no answer has come back: once the AI has answered, the ask was paid for (design A9).
     let answered = false;
     try {
-      const result: ProviderResult = await callAsk({ apiKey: askKey(deps.env), model: settings.model, system: prompt.system, user: prompt.user, fieldIds: prompt.fields.map((field) => field.id), size: true, ...(structure ? { sections: { types: [...new Set(structure.choices.map((choice) => choice.type))], variants: [...new Set(structure.choices.map((choice) => choice.variant))] } } : {}), ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      const result: ProviderResult = await callAsk({ apiKey: askKey(deps.env), model: settings.model, system: prompt.system, user: prompt.user, fieldIds: prompt.fields.map((field) => field.id), size: true, hours: true, ...(catalog ? { priceChange: true } : {}), ...(structure ? { sections: { types: [...new Set(structure.choices.map((choice) => choice.type))], variants: [...new Set(structure.choices.map((choice) => choice.variant))] } } : {}), ...(deps.fetch ? { fetch: deps.fetch } : {}) });
       if (result.kind === "no-answer") {
         await meter.refund(taken.charged);
-        log("ask_no_answer", { status: result.status });
+        log("ask_no_answer", { status: result.status, reason: result.reason });
+        if (result.reason === "limit") log("platform_call_limit", { where: "assistant" });
         return reply(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
       }
       answered = true;
@@ -270,7 +309,7 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
         log("ask_unusable");
         return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
       }
-      return await outcome(owner, key, body, earlier, prompt.fields, result, structure, data);
+      return await outcome(owner, key, body, earlier, prompt.fields, result, structure, data, catalog);
     } catch {
       if (!answered) await meter.refund(taken.charged);
       log("ask_failed");
@@ -282,8 +321,9 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     const answer = async (status: number, body: Omit<SuggestAnswer, "credits">, withCredits = true) => ({ status, body: withCredits ? { ...body, credits: await meter.credits() } : body });
     const refused = (message: string, withCredits = true) => answer(400, { ok: false, outcome: "refused", message, problems: [message] }, withCredits);
     if (!isObject(raw)) return refused("That wasn't understood.", false);
-    const { page, pointer, style } = raw;
+    const { page, pointer, style, typed } = raw;
     if (typeof page !== "string" || !PAGE_PATH_RE.test(page)) return refused("Say which page the words are on.", false);
+    if (typed !== undefined && typeof typed !== "string") return refused("That wasn't understood.", false);
     if (typeof pointer !== "string" || !/^\/blocks\/(\d+|@[a-z0-9]{6})\/content\/.+/.test(pointer)) return refused("Say which words you mean.", false);
     if (typeof style !== "string" || !(SUGGEST_STYLES as readonly string[]).includes(style)) return refused("That kind of suggestion isn't available.", false);
 
@@ -304,7 +344,7 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     if (found.kind !== "text") return refused(SUGGEST_NOT_TEXT);
     const draft = data.draft.edits.find((edit) => edit.page === page && edit.pointer === pointer);
     const value = draft ? draft.value : found.live;
-    const current = typeof value === "string" ? value : "";
+    const current = typedWords(typed, found.max) ?? (typeof value === "string" ? value : "");
     if (current.trim() === "") return refused(SUGGEST_EMPTY);
     const field: SuggestField = { label: found.label, max: found.max, min: found.min, current };
 
@@ -326,7 +366,8 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
       const result = await callAsk({ apiKey: askKey(deps.env), model: settings.model, system: prompt.system, user: prompt.user, fieldIds: [], tools: suggestTools(), ...(deps.fetch ? { fetch: deps.fetch } : {}) });
       if (result.kind === "no-answer") {
         await meter.refund(taken.charged);
-        log("suggest_no_answer", { status: result.status });
+        log("suggest_no_answer", { status: result.status, reason: result.reason });
+        if (result.reason === "limit") log("platform_call_limit", { where: "assistant" });
         return answer(502, { ok: false, outcome: "unavailable", message: UNAVAILABLE });
       }
       answered = true;
@@ -350,6 +391,115 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     }
   }
 
+  /** Why an ask of `cost` credits was not taken, as the 429 it answers. */
+  function notTaken(why: Exclude<Taken, { ok: true }>, credits: AskCredits, cost: number): { ok: false; outcome: "too-fast" | "no-credits"; message: string; credits: AskCredits } {
+    if (why.reason === "too-fast") return { ok: false, outcome: "too-fast", message: "That is a lot of asks at once. Wait a minute, then try again.", credits };
+    const month = why.which === "month";
+    const left = month ? credits.left : credits.dailyLeft;
+    const message =
+      left > 0
+        ? `This uses ${cost} asks and you have ${left} left ${month ? "this month" : "today"}.${month ? "" : " They renew tomorrow."} Nothing was spent.`
+        : month
+          ? `Your ${settings.monthlyCredits} asks for ${why.monthName} are used up. They renew ${credits.renews}. Tapping to edit still works.`
+          : `Today's ${settings.dailyCredits} asks are used up. They renew ${credits.renews}. Tapping to edit still works.`;
+    return { ok: false, outcome: "no-credits", message, credits };
+  }
+
+  /** The credits the owner has when `cost` is more than they have, so nothing is prepared for a call that can't be paid; `take` still decides. */
+  async function short(cost: number): Promise<ReturnType<typeof notTaken> | null> {
+    const credits = await meter.credits();
+    const which = credits.left < cost ? "month" : credits.dailyLeft < cost ? "day" : null;
+    return which === null ? null : notTaken({ ok: false, reason: "no-credits", which, monthName: monthStamp(now(), deps.timeZone).monthName }, credits, cost);
+  }
+
+  /**
+   * One paid call that saves nothing (describe, tidy): takes all of its credits just before it, gives them back only when no answer came,
+   * and reads the answer with `read`, where null is an answer that can't be used (the credits are kept: the AI answered)
+   * and `giveBack` one we withhold from the owner for their safety, with the words that say so (the credits go back; the cost still counts).
+   */
+  async function paid(
+    owner: Owner,
+    name: "describe" | "tidy",
+    call: Omit<ProviderInput, "apiKey" | "model" | "fieldIds" | "fetch">,
+    unusable: string,
+    read: (input: unknown) => { message: string; descriptions?: PhotoDescription[]; post?: TidyPost } | { giveBack: string } | null,
+  ): Promise<{ status: number; body: DescribeAnswer & TidyAnswer }> {
+    const cost = ASK_COSTS[name];
+    const taken = await meter.take(await ownerKey(owner.email), cost);
+    if (!taken.ok) return { status: 429, body: notTaken(taken, await meter.credits(), cost) };
+    const failed = async (status: number, outcome: "unusable" | "unavailable", message: string) => ({ status, body: { ok: false, outcome, message, credits: await meter.credits() } });
+    let answered = false;
+    try {
+      const result = await callAsk({ ...call, apiKey: askKey(deps.env), model: settings.model, fieldIds: [], ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      if (result.kind === "no-answer") {
+        await meter.refund(taken.charged);
+        log(`${name}_no_answer`, { status: result.status, reason: result.reason });
+        if (result.reason === "limit") log("platform_call_limit", { where: "assistant" });
+        return failed(502, "unavailable", UNAVAILABLE);
+      }
+      answered = true;
+      await meter.addUsage(settings.model, result.usage);
+      const made = result.kind === "tool" && result.name === call.forceTool ? read(result.input) : null;
+      if (made === null) {
+        log(`${name}_unusable`);
+        return failed(200, "unusable", unusable);
+      }
+      if ("giveBack" in made) {
+        log(`${name}_withheld`);
+        await meter.refund(taken.charged);
+        return failed(200, "unusable", made.giveBack);
+      }
+      await meter.recordEnd("done");
+      return { status: 200, body: { ok: true, outcome: "done", ...made, credits: await meter.credits() } };
+    } catch {
+      log(`${name}_failed`);
+      // Once the AI has answered the credits are spent, so the words must not say they were given back.
+      if (answered) return failed(200, "unusable", unusable);
+      await meter.refund(taken.charged);
+      return failed(502, "unavailable", UNAVAILABLE);
+    }
+  }
+
+  async function describe(owner: Owner, raw: unknown): Promise<{ status: number; body: DescribeAnswer }> {
+    const refused = async (message: string, withCredits = true): Promise<{ status: number; body: DescribeAnswer }> => ({ status: 400, body: { ok: false, outcome: "refused", message, ...(withCredits ? { credits: await meter.credits() } : {}) } });
+    if (!isObject(raw) || !Array.isArray(raw.uploads) || raw.uploads.length === 0 || !raw.uploads.every((id) => typeof id === "string" && /^[a-z0-9]{8}$/.test(id))) return refused(NO_PHOTOS, false);
+    const ids = [...new Set(raw.uploads as string[])];
+    if (ids.length > ASK_LIMITS.maxDescribePhotos) return refused(TOO_MANY_PHOTOS);
+    const poor = await short(ASK_COSTS.describe);
+    if (poor) return { status: 429, body: poor };
+    const images: string[] = [];
+    for (const id of ids) {
+      const bytes = await editor.planPhoto(id, ASK_LIMITS.planPhotoPx);
+      if (!bytes) return refused(PHOTO_GONE);
+      images.push(toBase64(bytes));
+    }
+    const prompt = buildDescribePrompt({ ids, voice: await voiceGuide(), ownerVoice: (await editor.aiContext(owner)).voice });
+    const call = { ...prompt, tools: describeTools(ids), forceTool: DESCRIBE_TOOL, maxTokens: ASK_LIMITS.maxDescribeOutputTokens, images };
+    return paid(owner, "describe", call, DESCRIBE_UNUSABLE, (input) => {
+      const descriptions = readDescriptions(input, ids);
+      return descriptions.length === 0 ? null : { descriptions, message: "Read these, and change any that aren't right." };
+    });
+  }
+
+  async function tidy(owner: Owner, raw: unknown): Promise<{ status: number; body: TidyAnswer }> {
+    const refused = async (message: string, withCredits = true): Promise<{ status: number; body: TidyAnswer }> => ({ status: 400, body: { ok: false, outcome: "refused", message, ...(withCredits ? { credits: await meter.credits() } : {}) } });
+    if (!isObject(raw) || typeof raw.notes !== "string" || (raw.title !== undefined && typeof raw.title !== "string")) return refused("That wasn't understood.", false);
+    const notes = raw.notes.trim();
+    const title = (raw.title ?? "").trim();
+    if (notes === "") return refused(NO_NOTES);
+    if (notes.length > ASK_LIMITS.maxNotesChars) return refused(TIDY_TOO_LONG);
+    if (title.length > ASK_LIMITS.maxTidyTitleChars) return refused(TITLE_TOO_LONG);
+    const poor = await short(ASK_COSTS.tidy);
+    if (poor) return { status: 429, body: poor };
+    const prompt = buildTidyPrompt({ title, notes, voice: await voiceGuide(), context: await editor.aiContext(owner) });
+    const call = { ...prompt, tools: tidyTools(), forceTool: TIDY_TOOL, maxTokens: ASK_LIMITS.maxTidyOutputTokens, timeoutMs: ASK_LIMITS.tidyTimeoutMs };
+    return paid(owner, "tidy", call, TIDY_UNFIT, (input) => {
+      const post = readPost(input, notes);
+      if (post === "stray-address") return { giveBack: TIDY_STRAY };
+      return post === null ? null : { post, message: "Here is your post. Read it through before you save it." };
+    });
+  }
+
   /** The history step an ask makes: "your ask: <the first words>". */
   const askLabel = (text: string): string => {
     const one = text.replace(/\s+/g, " ").trim();
@@ -365,20 +515,19 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     result: Extract<ProviderResult, { kind: "tool" }>,
     structure: Structure | null,
     data: EditStateData,
+    catalog: AskCatalog | undefined,
   ): Promise<{ status: number; body: AskAnswer }> {
     const unusable = async () => {
       log("ask_unusable");
       return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
     };
 
-    if (result.name === SIZE_TOOL) return sizeOutcome(key, body, earlier, result.input, data, structure);
+    if (result.name === HOURS_TOOL) return hoursOutcome(owner, key, body, earlier, result.input);
+    if (result.name === SIZE_TOOL) return sizeOutcome(owner, key, body, earlier, result.input, data, structure, catalog !== undefined);
 
     if (result.name === ASK_TOOLS.question) {
       const question = oneLine(stringField(result.input, "question"), ASK_LIMITS.maxQuestionChars);
-      if (question === null) return unusable();
-      await kv.put(`askq:${key}`, JSON.stringify({ page: body.page, ask: earlier?.ask ?? body.ask, question }), { expirationTtl: ASK_LIMITS.holdSeconds });
-      await meter.recordEnd("question");
-      return reply(200, { ok: true, outcome: "question", message: "I have one question before I change anything.", question });
+      return question === null ? unusable() : askBack(key, body, earlier, question);
     }
 
     if (result.name === ASK_TOOLS.cannot) {
@@ -411,6 +560,50 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     const done = applied.data !== null && "changed" in applied.data ? applied.data : { count: 0, changed: [] };
     const { changed } = done;
     const message = changed.length === 0 ? "Those words are already on the page, so nothing changed." : `Done: ${plural(changed.length, "change", "changes")}, not yet published.`;
+    await meter.recordEnd("done");
+    return reply(200, { ok: true, outcome: "done", message, count: done.count, changed });
+  }
+
+  /** One question back, held so the owner's answer goes with the first ask. */
+  async function askBack(key: string, body: Body, earlier: { ask: string } | undefined, question: string): Promise<{ status: number; body: AskAnswer }> {
+    await kv.put(`askq:${key}`, JSON.stringify({ page: body.page, ask: earlier?.ask ?? body.ask, question }), { expirationTtl: ASK_LIMITS.holdSeconds });
+    await meter.recordEnd("question");
+    return reply(200, { ok: true, outcome: "question", message: "I have one question before I change anything.", question });
+  }
+
+  /** Today (YYYY-MM-DD) in the site's time zone; UTC if the zone is not one Intl knows. */
+  function today(): string {
+    try {
+      return todayIn(deps.timeZone, now());
+    } catch {
+      return now().toISOString().slice(0, 10);
+    }
+  }
+
+  /** A day off or different hours the AI read from the ask (build 12): checked and saved exactly as the closure screen's, as this ask's one step. Its page is not needed: the hours belong to the whole site. */
+  async function hoursOutcome(owner: Owner, key: string, body: Body, earlier: { ask: string } | undefined, input: unknown): Promise<{ status: number; body: AskAnswer }> {
+    const known = isObject(input) && Object.keys(input).every((name) => ["from", "to", "closed", "opens", "closes", "announce"].includes(name));
+    if (!known || typeof input.closed !== "boolean") {
+      log("ask_unusable");
+      return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
+    }
+    const { from, to, closed, opens, closes, announce } = input;
+    if (!closed && (typeof opens !== "string" || typeof closes !== "string")) {
+      const days = isDay(from) && isDay(to) && from <= to ? ` on ${formatDates(from, to, today())}` : "";
+      return askBack(key, body, earlier, `What time do you open and close${days}?`);
+    }
+    const saved = await editor.saveClosure(owner, { entry: closed ? { from, to, closed: true } : { from, to, opens, closes }, ...(announce === true ? { announce: {} } : {}) }, { fromAsk: true, label: askLabel(body.ask) });
+    if (saved.isError || saved.data === null || !("closure" in saved.data)) {
+      const problems = isObject(saved.data) && Array.isArray(saved.data.problems) ? saved.data.problems.map(String) : [saved.text];
+      if (problems.length === 1 && problems[0] === GITHUB_DOWN) return reply(502, { ok: false, outcome: "unavailable", message: GITHUB_DOWN });
+      return reply(200, { ok: false, outcome: "refused", message: "That change can't be made as asked, so nothing changed.", problems });
+    }
+    await kv.delete(`askq:${key}`);
+    const done: ClosureSaveData = saved.data;
+    // Each change by the key the editor knows a document's field by ("settings:business/specialHours"); the announcement's words and last day are one.
+    const changed = done.changed.filter((item) => !(item.pointer === "/endsOn" && done.changed.some((other) => other.pointer === "/text"))).map((item) => ({ pointer: `${item.page}${item.pointer}`, label: item.label }));
+    const said = !done.announced ? "" : done.showsHours ? " The announcement at the top of your site says so too." : " Your site doesn't show opening hours, so the announcement at the top says it.";
+    const message = changed.length === 0 ? "Your site already says that, so nothing changed." : `Done: ${done.closure}, not yet published.${said}`;
     await meter.recordEnd("done");
     return reply(200, { ok: true, outcome: "done", message, count: done.count, changed });
   }
@@ -468,15 +661,20 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     /** A medium ask's part that only Huston Logic can do; "" when there is none. */
     hustonPart: string;
     reach: Reach;
+    /** Only with catalog editing on and size "medium": the price change, as a shape (its ids are checked against the draft's tables in `sizeOutcome`). */
+    priceChange?: PriceChange;
+    /** The AI sent a price_change (it may not be one the Worker can read). */
+    priceAsked?: true;
   }
 
   const parsed_huston = (value: unknown): string => (typeof value === "string" ? (oneLine(value, ASK_LIMITS.maxHustonPartChars) ?? "") : "");
 
   /** size_up's input: its five keys (and `huston_part`, `reach`), a size from the list, one to three understood lines; the rest cleaned to what the plan may use. */
-  function parseSize(input: unknown, page: string): SizeInput | null {
+  function parseSize(input: unknown, page: string, withCatalog: boolean): SizeInput | null {
     if (!isObject(input)) return null;
-    const keys = Object.keys(input).filter((key) => key !== "reach" && key !== "huston_part").sort().join(",");
-    if (keys !== "needs,pages,photos,size,understood" || Object.keys(input).length > 7) return null;
+    // With catalog editing off the key set is exactly what it was before price_change existed: a size_up that carries the key is unusable.
+    const keys = Object.keys(input).filter((key) => key !== "reach" && key !== "huston_part" && !(withCatalog && key === "price_change")).sort().join(",");
+    if (keys !== "needs,pages,photos,size,understood" || Object.keys(input).length > (withCatalog ? 8 : 7)) return null;
     const { size, understood, needs, pages, photos, reach } = input;
     if (input.huston_part !== undefined && typeof input.huston_part !== "string") return null;
     if (reach !== undefined && !(REACHES as readonly unknown[]).includes(reach)) return null;
@@ -485,7 +683,12 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     if (lines.length === 0) return null;
     const unique = (list: unknown[], ok: (value: string) => boolean, max: number): string[] => [...new Set(list.filter((item): item is string => typeof item === "string" && ok(item)))].slice(0, max);
     const listed = unique(pages, (value) => PAGE_PATH_RE.test(value), ASK_LIMITS.maxPlanPages);
+    // A price_change that cannot be read is told to the owner in sizeOutcome, never built as a plain medium ask.
+    const priceAsked = withCatalog && size === "medium" && input.price_change !== undefined && input.price_change !== null;
+    const priceChange = priceAsked ? parsePriceChange(input.price_change) : null;
     return {
+      ...(priceAsked ? { priceAsked } : {}),
+      ...(priceChange ? { priceChange } : {}),
       size: size as SizeInput["size"],
       understood: lines,
       needs: oneLine(needs, ASK_LIMITS.maxNeedsChars) ?? "",
@@ -497,17 +700,45 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
   }
 
   /** A medium ask is held for Build; a big or Huston Logic ask is held for Send. */
-  async function sizeOutcome(key: string, body: Body, earlier: { ask: string; question: string } | undefined, input: unknown, data: EditStateData, structure: Structure | null): Promise<{ status: number; body: AskAnswer }> {
-    const parsed = parseSize(input, body.page);
+  async function sizeOutcome(owner: Owner, key: string, body: Body, earlier: { ask: string; question: string } | undefined, input: unknown, data: EditStateData, structure: Structure | null, withCatalog: boolean): Promise<{ status: number; body: AskAnswer }> {
+    const parsed = parseSize(input, body.page, withCatalog);
     if (parsed === null) {
       log("ask_unusable");
       return reply(200, { ok: false, outcome: "unusable", message: UNUSABLE });
     }
     await kv.delete(`askq:${key}`);
     const asked = earlier ? `${earlier.ask}\n${body.ask}` : body.ask;
+    let priced: PriceChange | undefined;
+    let understood = parsed.understood;
+    if (parsed.priceAsked) {
+      // The Worker checks the change against the draft's own tables and writes its lines itself, in place of the AI's. A change that does not hold is told, never built as a medium ask.
+      const reject = (reason: string) => {
+        log("price_change_rejected");
+        return reply(200, { ok: false, outcome: "unusable", message: `I couldn't make that price change: ${reason.replace(/[.\s]+$/, "")}. You can change prices on the Prices screen.` });
+      };
+      const wanted = parsed.priceChange;
+      if (!wanted) return reject("I couldn't tell which price or percent you meant");
+      // The percent must be a number the owner typed: words on a page can't choose one.
+      const typed = (asked.match(/(?<![\d.])\d+(?:\.\d+)?/g) ?? []).map(Number);
+      if (!typed.includes(Math.abs(wanted.percent))) return reject("the percent has to be a number you typed in your ask");
+      const checked = await editor.catalogPriceChange(owner, wanted, false);
+      const found = checked.data;
+      if (!checked.isError && found.state === "over") {
+        // One publish holds at most 10 files (K1, Q1): a base price change over more pieces is offered to Huston Logic, as any ask that needs them.
+        const pageName = data.pages?.find((page) => page.path === body.page)?.name ?? body.page;
+        const seen = [found.line, `This changes the base price of ${found.touched} ${found.itemWord.plural}.`];
+        const needs = `${found.line} (${found.touched} ${found.itemWord.plural}).${parsed.hustonPart === "" ? "" : ` Also: ${parsed.hustonPart}.`}`.slice(0, ASK_LIMITS.maxNeedsChars);
+        await kv.put(`askout:${key}`, JSON.stringify({ page: body.page, ask: asked, understood: seen, needs, where: `${pageName} (${body.page}), the catalog's prices` }), { expirationTtl: ASK_LIMITS.holdSeconds });
+        return reply(200, { ok: true, outcome: "big", message: overMessage(found.itemWord), understood: seen, needs });
+      }
+      if (checked.isError || found.state !== "ok") return reject(found.state === "invalid" ? found.problem : found.state === "refused" ? (found.problems[0] ?? checked.text) : checked.text);
+      const others = parsed.photos.length > 0 || parsed.hustonPart !== "" || parsed.pages.some((path) => path !== found.catalogPath);
+      understood = [...sayBackLines(found.line, found.impact.total, found.itemWord, CATALOG_WARN_PIECES), ...(others ? ["Only the price change is built here."] : [])];
+      priced = wanted;
+    }
     if (parsed.size === "medium") {
-      await kv.put(`asksize:${key}`, JSON.stringify({ sid: crypto.randomUUID().slice(0, 8), page: body.page, ask: asked, understood: parsed.understood, photos: parsed.photos, reach: parsed.reach, ...(parsed.hustonPart === "" ? {} : { huston: parsed.hustonPart }) }), { expirationTtl: ASK_LIMITS.sayBackHoldSeconds });
-      return reply(200, { ok: true, outcome: "say-back", message: "Here is what I think you want:", understood: parsed.understood, cost: ASK_COSTS.medium, reach: parsed.reach, ...(parsed.hustonPart === "" ? {} : { hustonPart: parsed.hustonPart }) });
+      await kv.put(`asksize:${key}`, JSON.stringify({ sid: crypto.randomUUID().slice(0, 8), page: body.page, ask: asked, understood: priced ? understood : parsed.understood, photos: parsed.photos, reach: parsed.reach, ...(priced ? { priceChange: priced } : {}), ...(parsed.hustonPart === "" ? {} : { huston: parsed.hustonPart }) }), { expirationTtl: ASK_LIMITS.sayBackHoldSeconds });
+      return reply(200, { ok: true, outcome: "say-back", message: "Here is what I think you want:", understood, cost: ASK_COSTS.medium, reach: parsed.reach, ...(parsed.hustonPart === "" ? {} : { hustonPart: parsed.hustonPart }) });
     }
     const pageName = data.pages?.find((page) => page.path === body.page)?.name ?? body.page;
     const section = body.block === null ? undefined : (structure?.sections.find((entry) => entry.key === String(body.block))?.title ?? data.layout?.entries.find((entry) => entry.key === String(body.block))?.title);
@@ -522,6 +753,33 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     return btoa(binary);
   };
 
+  /** Build for a held price change: the catalog's own save, with the site's own checks, as one step of history. A change the checks refuse ends like a plan that could not be used (the extra asks are kept). */
+  async function buildPriceChange(owner: Owner, key: string, change: PriceChange, ends: { giveBack: () => Promise<void>; failed: (end: boolean) => Promise<void>; retry: string; hustonPart: string; page: string; asked: string; understood: string[] }): Promise<{ status: number; body: AskAnswer }> {
+    const saved = await editor.catalogPriceChange(owner, change, true);
+    const found = saved.data;
+    if (found.state === "over") {
+      await ends.failed(true);
+      return reply(200, { ok: false, outcome: "refused", message: overMessage(found.itemWord) });
+    }
+    const problems = found.state === "refused" ? found.problems : found.state === "invalid" ? [found.problem] : [];
+    if (saved.isError || found.state !== "ok") {
+      if (problems.length === 1 && problems[0] === GITHUB_DOWN) {
+        await ends.giveBack();
+        await ends.failed(false);
+        return reply(502, { ok: false, outcome: "unavailable", message: `${UNAVAILABLE_BUILD}${ends.retry}` });
+      }
+      await ends.failed(true);
+      log("price_change_refused");
+      return reply(200, { ok: false, outcome: "refused", message: PRICE_REFUSED, ...(problems.length > 0 ? { problems } : {}) });
+    }
+    await kv.delete(`asksize:${key}`);
+    const tour = found.catalogPath === null ? [] : change.target === "choice" ? [{ page: found.catalogPath, label: found.label }] : found.pieces.map((piece) => ({ page: found.catalogPath as string, label: `${piece.name}'s base price` }));
+    // A part only Huston Logic can do stays on offer, as after any Build: Send uses the same held write-up.
+    if (ends.hustonPart !== "") await kv.put(`askout:${key}`, JSON.stringify({ page: ends.page, ask: ends.asked, understood: ends.understood, needs: ends.hustonPart, where: `${ends.page}, and the catalog's prices` }), { expirationTtl: ASK_LIMITS.holdSeconds });
+    await meter.recordEnd("done");
+    return reply(200, { ok: true, outcome: "done", message: `Done: ${found.label}, not yet published.`, count: found.count ?? 0, changed: [], ...(tour.length > 0 ? { tour } : {}), ...(ends.hustonPart === "" ? {} : { hustonPart: ends.hustonPart, addedEvents: false }) });
+  }
+
   async function build(owner: Owner, chosen?: Record<string, unknown>): Promise<{ status: number; body: AskAnswer }> {
     const key = await ownerKey(owner.email);
     const sayBack = await kv.get(`asksize:${key}`, "json");
@@ -532,6 +790,7 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     const hustonPart = typeof sayBack.huston === "string" ? sayBack.huston : "";
     const held = sayBack.reach === "site" ? "site" : "page";
     const reach: Reach = chosen?.reach === "page" || chosen?.reach === "site" ? chosen.reach : held;
+    const priceChange = parsePriceChange(sayBack.priceChange);
 
     // One Build at a time for a say-back, and at most `maxBuildAttempts` tries. The claim is written once, before the plan call, straight
     // to KV; a try that ends with a retry left writes `askbuilt` (once) to release it, and one that ends the say-back deletes `asksize`.
@@ -570,6 +829,8 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
     };
     const retry = attempt < ASK_LIMITS.maxBuildAttempts ? " Press Build to try once more, or Cancel." : " That was the second try, so ask again from the start (that takes 1 ask).";
     try {
+      // A price change was checked at the say-back and has its own edits: no plan call, the same scaling as the chat tool, one step of history.
+      if (priceChange) return await buildPriceChange(owner, key, priceChange, { giveBack, failed, retry, hustonPart, page, asked, understood });
       const outline = await editor.planOutline(owner);
       if (outline.isError || !outline.data) {
         await giveBack();
@@ -596,7 +857,8 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
       if (result.kind === "no-answer") {
         await giveBack();
         await failed(false);
-        log("plan_no_answer", { status: result.status });
+        log("plan_no_answer", { status: result.status, reason: result.reason });
+        if (result.reason === "limit") log("platform_call_limit", { where: "assistant" });
         return reply(502, { ok: false, outcome: "unavailable", message: `${UNAVAILABLE_BUILD}${retry}` });
       }
       await meter.addUsage(settings.planModel, result.usage);
@@ -649,6 +911,8 @@ function createSession(deps: AskDeps & { big?: BigDesk }) {
   return {
     ask,
     suggest,
+    describe,
+    tidy,
     build,
 
     async cancel(owner: Owner): Promise<{ status: number; body: AskDropAnswer }> {
@@ -713,6 +977,8 @@ export function createAsk(given: AskDeps): AskService {
     ...(big ? { big } : {}),
     ask: (owner, body) => within((session) => session.ask(owner, body)),
     suggest: (owner, body) => within((session) => session.suggest(owner, body)),
+    describe: (owner, body) => within((session) => session.describe(owner, body)),
+    tidy: (owner, body) => within((session) => session.tidy(owner, body)),
     build: (owner, body) => within((session) => session.build(owner, body)),
     cancel: (owner) => within((session) => session.cancel(owner)),
     drop: (owner) => within((session) => session.drop(owner)),

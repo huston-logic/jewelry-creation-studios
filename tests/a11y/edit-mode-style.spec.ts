@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { assets, axeClean, brandColors, brandFixedRefusal, changeWords, changeWordsHere, chooseFile, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile } from "./edit-sheet-support";
+import { assets, axeClean, brandColors, brandFixedRefusal, changeWords, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile, openMore, fromChanges, changeWordsHere } from "./edit-sheet-support";
 
 /** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
 const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
@@ -39,10 +39,10 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
   const toStyle = async (page: Page, touch: boolean): Promise<{ bar: Locator; style: Locator }> => {
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
-    await expect(bar.getByText(/No unpublished changes|unpublished change/)).toBeVisible();
+    await expect(bar.getByText(/No changes yet|\d+ changes?/)).toBeVisible();
     await headline(page).scrollIntoViewIfNeeded();
-    await press(headline(page), touch);
-    const style = await openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+    await openMore(page, headline(page), touch);
+    const style = await openScreen(page, sheet(page, "More"), "Style", touch);
     return { bar, style };
   };
   const chooseLogo = async (page: Page, logo: Locator, file: { name: string; mimeType: string; buffer: Buffer }, touch: boolean): Promise<void> => {
@@ -77,7 +77,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await snap(page, "logo-chosen.png");
     await axeClean(page);
     await press(logo.getByRole("button", { name: "Use this logo" }), touch);
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect(sheet(page, "Style")).toBeVisible();
     const header = page.locator('header a[href="/"]').first();
     await expect(header.locator("img")).toHaveCount(1);
@@ -89,15 +89,15 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     expect(await footer.locator("img").evaluate((i) => Math.round(i.getBoundingClientRect().height))).toBe(36);
     // Show before puts the page's own words back exactly; showing the draft again brings the logo back.
     await page.keyboard.press("Escape");
-    await bar.getByRole("button", { name: "Show before" }).click();
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(header.locator("img")).toHaveCount(0);
     await expect(header).toHaveAttribute("aria-label", /\[\[Business name\]\], home/);
     await expect(header).toHaveAttribute("data-hl-f", "/name");
-    await bar.getByRole("button", { name: "Show before" }).click();
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(header.locator("img")).toHaveCount(1);
     // The logo is a draft: the owner can go back to the business name.
-    await press(headline(page), touch);
-    const again = await openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+    await openMore(page, headline(page), touch);
+    const again = await openScreen(page, sheet(page, "More"), "Style", touch);
     if (await brandFixedRefusal(again)) return;
     await expect(again.getByRole("button", { name: "Logo: Acme Plumbing" })).toBeVisible();
     const logo2 = await openLogo(again, page, touch);
@@ -140,7 +140,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await logo.getByLabel("Describe your logo").fill("x".repeat(201));
     await press(logo.getByRole("button", { name: "Use this logo" }), touch);
     await expect(logo.getByRole("alert").filter({ hasText: LOGO_WORDS.altTooLong })).toBeVisible();
-    await expect(logo.getByRole("button", { name: "Send this to Huston Logic" }).or(logo.getByRole("button", { name: "Ask for something else" }))).toBeVisible();
+    await expect(logo.getByRole("button", { name: "Send this to Huston Logic" }).or(logo.getByRole("textbox", { name: "Ask for a change" }))).toBeVisible();
   });
 
   test("a picked font shows on the page at once, and Show before takes it off", async ({ page }, testInfo) => {
@@ -156,17 +156,17 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await axeClean(page);
     await expectTargets(fonts);
     await press(fonts.getByRole("button", { name: "Manrope", exact: true }), touch);
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect.poll(() => page.locator("h1").first().evaluate((h) => getComputedStyle(h).fontFamily)).toContain("HL Edit Manrope");
     await expect.poll(() => page.evaluate(() => document.fonts.check('16px "HL Edit Manrope"'))).toBe(true);
     await page.keyboard.press("Escape");
-    await bar.getByRole("button", { name: "Show before" }).click();
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect.poll(() => page.locator("h1").first().evaluate((h) => getComputedStyle(h).fontFamily)).not.toContain("HL Edit");
-    await bar.getByRole("button", { name: "Show before" }).click();
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect.poll(() => page.locator("h1").first().evaluate((h) => getComputedStyle(h).fontFamily)).toContain("HL Edit Manrope");
     // The body font and the accent font show at once too.
-    await press(headline(page), touch);
-    const again = await openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+    await openMore(page, headline(page), touch);
+    const again = await openScreen(page, sheet(page, "More"), "Style", touch);
     if (await brandFixedRefusal(again)) return;
     await press(again.getByRole("button", { name: /^Body:/ }), touch);
     await press(sheet(page, "Body font").getByRole("button", { name: "Lora", exact: true }), touch);
@@ -190,7 +190,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await axeClean(page);
     const var0 = await green(page);
     await press(style.getByRole("button", { name: brandColors().otherName }), touch);
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect.poll(() => green(page)).toBe(brandColors().other);
     await expect(style.getByRole("status").filter({ hasText: WARNING })).toHaveCount(0);
     // An other color works but warns, in words and not by color alone.
@@ -231,12 +231,9 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     page.on("filechooser", (c) => choosers.push(c));
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
-    await expect(bar.getByText(/No unpublished changes|unpublished change/)).toBeVisible();
-    await headline(page).focus();
-    await page.keyboard.press("Enter");
-    const dlg = sheet(page, HEADLINE_LABEL);
-    await expect(dlg).toBeVisible();
-    await expect(dlg.locator(":focus:not(.sclose)")).toHaveCount(1);
+    await expect(bar.getByText(/No changes yet|\d+ changes?/)).toBeVisible();
+    // Enter on the headline puts the cursor in its words; More is one of the buttons that go with them, reached and pressed by keyboard.
+    const dlg = await openMore(page, headline(page), false);
     await tile(dlg, "Style").focus();
     await page.keyboard.press("Enter");
     const style = sheet(page, "Style");
@@ -278,14 +275,14 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     const touch = isTouch(testInfo);
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
-    await expect(bar.getByText(/No unpublished changes|unpublished change/)).toBeVisible();
+    await expect(bar.getByText(/No changes yet|\d+ changes?/)).toBeVisible();
     const name = page.locator('header [data-hl-f="/name"], [data-hl-doc="settings:business"] [data-hl-f="/name"]').first();
     await changeWordsHere(page, name, touch, "Acme Plumbing");
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect(name).toContainText("Acme Plumbing");
     // A logo draft replaces the words; taking the logo back shows the changed name again.
-    await press(headline(page), touch);
-    const style = await openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+    await openMore(page, headline(page), touch);
+    const style = await openScreen(page, sheet(page, "More"), "Style", touch);
     if (await brandFixedRefusal(style)) return;
     const logo = await openLogo(style, page, touch);
     await chooseLogo(page, logo, { name: "logo.png", mimeType: "image/png", buffer: makePng(600, 200) }, touch);
@@ -293,8 +290,8 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await press(logo.getByRole("button", { name: "Use this logo" }), touch);
     await expect(page.locator('header a[href="/"] img')).toHaveCount(1);
     await page.keyboard.press("Escape");
-    await press(headline(page), touch);
-    const again = await openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+    await openMore(page, headline(page), touch);
+    const again = await openScreen(page, sheet(page, "More"), "Style", touch);
     if (await brandFixedRefusal(again)) return;
     const logo2 = await openLogo(again, page, touch);
     await press(logo2.getByRole("button", { name: "Use my business name instead" }), touch);
@@ -306,13 +303,13 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     const touch = isTouch(testInfo);
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
-    await expect(bar.getByText(/No unpublished changes|unpublished change/)).toBeVisible();
-    await press(headline(page), touch);
-    const meta = await openScreen(page, sheet(page, HEADLINE_LABEL), "Switch page", touch);
-    await press(meta.getByRole("button", { name: /^Title for search:/ }), touch);
+    await expect(bar.getByText(/No changes yet|\d+ changes?/)).toBeVisible();
+    await openMore(page, headline(page), touch);
+    const meta = await openScreen(page, sheet(page, "More"), "Switch page", touch);
+    await press(meta.getByRole("button", { name: /^Title on Google:/ }), touch);
     const view = sheet(page, "This page");
     await expect(view).toBeVisible();
-    const title = view.getByLabel("Title for search");
+    const title = view.getByLabel("Title on Google");
     // The warning shows from the start when the page's own title already runs past the 60 characters a search result shows.
     if (HOME_TITLE_LONG) await expect(view.locator("#hl-meta-w0")).toBeVisible();
     else await expect(view.locator("#hl-meta-w0")).toBeHidden();
@@ -325,7 +322,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await axeClean(page);
     await title.fill("A fine title");
     await expect(view.locator("#hl-meta-w0")).toBeHidden();
-    await view.getByLabel("Description for search").fill("too short");
+    await view.getByLabel("The line under the title").fill("too short");
     await expect(view.getByText(/Under 50 doesn't tell searchers enough/)).toBeVisible();
   });
 });

@@ -274,6 +274,12 @@ describe("wranglerText: editor bindings", () => {
     assert.doesNotMatch(wranglerText(config()), /_sections/);
   });
 
+  test("the owner's files are never served from the public side: the Worker runs first for /_owner/* only with the editor on", () => {
+    assert.ok(EDITOR_PATHS.includes("/_owner/*"));
+    assert.match(wranglerText(withEditor()), /"run_worker_first": \[[^\]]*"\/_owner\/\*"/);
+    assert.doesNotMatch(wranglerText(config()), /_owner/);
+  });
+
   test("an enabled editor adds its paths, both KV namespaces, the rate limit and the secret", () => {
     const text = wranglerText(withEditor());
     for (const path of EDITOR_PATHS) assert.ok(text.includes(`"${path}"`), path);
@@ -478,6 +484,21 @@ describe("forms caps", () => {
     assert.ok(problems.some((line) => line.includes("forms.maxFields")));
     assert.ok(problems.some((line) => line.includes("forms.maxAnswerChars")));
     assert.ok(problems.some((line) => line.includes("forms.extra is not a form setting")));
+  });
+});
+
+describe("configProblems: reports", () => {
+  test("null and missing are fine; good values pass", () => {
+    assert.deepEqual(configProblems({ ...config(), reports: { ga4PropertyId: null, searchConsoleSite: null } }), []);
+    assert.deepEqual(configProblems({ ...config(), reports: { ga4PropertyId: "123456789", searchConsoleSite: "sc-domain:example.com" } }), []);
+    assert.deepEqual(configProblems({ ...config(), reports: { ga4PropertyId: "123456789", searchConsoleSite: "https://www.example.com/" } }), []);
+  });
+  test("a measurement id, a number, or a site without the slash fails", () => {
+    const problems = configProblems({ ...config(), reports: { ga4PropertyId: "G-ABC123DEF4", searchConsoleSite: "https://www.example.com" } });
+    assert.equal(problems.length, 2);
+    assert.match(problems[0], /reports\.ga4PropertyId/);
+    assert.match(problems[1], /reports\.searchConsoleSite/);
+    assert.equal(configProblems({ ...config(), reports: { ga4PropertyId: 123456789, searchConsoleSite: "example.com" } }).length, 2);
   });
 });
 

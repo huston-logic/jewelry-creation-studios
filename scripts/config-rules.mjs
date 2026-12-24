@@ -6,7 +6,9 @@ import { RESERVED_PATHS } from "../src/blocks/schema.ts";
 import { fontsModule } from "../src/brand/fonts.ts";
 import { FONTS_PATH, PALETTE_PATH } from "../src/brand/generated.ts";
 import { PALETTE_VARIABLES, paletteCss } from "../src/brand/palette.ts";
+import { HOLIDAYS } from "../src/nudges/holidays.ts";
 import { PAYMENT_CURRENCIES, PAYMENT_PROVIDERS } from "../src/payments/config.ts";
+import { motionProblems } from "../src/motion/config.ts";
 import { trackingProblems } from "../src/tracking/config.ts";
 
 const DESTINATIONS = ["sheet", "pipeline"];
@@ -52,6 +54,7 @@ export const EDITOR_PATHS = [
   "/owner/*",
   "/oauth/*",
   "/_sections/*",
+  "/_owner/*",
   "/.well-known/oauth-authorization-server",
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/*",
@@ -140,6 +143,7 @@ function askProblems(c, mode) {
     if (!ASK_KEYS.includes(key)) problems.push(`${where}.${key} is not an ask box setting. The settings are: ${ASK_KEYS.join(", ")}`);
   }
   if (typeof ai.enabled !== "boolean") problems.push(`${where}.enabled must be true or false`);
+  else if (ai.enabled && c.editor?.enabled !== true) problems.push(`${where}.enabled is true, but editor.enabled is not. The ask box is part of the owner's editor, so turn the editor on first`);
   else if (ai.enabled && mode.enabled !== true) problems.push(`${where}.enabled is true, but editor.editMode.enabled is not. The ask box lives in Edit mode, so turn Edit mode on first`);
   if (!ASK_MODELS.includes(ai.model)) problems.push(`${where}.model must be one of ${ASK_MODELS.map((m) => `"${m}"`).join(", ")}, not ${JSON.stringify(ai.model)}`);
   if (ai.planModel !== undefined && !ASK_MODELS.includes(ai.planModel)) problems.push(`${where}.planModel must be one of ${ASK_MODELS.map((m) => `"${m}"`).join(", ")}, not ${JSON.stringify(ai.planModel)}`);
@@ -216,17 +220,54 @@ function signInLinkProblems(c) {
   return [];
 }
 
-/** Edit mode (`editor.editMode`) is a front door on the owner's editor, so it needs the editor on. Nothing is checked while it is off. */
+/** Edit mode (`editor.editMode`) is a front door on the owner's editor: on by default, it does nothing while the editor is off, but its ask box and catalog editing may not be turned on there. */
 function editModeProblems(c) {
   const mode = c.editor?.editMode;
   if (mode === undefined) return [];
   if (typeof mode !== "object" || mode === null || typeof mode.enabled !== "boolean") {
     return ["site.config.ts  editor.editMode must be { enabled: true } or { enabled: false }"];
   }
-  if (mode.enabled && c.editor?.enabled !== true) {
-    return ["site.config.ts  editor.editMode.enabled is true, but editor.enabled is not. Edit mode is part of the owner's editor, so turn the editor on first"];
-  }
-  return askProblems(c, mode);
+  // Edit mode on is the template default: with the editor off it simply does nothing. What must not be silent is a sub-feature
+  // (catalog editing, reviews, the ask box) turned on where it could never run.
+  return [...catalogEditingProblems(c, mode), ...reviewsProblems(c, mode), ...nudgesProblems(mode), ...askProblems(c, mode)];
+}
+
+/** `editor.editMode.catalog`: { enabled }, which needs Edit mode on. Nothing is checked while it is missing. */
+function catalogEditingProblems(c, mode) {
+  const catalog = mode.catalog;
+  if (catalog === undefined) return [];
+  const where = "site.config.ts  editor.editMode.catalog";
+  if (typeof catalog !== "object" || catalog === null || Array.isArray(catalog) || typeof catalog.enabled !== "boolean") return [`${where} must be { enabled: true } or { enabled: false }`];
+  const extra = Object.keys(catalog).filter((key) => key !== "enabled");
+  if (extra.length > 0) return [`${where}.${extra[0]} is not a catalog editing setting`];
+  if (catalog.enabled && c.editor?.enabled !== true) return [`${where}.enabled is true, but editor.enabled is not. Catalog editing is part of the owner's editor, so turn the editor on first`];
+  if (catalog.enabled && mode.enabled !== true) return [`${where}.enabled is true, but editor.editMode.enabled is not. Catalog editing lives in Edit mode, so turn Edit mode on first`];
+  return [];
+}
+
+/** `editor.editMode.reviews`: true or false, and true needs Edit mode on. Nothing is checked while it is missing. */
+function reviewsProblems(c, mode) {
+  const where = "site.config.ts  editor.editMode.reviews";
+  if (mode.reviews === undefined) return [];
+  if (typeof mode.reviews !== "boolean") return [`${where} must be true or false`];
+  if (mode.reviews && c.editor?.enabled !== true) return [`${where} is true, but editor.enabled is not. Adding a review is part of the owner's editor, so turn the editor on first`];
+  if (mode.reviews && mode.enabled !== true) return [`${where} is true, but editor.editMode.enabled is not. A review is added in Edit mode, so turn Edit mode on first`];
+  return [];
+}
+
+/**
+ * `editor.editMode.nudges`: { enabled, country }. Nothing is checked while it is missing (it is then on, for the US). Like Edit mode, and
+ * unlike catalog editing, it is on by default and does nothing where it cannot run, so it is no problem while the editor is off.
+ */
+function nudgesProblems(mode) {
+  const nudges = mode.nudges;
+  if (nudges === undefined) return [];
+  const where = "site.config.ts  editor.editMode.nudges";
+  if (typeof nudges !== "object" || nudges === null || Array.isArray(nudges) || typeof nudges.enabled !== "boolean" || typeof nudges.country !== "string") return [`${where} must be { enabled: true or false, country: "US" }`];
+  const extra = Object.keys(nudges).filter((key) => key !== "enabled" && key !== "country");
+  if (extra.length > 0) return [`${where}.${extra[0]} is not one of its settings (enabled, country)`];
+  if (!Object.hasOwn(HOLIDAYS, nudges.country)) return [`${where}.country is ${JSON.stringify(nudges.country)}, which has no list of holidays. Use one of ${Object.keys(HOLIDAYS).map((code) => `"${code}"`).join(", ")}, or add the country's days to src/nudges/holidays.ts`];
+  return [];
 }
 
 /**
@@ -364,6 +405,13 @@ export function wranglerText(c) {
   "triggers": { "crons": ["*/15 * * * *"] },
 `
       : "";
+  // The same timer for things that end on a date; booking's or PayPal's already runs it when either is on.
+  const timedTimer =
+    c.timed?.rebuild === true && bookingBindings === durableObjects && paypalTimer === ""
+      ? `  // Every 15 minutes: asks for a new build when something with a last day has ended (worker/timed.ts, docs/SECRETS.md).
+  "triggers": { "crons": ["*/15 * * * *"] },
+`
+      : "";
   const previewBooking = booking ? `,\n    "durable_objects": { "bindings": [{ "name": "BOOKING_LOCK", "class_name": "BookingLock" }] }` : "";
   const ratelimits = editor
     ? `[
@@ -388,7 +436,7 @@ ${signInLink}  // The Worker entry: the contact form on /api/*${editor ? " and t
   "secrets": {
     "required": [${secrets.map((name) => `"${name}"`).join(", ")}]
   },
-${kv}${uploadBindings}${paymentsImages}${bookingBindings}${paypalTimer}  "ratelimits": ${ratelimits},
+${kv}${uploadBindings}${paymentsImages}${bookingBindings}${paypalTimer}${timedTimer}  "ratelimits": ${ratelimits},
   // Invocation logs would store request metadata; the Worker's own log lines hold no personal data.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Worker Previews (branch previews) do not inherit the settings above, so they are repeated here.
@@ -489,6 +537,32 @@ function redemptionProblems(c) {
   return problems;
 }
 
+/** Problems with the `timed` setting (things with a last day come down on their own). Missing or `{ rebuild: false }` is off; on, a last day must end at the business's own midnight. */
+function timedProblems(c) {
+  const t = c.timed;
+  if (t === undefined) return [];
+  if (typeof t !== "object" || t === null || Array.isArray(t) || typeof t.rebuild !== "boolean") return ["site.config.ts  timed must be { rebuild: true } or { rebuild: false }"];
+  const extra = Object.keys(t).filter((key) => key !== "rebuild");
+  if (extra.length > 0) return [`site.config.ts  timed.${extra[0]} is not a setting. The one setting is timed.rebuild`];
+  if (t.rebuild && !zoneIsUsable(c.business?.timeZone)) return [`site.config.ts  timed.rebuild is true, but business.timeZone is ${JSON.stringify(c.business?.timeZone)}. Set the business's own time zone first, like "America/Chicago": a last day ends at its midnight`];
+  return [];
+}
+
+/** Problems with the `reports` group (the monthly note's Google readers). Missing, or both null, is off. */
+export function reportsProblems(r) {
+  if (r === undefined || r === null) return [];
+  const problems = [];
+  const { ga4PropertyId, searchConsoleSite } = r;
+  if (ga4PropertyId !== null && ga4PropertyId !== undefined && !(typeof ga4PropertyId === "string" && /^\d{5,15}$/.test(ga4PropertyId))) {
+    problems.push(`site.config.ts  reports.ga4PropertyId must be null or the GA4 property number (digits only, as a string), not ${JSON.stringify(ga4PropertyId)}`);
+  }
+  if (searchConsoleSite !== null && searchConsoleSite !== undefined) {
+    const ok = typeof searchConsoleSite === "string" && (/^sc-domain:[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(searchConsoleSite) || /^https:\/\/[^\s/]+\/(?:[^\s]*\/)?$/.test(searchConsoleSite));
+    if (!ok) problems.push(`site.config.ts  reports.searchConsoleSite must be null, "sc-domain:example.com" or an https address ending in "/", not ${JSON.stringify(searchConsoleSite)}`);
+  }
+  return problems;
+}
+
 /** Problems with the `fixedMenu` setting. Missing or false is off (each page file's `menu` entry is the menu). */
 function fixedMenuProblems(c) {
   const f = c.fixedMenu;
@@ -530,7 +604,7 @@ function contactPathProblems(c) {
 
 /** One plain line per problem; an empty array means the config passes. */
 export function configProblems(c) {
-  return [...siteProblems(c), ...contactPathProblems(c), ...paymentsProblems(c), ...bookingProblems(c), ...redemptionProblems(c), ...fixedBrandProblems(c), ...fixedMenuProblems(c), ...tryItProblems(c), ...trackingProblems(c.tracking)];
+  return [...siteProblems(c), ...contactPathProblems(c), ...paymentsProblems(c), ...bookingProblems(c), ...redemptionProblems(c), ...timedProblems(c), ...fixedBrandProblems(c), ...fixedMenuProblems(c), ...motionProblems(c.motion), ...tryItProblems(c), ...trackingProblems(c.tracking), ...reportsProblems(c.reports)];
 }
 
 function siteProblems(c) {

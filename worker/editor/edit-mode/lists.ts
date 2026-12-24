@@ -6,14 +6,30 @@
 import type { AnyBlockDefinition, ListField, ObjectField } from "../../../src/blocks/schema.ts";
 import { PAGE_PATH_RE } from "../../../src/blocks/schema.ts";
 import { editableFields, valueAt, type EditableField } from "../../../src/edit-mode/fields.ts";
+import { checkNewItem, needsPhoto, newItemFields, type NewItemField } from "../../../src/edit-mode/new-item.ts";
+import { UNFIT, itemWord, itemWords, distinctNames, ownerNames, type OwnerNames } from "../../../src/edit-mode/owner-words.ts";
 import { isObject } from "../json.ts";
 import { has, isNewEntry, own, setPointer, type EditLike, type Layouts } from "./layout.ts";
 
 export interface AddedItem {
   /** Counted up per list; never reused while the item is in the draft. */
   id: number;
-  /** The item as it started: a copy of the list's last item. The owner's words are draft edits, folded in by `foldedItem`. */
+  /** The item as it started: what the owner filled in, or a copy of the list's last item. The owner's words are draft edits, folded in by `foldedItem`. */
   content: unknown;
+  /** Set on items added together in one request: the first one's id. They are one change and one row in the change list. */
+  batch?: number;
+}
+
+/** The most items one request may add. */
+export const BATCH_MAX = 24;
+
+/** The added items as the owner's changes: the items of one batch together (while two or more of it are left), every other alone. */
+export function addedGroups(added: readonly AddedItem[]): { batch?: number; items: AddedItem[] }[] {
+  return added.flatMap((item) => {
+    const members = item.batch === undefined ? [item] : added.filter((entry) => entry.batch === item.batch);
+    if (members.length < 2) return [{ items: [item] }];
+    return members[0] === item ? [{ batch: item.batch, items: members }] : [];
+  });
 }
 
 export interface ListDraft {
@@ -35,17 +51,24 @@ export interface ListSpec {
   name: string;
   /** Its pointer inside the block's content ("/items"). */
   pointer: string;
-  field: ListField;
+  field: ListField & { of: ObjectField };
   item: ObjectField;
+  /** What the owner reads for one item ("Question"). */
+  itemWord: string;
+  /** The type of the section that holds it. */
+  type: string;
 }
 
-export type ValuedField = EditableField & { value: unknown };
+export type ValuedField = EditableField & OwnerNames & { value: unknown };
 
 export interface ListView {
   block: number;
   pointer: string;
+  /** The definition's own names, for the AI. */
   label: string;
   itemLabel: string;
+  /** What the owner reads for one item ("Question"). */
+  itemWord: string;
   min: number;
   max: number;
   live: number;
@@ -60,6 +83,10 @@ export interface ListView {
   fileHidden: number[];
   canAdd: boolean;
   canRemove: boolean;
+  /** Every item the list shows has a photo, so a new one must bring one. */
+  needsPhoto: boolean;
+  /** What one item holds, for the new-item flow. */
+  fields: NewItemField[];
 }
 
 export const listKey = (block: number, pointer: string): string => `${block}|${pointer}`;
@@ -77,7 +104,7 @@ export function listSpecs(definition: AnyBlockDefinition): ListSpec[] {
   if (definition.collection !== undefined) return [];
   const out: ListSpec[] = [];
   for (const [name, field] of Object.entries(definition.fields)) {
-    if (field.kind === "list" && field.of.kind === "object" && LIST_POINTER_RE.test(`/${name}`)) out.push({ name, pointer: `/${name}`, field, item: field.of });
+    if (field.kind === "list" && field.of.kind === "object" && LIST_POINTER_RE.test(`/${name}`)) out.push({ name, pointer: `/${name}`, field: { ...field, of: field.of }, item: field.of, itemWord: itemWord({ label: field.label, itemLabel: field.of.label, type: definition.type, word: field.itemWord }), type: definition.type });
   }
   return out;
 }
@@ -94,7 +121,8 @@ function parseListDraft(value: unknown): ListDraft | null {
   for (const item of value.added) {
     if (!isObject(item) || typeof item.id !== "number" || !Number.isInteger(item.id) || item.id < 1 || !("content" in item)) return null;
     if (added.some((entry) => entry.id === item.id)) return null;
-    added.push({ id: item.id, content: item.content });
+    const batch = typeof item.batch === "number" && Number.isInteger(item.batch) && item.batch >= 1 ? item.batch : undefined;
+    added.push({ id: item.id, content: item.content, ...(batch === undefined ? {} : { batch }) });
   }
   const removed = [...new Set(value.removed as number[])].sort((a, b) => a - b);
   const order = Array.isArray(value.order) && value.order.every((ref) => isIndex(ref) || (typeof ref === "string" && REF_RE.test(ref))) ? (value.order as (number | string)[]) : undefined;
@@ -176,6 +204,15 @@ export function foldedItem(item: AddedItem, page: string, block: number, list: s
   return content;
 }
 
+/** The first words an item shows (its question, its title), to tell two items apart; "" for one with none, such as a photo. */
+export function firstWords(spec: ListSpec, content: unknown): string {
+  for (const field of editableFields(spec.item.fields, content)) {
+    const value = field.kind === "text" ? valueAt(content, field.pointer) : undefined;
+    if (typeof value === "string" && value.trim() !== "") return value;
+  }
+  return "";
+}
+
 /** A live item with the owner's edits applied. */
 function editedItem(live: unknown, page: string, block: number, list: string, index: number, edits: readonly EditLike[]): unknown {
   const content = structuredClone(live);
@@ -220,12 +257,16 @@ export function shownItems(live: readonly unknown[], draft: ListDraft | undefine
 
 const isHiddenContent = (content: unknown): boolean => isObject(content) && content.hidden === true;
 
-/** An added item's fields, with the pointers a draft edit uses (`/<list>/@<id>/question`, relative to the block's content) and labels numbered by its place. */
-export function addedFields(spec: ListSpec, id: number, place: number, content: unknown): EditableField[] {
+/** An added item's fields, with the pointers a draft edit uses (`/<list>/@<id>/question`, relative to the block's content) and names numbered by its place. */
+export function addedFields(spec: ListSpec, id: number, place: number, content: unknown): (EditableField & OwnerNames)[] {
   const filler = Array.from({ length: place - 1 }, () => null);
   const fields = editableFields({ [spec.name]: spec.field }, { [spec.name]: [...filler, content] });
   const from = `${spec.pointer}/${place - 1}`;
-  return fields.map((field) => ({ ...field, pointer: `${spec.pointer}/@${id}${field.pointer.slice(from.length)}` }));
+  return distinctNames(fields.map((field) => ({
+    ...field,
+    ...ownerNames(field, { [spec.name]: spec.field }, { type: spec.type }, valueAt(content, field.pointer.slice(from.length))),
+    pointer: `${spec.pointer}/@${id}${field.pointer.slice(from.length)}`,
+  })));
 }
 
 /** The block's lists as the owner sees them. `blocks` is the live page file's blocks; a block the layout removed has no lists. */
@@ -254,6 +295,7 @@ export function listViews(
         pointer: spec.pointer,
         label: spec.field.label,
         itemLabel: spec.item.label,
+        itemWord: spec.itemWord,
         min: spec.field.min,
         max: spec.field.max,
         live: live.length,
@@ -276,6 +318,8 @@ export function listViews(
         }),
         canAdd: !publishing && shown.length < spec.field.max,
         canRemove: !publishing && visible > spec.field.min,
+        needsPhoto: needsPhoto(spec.field, shown.map((item) => item.content)),
+        fields: newItemFields(spec.type, spec.field, isObject(definition.example) ? definition.example[spec.name] : undefined),
       });
     }
   });
@@ -285,43 +329,75 @@ export function listViews(
 // ---- The owner's actions ----
 
 export type ListAction =
-  | { action: "add-item"; block: number; list: string }
+  /** `content` is the whole new item as the owner filled it in; `items` is several of them; with neither, the item starts as a copy of the last one. */
+  | { action: "add-item"; block: number; list: string; content?: unknown; items?: unknown }
+  /** Takes back the items added together. */
+  | { action: "remove-batch"; block: number; list: string; batch: number }
   | { action: "remove-item"; block: number; list: string; index: number | string }
   | { action: "restore-item"; block: number; list: string; index: number }
   | { action: "move-item"; block: number; list: string; index: number | string; direction: "up" | "down" }
   | { action: "reset-order"; block: number; list: string };
 
-export type ListResult = { ok: true; draft: ListDraft | null; id?: string } | { ok: false; problem: string };
+/** `added` and `left` answer an add of several items (how many went in, how many did not fit); `removed` a batch taken back. */
+export type ListResult = { ok: true; draft: ListDraft | null; id?: string; added?: number; left?: number; removed?: number } | { ok: false; problem: string };
 
 const no = (problem: string): { ok: false; problem: string } => ({ ok: false, problem });
 const NOT_THERE = "That item isn't on this page any more. Reload the page and try again.";
 
-const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
-
 /** Applies one action to a list. `shown` is the list as it looks with the draft applied. Refuses, in plain words, past the list's limits. */
 export function applyListAction(current: ListDraft | undefined, action: ListAction, spec: ListSpec, live: readonly unknown[], shown: readonly ShownItem[], example: unknown): ListResult {
   const draft: ListDraft = current ? structuredClone(current) : { removed: [], added: [], base: structuredClone([...live]) };
-  const noun = lower(spec.field.label);
-  const finish = (id?: string): ListResult => {
+  const one = spec.itemWord.toLowerCase();
+  const noun = itemWords(spec.itemWord);
+  const finish = (id?: string, counts: { added?: number; left?: number; removed?: number } = {}): ListResult => {
     // An order that is the page file's own is no order at all.
     if (draft.order && draft.order.every((ref, at) => ref === naturalOrder(live.length, draft)[at]) && draft.order.length === naturalOrder(live.length, draft).length) delete draft.order;
-    return { ok: true, draft: draft.removed.length === 0 && draft.added.length === 0 && draft.order === undefined ? null : draft, ...(id === undefined ? {} : { id }) };
+    return { ok: true, draft: draft.removed.length === 0 && draft.added.length === 0 && draft.order === undefined ? null : draft, ...(id === undefined ? {} : { id }), ...counts };
   };
 
   if (action.action === "add-item") {
     if (shown.length >= spec.field.max) return no(`This section can show at most ${spec.field.max} ${noun}. Take one out before adding another.`);
-    const last = shown[shown.length - 1]?.content ?? (Array.isArray(example) ? example[0] : undefined);
-    if (last === undefined) return no(`There is no ${lower(spec.item.label)} here to start from, so one can't be added.`);
-    const id = draft.added.reduce((top, item) => Math.max(top, item.id), 0) + 1;
-    const copy = structuredClone(last);
-    if (isObject(copy)) delete copy.hidden;
-    draft.added.push({ id, content: copy });
-    if (draft.order) draft.order.push(`@${id}`);
-    return finish(`@${id}`);
+    const nextId = (): number => draft.added.reduce((top, item) => Math.max(top, item.id), 0) + 1;
+    const push = (content: unknown, batch?: number): number => {
+      const id = nextId();
+      draft.added.push({ id, content, ...(batch === undefined ? {} : { batch }) });
+      if (draft.order) draft.order.push(`@${id}`);
+      return id;
+    };
+    if ("items" in action) {
+      const items = action.items;
+      if (!Array.isArray(items) || items.length === 0) return no(UNFIT);
+      if (items.length > BATCH_MAX) return no(`You can add at most ${BATCH_MAX} ${noun} at once.`);
+      // Each is checked beside the ones before it, as adding them one at a time would.
+      const others = shown.map((item) => item.content);
+      const checked: unknown[] = [];
+      for (const [at, raw] of items.entries()) {
+        const result = checkNewItem(spec.type, spec.field, spec.itemWord, raw, others);
+        if (!result.ok) return no(`${spec.itemWord} ${at + 1}: ${result.problem}`);
+        others.push(result.item);
+        checked.push(result.item);
+      }
+      const fit = checked.slice(0, spec.field.max - shown.length);
+      const first = nextId();
+      for (const content of fit) push(content, fit.length > 1 ? first : undefined);
+      return finish(`@${first}`, { added: fit.length, left: checked.length - fit.length });
+    }
+    let content: unknown;
+    if ("content" in action) {
+      const checked = checkNewItem(spec.type, spec.field, spec.itemWord, action.content, shown.map((item) => item.content));
+      if (!checked.ok) return no(checked.problem);
+      content = checked.item;
+    } else {
+      const last = shown[shown.length - 1]?.content ?? (Array.isArray(example) ? example[0] : undefined);
+      if (last === undefined) return no(`There is no ${one} here to start from, so one can't be added.`);
+      content = structuredClone(last);
+      if (isObject(content)) delete content.hidden;
+    }
+    return finish(`@${push(content)}`);
   }
 
   if (action.action === "restore-item") {
-    if (!draft.removed.includes(action.index)) return no(`That ${lower(spec.item.label)} isn't taken out.`);
+    if (!draft.removed.includes(action.index)) return no(`That ${one} isn't taken out.`);
     if (shown.length >= spec.field.max) return no(`This section can show at most ${spec.field.max} ${noun}. Take one out before taking another back.`);
     draft.removed = draft.removed.filter((index) => index !== action.index);
     return finish();
@@ -338,7 +414,7 @@ export function applyListAction(current: ListDraft | undefined, action: ListActi
     const step = action.direction === "up" ? -1 : 1;
     let next = at + step;
     while (next >= 0 && next < shown.length && isHiddenContent(shown[next].content)) next += step;
-    if (next < 0 || next >= shown.length) return no(`This ${lower(spec.item.label)} is already ${action.direction === "up" ? "first" : "last"}.`);
+    if (next < 0 || next >= shown.length) return no(`This ${one} is already ${action.direction === "up" ? "first" : "last"}.`);
     const order = draft.order ? [...draft.order] : naturalOrder(live.length, draft);
     const from = order.indexOf(action.index);
     const to = order.indexOf(shown[next].ref);
@@ -348,8 +424,17 @@ export function applyListAction(current: ListDraft | undefined, action: ListActi
     return finish();
   }
 
-  const tooFew = `This section needs at least ${spec.field.min} ${spec.field.min === 1 ? lower(spec.item.label) : noun}, so this one can't be taken out.`;
+  const tooFew = `This section needs at least ${spec.field.min} ${spec.field.min === 1 ? one : noun}, so this one can't be taken out.`;
   const visible = shown.filter((item) => !isHiddenContent(item.content)).length;
+  if (action.action === "remove-batch") {
+    const gone = new Set(draft.added.filter((item) => item.batch === action.batch).map((item) => `@${item.id}`));
+    if (gone.size === 0) return no(NOT_THERE);
+    const left = shown.filter((item) => !gone.has(String(item.ref)) && !isHiddenContent(item.content)).length;
+    if (left < spec.field.min) return no(`This section needs at least ${spec.field.min} ${spec.field.min === 1 ? one : noun}, so these can't be taken out.`);
+    draft.added = draft.added.filter((item) => item.batch !== action.batch);
+    if (draft.order) draft.order = draft.order.filter((ref) => !gone.has(String(ref)));
+    return finish(undefined, { removed: gone.size });
+  }
   if (typeof action.index === "string") {
     const id = /^@([1-9][0-9]*)$/.exec(action.index);
     if (!id || !draft.added.some((item) => item.id === Number(id[1]))) return no(NOT_THERE);
@@ -359,7 +444,7 @@ export function applyListAction(current: ListDraft | undefined, action: ListActi
     return finish();
   }
   if (action.index >= live.length) return no(NOT_THERE);
-  if (draft.removed.includes(action.index)) return no(`That ${lower(spec.item.label)} is already taken out.`);
+  if (draft.removed.includes(action.index)) return no(`That ${one} is already taken out.`);
   const target = shown.find((item) => item.ref === action.index);
   if (visible <= spec.field.min && !(target && isHiddenContent(target.content))) return no(tooFew);
   draft.removed = [...draft.removed, action.index].sort((a, b) => a - b);
@@ -413,14 +498,14 @@ export function movedCount(draft: ListDraft): number {
   return moveOperations(draft, "/", 0, "/x", "/x", []).length / 2;
 }
 
-/** The changes lists add to the owner's count: each item taken out and each item added, on a section that is still on the page. */
+/** The changes lists add to the owner's count: each item taken out, each item added (a batch added together is one) and each move, on a section that is still on the page. */
 export function countListChanges(lists: Lists, layouts: Layouts, skipPages: (page: string) => boolean): number {
   let count = 0;
   for (const [page, byKey] of Object.entries(lists)) {
     if (skipPages(page)) continue;
     for (const [key, draft] of Object.entries(byKey)) {
       const named = parseListKey(key);
-      if (named && !blockRemoved(layouts, page, named.block)) count += draft.removed.length + draft.added.length + movedCount(draft);
+      if (named && !blockRemoved(layouts, page, named.block)) count += draft.removed.length + addedGroups(draft.added).length + movedCount(draft);
     }
   }
   return count;

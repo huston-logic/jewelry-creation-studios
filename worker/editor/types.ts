@@ -17,6 +17,8 @@ export type Owner = { email: string };
 export type AssetsLike = { fetch(request: Request): Promise<Response> };
 
 export interface EditorDeps {
+  /** Things with a last day come off the site on their own (`timed.rebuild` and the deploy hook, worker/timed.ts). Missing means no. */
+  timedAuto?: boolean;
   config: EditorConfig;
   github: GitHub;
   kv: KVNamespace;
@@ -61,7 +63,8 @@ export interface Editor extends DraftMethods {
   publish(proposalId: string, confirmation: string, owner: Owner): Promise<ToolResult>;
   status(change: number): Promise<ToolResult>;
   recent(): Promise<ToolResult<ChangeView[]>>;
-  undo(change: number, owner: Owner): Promise<ToolResult>;
+  /** `rows` adds `changes` to the data: what the undo does, one row per thing in the owner's words (Edit mode's review). The chat never asks for it. */
+  undo(change: number, owner: Owner, options?: { rows?: boolean }): Promise<ToolResult>;
   discard(proposalId: string): Promise<ToolResult>;
   requestFeature(input: { request: string; laneReason: string }, owner: Owner): Promise<ToolResult>;
   waiting(): Promise<ToolResult<ProposalView[]>>;

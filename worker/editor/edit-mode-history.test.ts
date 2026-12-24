@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { describe, test } from "node:test";
+import { changeName, thisThing } from "../../src/edit-mode/owner-words.ts";
 import { DEFAULT_UPLOADS } from "../config.ts";
 import type { EditReviewData, EditStateData, HistoryData, LayoutSaveData } from "./edit-mode/drafts.ts";
 import { HISTORY_CAP, trimmedHistory } from "./edit-mode/history.ts";
 import { ownerKey } from "./owner-id.ts";
 import { judgeSwatch } from "../../src/edit-mode/judge.ts";
 import { tryItBrand } from "../../src/edit-mode/try-it-site.ts";
+import { SHARED_SCRIPT } from "./edit-mode/shared.generated.ts";
 import { TRY_IT_SCRIPT } from "./edit-mode/try-it/script.ts";
 import { seedFiles, seedSite } from "./test-support.ts";
 import { makeUploadsEditor, OWNER, type UploadsEditor } from "./uploads-test-support.ts";
@@ -51,7 +53,7 @@ test("every draft-changing call pushes one step with a plain label and clears re
   ok(await layout(t, { action: "move", block: "2", direction: "up" }));
   assert.match((await state(t)).history.undo ?? "", /^moved .+ up$/);
   ok(await layout(t, { action: "remove-item", block: 1, list: "/items", index: 0 }));
-  assert.match((await state(t)).history.undo ?? "", /^took out .+ from .+ on Help$/);
+  assert.equal((await state(t)).history.undo, "took out question 1 on Help");
   ok(await t.editor.pageSave(owner, { name: "Pricing", title: "Pricing", description: "What the work costs and what you get for it, in plain words and numbers.", menu: true }));
   assert.equal((await state(t)).history.undo, "new page Pricing");
   ok(await t.editor.pageDrop(owner, "/pricing"));
@@ -66,7 +68,7 @@ test("every draft-changing call pushes one step with a plain label and clears re
 test("a call that changes nothing, or is refused, pushes no step", async () => {
   const t = make();
   ok(await save(t, TITLE, "Help"));
-  assert.equal(t.kv.store.size, 0, "the same words as the page: no edit, no draft");
+  assert.equal(t.kv.keysExceptBlobs().length, 0, "the same words as the page: no edit, no draft");
   const refused = await save(t, TITLE, "x".repeat(400));
   assert.equal(refused.isError, true);
   assert.deepEqual(words((await state(t)).history), { undo: null, redo: null });
@@ -87,7 +89,7 @@ test("undo restores the draft exactly and redo brings it back, in order", async 
   assert.match((first.data as HistoryData).label, /^removed .+ from Help$/);
   let s = await state(t);
   assert.equal(s.draft.count, 2);
-  assert.deepEqual(words(s.history), { undo: "small line above the headline on Help", redo: first.data ? (first.data as HistoryData).label : null });
+  assert.deepEqual(words(s.history), { undo: "small heading on Help", redo: first.data ? (first.data as HistoryData).label : null });
   assert.equal(s.layout?.entries.some((entry) => entry.removed), false);
 
   ok(await undo(t));
@@ -124,7 +126,7 @@ test("a look, a brand change and the business facts are steps too, in their own 
   ok(await t.editor.editSave(owner, { page: "settings:brand", pointer: "/colors/brand", value: "#1f6b3a" }));
   assert.equal((await state(t)).history.undo, "your brand color");
   ok(await t.editor.editSave(owner, { page: "settings:business", pointer: "/phone", value: "555 0100" }));
-  assert.equal((await state(t)).history.undo, "your business facts");
+  assert.equal((await state(t)).history.undo, "your business details");
   ok(await undo(t));
   ok(await undo(t));
   assert.equal((await state(t)).draft.count, 0);
@@ -188,7 +190,7 @@ test("publishing and Discard (all) clear the history", async () => {
   assert.ok((await state(t)).history.redo);
   ok(await t.editor.editDiscard(owner));
   assert.deepEqual(words((await state(t)).history), { undo: null, redo: null });
-  assert.equal(t.kv.store.size, 0);
+  assert.equal(t.kv.keysExceptBlobs().length, 0);
 
   ok(await save(t, TITLE, "Three"));
   const review = await t.editor.editReview(owner);
@@ -316,7 +318,7 @@ test("the change list: newest first, plain words, the page, and a take-back requ
   assert.equal(rows.at(-1)?.href, "/help");
   assert.equal(rows.at(-1)?.target, TITLE);
   assert.ok(rows.every((row) => row.back !== null), "every row can be taken back");
-  assert.match(rows.map((row) => row.text).join("|"), /Removed section: /);
+  assert.match(rows.map((row) => row.text).join("|"), /Removed this part of the page: \u201c/);
 
   // Take back each row through the route it names; each is one step and the count goes down one at a time.
   let left = s.draft.count;
@@ -344,7 +346,7 @@ test("a moved section's row puts it back where it was", async () => {
   const t = make();
   ok(await layout(t, { action: "move", block: "2", direction: "up" }));
   const rows = (await state(t)).draft.changes ?? [];
-  const moved = rows.find((row) => row.text.startsWith("Moved section"));
+  const moved = rows.find((row) => row.text.startsWith("Moved this part of the page"));
   assert.ok(moved?.back);
   ok(await layout(t, moved.back.body));
   assert.equal((await state(t)).draft.count, 0);
@@ -371,6 +373,8 @@ describe("the demo keeps the same history in the tab", () => {
     const sandbox: Record<string, unknown> = {
       BOOT: { tryIt: { ai: false, turnstileSiteKey: null } },
       pagePath: "/",
+      changeName,
+      thisThing,
       same: (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b),
       plural: (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`,
       window: { HLJudge: { judge: judgeSwatch } },
@@ -382,7 +386,7 @@ describe("the demo keeps the same history in the tab", () => {
     const context = vm.createContext(sandbox);
     for (let tries = 0; tries < 200; tries++) {
       try {
-        vm.runInContext(TRY_IT_SCRIPT, context);
+        vm.runInContext(`${SHARED_SCRIPT}\n${TRY_IT_SCRIPT}`, context);
         return context as Record<string, (...args: unknown[]) => unknown> & Record<string, unknown>;
       } catch (caught) {
         const named = /^(\w+) is not defined$/.exec(String((caught as { message?: unknown }).message));

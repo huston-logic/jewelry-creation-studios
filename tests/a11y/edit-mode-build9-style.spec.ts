@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, HEADLINE_LABEL, isTouch, makePng, openScreen, ownerSession, press, sheet, webkitHeaders } from "./edit-sheet-support";
+import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, webkitHeaders, openMore } from "./edit-sheet-support";
 
 // Edit mode build 9 (F3, F4): the Style screen's "Your style now", and every control on Style and Looks showing its change at once with
 // the sheet out of the way: a short peek (heading, the picked row, Show the sheet) for four seconds or until tapped, and the changed
@@ -28,7 +28,7 @@ async function expectShownAboveSheet(page: Page): Promise<{ top: number; bottom:
 
 type Mode = { name: string; setup: (page: Page, context: BrowserContext, browserName: string) => Promise<void>; url: string; bar: string; ready: string; logo: boolean };
 const MODES: Mode[] = [
-  { name: "owner", url: "/", bar: "Edit mode", ready: "No unpublished changes", logo: true, setup: async (page, context, browserName) => { await ownerSession(page, context, browserName, undefined, { assets }); } },
+  { name: "owner", url: "/", bar: "Edit mode", ready: "No changes yet", logo: true, setup: async (page, context, browserName) => { await ownerSession(page, context, browserName, undefined, { assets }); } },
   { name: "demo", url: "/?try-it", bar: "Edit mode demo", ready: "No changes yet", logo: true, setup: async (page, _context, browserName) => { await webkitHeaders(page, browserName); } },
 ];
 
@@ -43,8 +43,8 @@ for (const mode of MODES) {
       await expect(page.getByRole("region", { name: mode.bar })).toBeVisible();
       await expect(page.getByRole("region", { name: mode.bar }).getByText(mode.ready, { exact: true })).toBeVisible();
       await headline(page).scrollIntoViewIfNeeded();
-      await press(headline(page), touch);
-      return openScreen(page, sheet(page, HEADLINE_LABEL), "Style", touch);
+      await openMore(page, headline(page), touch);
+      return openScreen(page, sheet(page, "More"), "Style", touch);
     };
 
     test("Your style now names each color and font in plain words, at most twelve words a line", async ({ page }, testInfo) => {
@@ -131,7 +131,7 @@ for (const mode of MODES) {
           await press(style.getByRole("button", { name: new RegExp(`^${row}:`) }), touch);
           const fonts = sheet(page, screen);
           await expect(fonts).toBeVisible();
-          await press(fonts.locator('button[aria-pressed="false"]').first(), touch);
+          await press(fonts.locator('button[aria-pressed="false"]:not(.mic)').first(), touch);
           await expect(peeking(page)).toBeVisible();
           await expect(peeking(page).locator(".peektext").filter({ hasText: /font: / })).toBeVisible();
           const shown = page.locator("[data-hl-shown]");
