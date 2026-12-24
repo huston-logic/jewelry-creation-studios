@@ -102,6 +102,7 @@ Step 3 of an autonomous run over four repos, in the cloud. Plan: `docs/superpowe
 - **Found and fixed (#29):** on a phone, a swiped photo on a design's page could stop up to 22 pixels off-centre (on the live site since its
   first design). Two rows shared one style name.
 - **Lines corrected in this file:** the open Dependabot numbers, and Needs Grant 10 (the port).
+- The section this one replaces (launch checks recorded, 2026-12-19) is in `docs/history/STATUS-history.md` once #27 is merged.
 
 | Measure | Value |
 |---|---|
