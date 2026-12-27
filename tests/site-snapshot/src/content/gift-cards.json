@@ -1,0 +1,11 @@
+{
+  "selling": true,
+  "amounts": [
+    { "amount": 249, "label": "One workshop" },
+    { "amount": 498, "label": "Workshop for two" }
+  ],
+  "custom": null,
+  "redeemWording": "To use it, enter your code at checkout when you book at jewelrycreationstudios.com/book. Questions? Call or email Christian.",
+  "termsLine": "Covers the workshop fee for one ring. Materials are paid separately. No expiry date. Not redeemable for cash.",
+  "validForMonths": null
+}

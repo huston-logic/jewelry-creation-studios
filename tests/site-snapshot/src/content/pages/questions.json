@@ -1,0 +1,119 @@
+{
+  "path": "/questions",
+  "title": "Can I Make My Own Wedding Ring? Questions and Answers",
+  "description": "Can you make your own wedding ring or fine jewelry with no experience? Yes. Answers on cost, time, designs, gifts and booking at Jewelry Creation Studios.",
+  "status": "live",
+  "menu": {
+    "label": "Questions",
+    "order": 50,
+    "places": [
+      "header"
+    ]
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "content": {
+        "title": "Questions, answered",
+        "intro": "Can I make my own wedding ring? Yes, and almost any ring you can picture. Here is what people ask before they book."
+      }
+    },
+    {
+      "type": "questions",
+      "anchor": "the-workshop",
+      "content": {
+        "heading": "The workshop",
+        "items": [
+          {
+            "question": "Can I really make my own wedding ring?",
+            "answer": "Yes. You do the making and a master jeweler guides each step, so the ring comes out right."
+          },
+          {
+            "question": "Do I need experience or artistic skill?",
+            "answer": "No. The designs are ready to make and Christian shows you every step."
+          },
+          {
+            "question": "What can I make?",
+            "answer": "Rings: stackable rings, cocktail rings, engagement rings and wedding bands. Want something else? Ask Christian."
+          },
+          {
+            "question": "How long does it take?",
+            "answer": "Pieces with stones take two sessions: up to two hours, then three to four hours on another day. Pieces without stones take one session of up to three hours."
+          },
+          {
+            "question": "Why two sessions?",
+            "answer": "Your mold spends the night in the oven between them."
+          },
+          {
+            "question": "Can I change a design or use my own diamond?",
+            "answer": "Often, yes. Ask us first. Custom work is priced separately."
+          },
+          {
+            "question": "Is it safe?",
+            "answer": "Christian is with you at every step. Guests must be 18 or older, or come with a parent or guardian."
+          }
+        ]
+      }
+    },
+    {
+      "type": "questions",
+      "anchor": "prices-and-booking",
+      "content": {
+        "heading": "Prices and booking",
+        "items": [
+          {
+            "question": "What does it cost?",
+            "answer": "The workshop fee is $249 for each ring you make, plus materials for the design you choose."
+          },
+          {
+            "question": "What is the least I can spend?",
+            "answer": "A sterling silver ring with no stones has no materials charge, so it costs the workshop fee only."
+          },
+          {
+            "question": "Is there sales tax?",
+            "answer": "Yes: 8.2% on materials. The workshop fee isn't taxed."
+          },
+          {
+            "question": "When do I pay?",
+            "answer": "The workshop fee when you book. Materials and sales tax are due at least 3 days before your first session."
+          },
+          {
+            "question": "How does paying for a booking work?",
+            "answer": "To book, you pay the workshop fee for each ring. Your materials and sales tax are due at least 3 days before your first session, because that's when Christian orders your metal and stones. You can pay it all now, or he'll email you a PayPal link for the balance. If it isn't paid in time, you keep what you've paid, but your session may need to move to a new date. Christian is happy to work that out with you."
+          },
+          {
+            "question": "What if I need to cancel?",
+            "answer": "Need to change your date? Call or email Christian at least 48 hours ahead and he'll find you a new time. To cancel, call him and he'll work it out with you."
+          },
+          {
+            "question": "How soon can I book?",
+            "answer": "As little as three days ahead, Monday to Saturday."
+          },
+          {
+            "question": "How many people can come?",
+            "answer": "Up to six, and your group has the studio to itself."
+          },
+          {
+            "question": "Can I give it as a gift?",
+            "answer": "Yes. A gift certificate arrives by email, ready to print."
+          },
+          {
+            "question": "Where is the studio?",
+            "answer": "Inside Choice Jewelers, 1120 N Circle Dr Ste 12, Colorado Springs."
+          }
+        ]
+      }
+    },
+    {
+      "type": "closing-photo",
+      "variant": "plain",
+      "content": {
+        "heading": "Still have a question?",
+        "action": {
+          "label": "Contact us",
+          "href": "/contact"
+        }
+      }
+    }
+  ]
+}

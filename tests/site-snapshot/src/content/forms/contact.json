@@ -1,0 +1,36 @@
+{
+  "name": "Contact form",
+  "status": "live",
+  "fields": [
+    {
+      "id": "need",
+      "type": "dropdown",
+      "label": "What can we help with?",
+      "display": "buttons",
+      "options": ["Booking a workshop", "A custom design", "A gift certificate", "Something else"],
+      "required": true,
+      "error": "Please pick one."
+    },
+    { "id": "name", "type": "short-text", "label": "Your name", "purpose": "name", "max": 100, "required": true, "error": "Please add your name." },
+    { "id": "email", "type": "email", "label": "Email", "required": true, "error": "That email doesn't look quite right." },
+    {
+      "id": "message",
+      "type": "long-text",
+      "label": "Message",
+      "max": 5000,
+      "required": true,
+      "help": "Please leave out card numbers and passwords.",
+      "error": "Please add a message."
+    },
+    {
+      "id": "source",
+      "type": "dropdown",
+      "label": "How did you hear about us?",
+      "display": "menu",
+      "options": ["Choice Jewelers", "Google", "Friend or family", "Social media", "Other"],
+      "required": false
+    }
+  ],
+  "button": "Send note",
+  "thanks": "Thanks. We have your note and will answer within one business day. A short confirmation is on its way to your inbox."
+}

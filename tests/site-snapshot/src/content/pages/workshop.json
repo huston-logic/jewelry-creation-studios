@@ -1,0 +1,141 @@
+{
+  "path": "/workshop",
+  "title": "Make Your Own Gold Ring in Colorado Springs | Jewelry Creation Studios",
+  "description": "How the workshop works: choose a design, set your stones, pour the gold and polish your ring over two sessions with a master jeweler in Colorado Springs.",
+  "status": "live",
+  "menu": {
+    "label": "The Workshop",
+    "order": 20,
+    "places": [
+      "header"
+    ]
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "content": {
+        "title": "Make your own gold ring in Colorado Springs",
+        "intro": "You do the making. We bring the design, the tools, the gold and 25 years of know-how. Here is what happens, how long it takes and what it costs.",
+        "action": {
+          "label": "See designs and prices",
+          "href": "/designs"
+        }
+      }
+    },
+    {
+      "type": "step-columns",
+      "anchor": "sessions",
+      "content": {
+        "heading": "Two sessions, one piece of fine jewelry",
+        "steps": [
+          {
+            "lead": "Before you come: choose your design.",
+            "body": "Pick a design, your metal and your stones online. You'll see the price before you book."
+          },
+          {
+            "lead": "Session one, up to two hours.",
+            "body": "You set your stones into the wax model of your piece and build the mold around it."
+          },
+          {
+            "lead": "Overnight.",
+            "body": "The mold spends the night in the oven. The wax burns away and leaves the shape of your piece."
+          },
+          {
+            "lead": "Session two, three to four hours.",
+            "body": "You melt the metal, pour it, and bring your piece to a polish. Session two can be the next day or weeks later."
+          }
+        ]
+      }
+    },
+    {
+      "type": "prose",
+      "anchor": "without-stones",
+      "content": {
+        "heading": "Making a piece without stones?",
+        "paragraphs": [
+          {
+            "text": "A plain band or a piece with no stones can be made in one session of up to three hours."
+          }
+        ]
+      }
+    },
+    {
+      "type": "prose",
+      "anchor": "cost",
+      "content": {
+        "heading": "What it costs",
+        "paragraphs": [
+          {
+            "text": "The workshop fee is $249 for each ring you make. A couple making one ring together pays it once."
+          },
+          {
+            "text": "Materials are extra, and every design shows its exact price for the metal and stones you choose."
+          },
+          {
+            "text": "A sterling silver ring with no stones has no materials charge."
+          },
+          {
+            "text": "A light 10K gold ring adds about $250 in materials."
+          },
+          {
+            "text": "You pay the workshop fee when you book. Materials and sales tax are due at least 3 days before your first session."
+          }
+        ]
+      }
+    },
+    {
+      "type": "highlights",
+      "variant": "three-column",
+      "anchor": "what-you-can-make",
+      "content": {
+        "heading": "What you can make",
+        "items": [
+          {
+            "title": "Rings",
+            "body": "Stackable rings, cocktail rings, engagement rings and wedding bands."
+          },
+          {
+            "title": "More than rings",
+            "body": "The workshop is built around rings. Thinking of a pendant or earrings? Ask Christian."
+          },
+          {
+            "title": "Your own idea",
+            "body": "Want to change a design, or use a diamond you already own? Ask us. Custom work is priced separately."
+          }
+        ]
+      }
+    },
+    {
+      "type": "prose",
+      "anchor": "good-to-know",
+      "content": {
+        "heading": "Good to know",
+        "paragraphs": [
+          {
+            "text": "Workshops run Monday to Saturday, with start times from 11 AM to 7 PM."
+          },
+          {
+            "text": "Book at least three days ahead."
+          },
+          {
+            "text": "Your group has the studio to itself, up to six people."
+          },
+          {
+            "text": "Christian is with you at every step. Guests must be 18 or older, or come with a parent or guardian."
+          }
+        ]
+      }
+    },
+    {
+      "type": "closing-photo",
+      "variant": "plain",
+      "content": {
+        "heading": "Pick your design, then pick your day.",
+        "action": {
+          "label": "See designs and prices",
+          "href": "/designs"
+        }
+      }
+    }
+  ]
+}

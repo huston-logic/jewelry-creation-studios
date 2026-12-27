@@ -1,0 +1,19 @@
+{
+  "colors": {
+    "silver": "#ffffff",
+    "silver2": "#f6f5f2",
+    "white": "#ffffff",
+    "ink": "#111111",
+    "ink2": "#5a5e63",
+    "green": "#7e6128",
+    "greenDeep": "#5c4517",
+    "greenEdge": "#b8954a",
+    "tint": "#edebe6",
+    "glow": "#edebe6",
+    "mint": "#edebe6",
+    "rust": "#9a3b1e",
+    "line": "#e2e0db"
+  },
+  "fonts": { "display": "newsreader", "body": "inter", "accent": "newsreader-light" },
+  "logo": { "src": "/images/uploads/jcslogo1.webp", "alt": "Jewelry Creation Studios by Choice Jewelers", "width": 1200, "height": 549 }
+}

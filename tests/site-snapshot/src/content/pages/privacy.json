@@ -1,0 +1,59 @@
+{
+  "path": "/privacy",
+  "title": "Privacy Policy | Jewelry Creation Studios",
+  "description": "How Jewelry Creation Studios in Colorado Springs handles your details: the contact form, bookings, payments, cookies, analytics and ad tags.",
+  "status": "live",
+  "menu": {
+    "label": "Privacy",
+    "order": 30,
+    "places": ["legal"]
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "content": {
+        "title": "Privacy Policy"
+      }
+    },
+    {
+      "type": "legal-sections",
+      "content": {
+        "sections": [
+          {
+            "heading": "Who we are",
+            "body": "Jewelry Creation Studios is part of Choice Jewelers, 1120 N Circle Dr Ste 12, Colorado Springs, CO 80909. Phone (719) 322-4297. Email christian@choiceji.com."
+          },
+          {
+            "heading": "Information we collect",
+            "body": "When you send us a note, we collect your name, your email address and your message. When you book a workshop, we collect your name, your email address or phone number, how many people are coming, the designs you are making, your ring sizes and the occasion if you tell us. The designs you add to your cart are kept in your own browser, on your device; we see them only when you book. When you pay, PayPal processes the payment and takes your card details. We never see or store them."
+          },
+          {
+            "heading": "How we use it",
+            "body": "We use your details to answer you, to book your workshop and send your confirmation, to take your payment and to run the studio. We do not sell your details."
+          },
+          {
+            "heading": "Who we share it with",
+            "body": "Your note goes to Christian's inbox and to one Google Sheet we keep. Bookings go on a Google Calendar. PayPal processes payments for workshops and gift certificates. Cloudflare hosts this site and checks that forms are filled in by people. Resend sends our emails. These providers handle your details only to do that job."
+          },
+          {
+            "heading": "Cookies, analytics and ad tags",
+            "body": "This site sets its own cookie that remembers which ad or website brought you here, for 90 days. If you send us a message, we keep that with your message. It is not shared with anyone else. The site uses no analytics or advertising tools from other companies."
+          },
+          {
+            "heading": "How long we keep it",
+            "body": "We keep notes, bookings and payment records for as long as we need them to run the studio and meet tax and legal duties. After that we delete them."
+          },
+          {
+            "heading": "Your choices and rights",
+            "body": "You can ask us what we hold about you, ask us to correct it or ask us to delete it. Write to christian@choiceji.com or call (719) 322-4297."
+          },
+          {
+            "heading": "Contact",
+            "body": "Questions about this policy? Write to christian@choiceji.com or call (719) 322-4297."
+          }
+        ],
+        "footnote": "Last updated December 3, 2026"
+      }
+    }
+  ]
+}
