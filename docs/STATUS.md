@@ -24,10 +24,10 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 - **Live:** jewelrycreationstudios.com serves `main`: `/site-version.json` named commit 76fc821, built 2026-12-05 06:07 UTC (read
   2026-12-07). That day `/robots.txt` allowed every crawler and named the sitemap, and the sitemap listed 334 addresses (10 pages and
   324 designs), all on the bare https domain. A merge into `main` deploys through Workers Builds.
-- **Open:** #29, the last of the template port's four pull requests (below). The first three (#26, #28, #27) and Dependabot #24 and #25
-  were merged by Grant on 2026-12-27, 06:55 UTC and before. `main` (61bbb0f) is green on GitHub, and its Workers Build succeeded. The website
-  records Sheet had five sandbox orders on "PayPal orders preview" and no row on the live Submissions, Bookings, Gift cards or PayPal orders
-  tabs (read 2026-12-07).
+- **Open:** #29, the last of the template port's four pull requests, and #30, which sits on top of it (both below). The first three
+  (#26, #28, #27) and Dependabot #24 and #25 were merged by Grant on 2026-12-27, 06:55 UTC and before. `main` (61bbb0f) is green on
+  GitHub, and its Workers Build succeeded. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on
+  the live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
 - **Google rating:** 4.9 and 90 reviews (Choice Jewelers'), on Home; update `src/content/google-rating.json`. Never in structured data.
 - **Tags:** GA4, Google Ads and Meta have no IDs, so none load; the privacy page says the site uses no outside analytics.
 - **Catalog:** 324 designs from Christian's export, each with its carat weight. The raw export stays in
@@ -56,6 +56,22 @@ not merge itself.
    a design's photos: they now stop in the middle.
 3. On GitHub choose **Create a merge commit**. When `/site-version.json` on the live site names that merge, send one message through the contact
    form, put one ring in the cart and open `/book` (no need to pay).
+
+**Then look at and merge #30** (the template's #149 to #153: no test may depend on this site's words or prices, a "busy owner" check
+that makes every change an owner could make and runs the checks on the result, and a change that is stopped loses nothing). The editor is
+still off here, so a visitor gets the same pages: 680 screenshots match `main`. It contains #29, so merge #29 first; #30 then shows only
+its own three commits. Choose **Create a merge commit** again, and repeat step 3 above. Its three accessibility jobs were estimated at 12 to
+13 of their 15 minutes: if one runs out of time, tell Claude (the fix is a fourth job, a workflow file, so yours to copy in).
+
+**A question about the live site (found by the review of #30, not caused by it).** The "payment stuck" alert (`worker/payments/finish.ts`,
+line 37) is sent From `contact.siteEmail`, christian@choiceji.com. Every other email here is sent From `contact.sendFromEmail`,
+hello@jewelrycreationstudios.com, the only domain the Resend key can send for (docs/SECRETS.md). If Resend refuses the other address, Christian
+is never told that a PayPal payment has been stuck for a day. Not checked against Resend. The fix is one line (`deps.config.fromEmail ?? siteEmail`
+in the From) and a test; it is a payments file, so it was left out of #30. Say the word and Claude opens it as its own pull request.
+
+**Before the editor is turned on here:** decide how the booking terms on `/book` and `/questions` stay equal to the emails. Today a developer who
+rewords them on a page is stopped by a test; an owner would not be, and the next developer change would then fail until `src/content/terms.ts`
+says the same.
 
 1. Done 2026-12-10: a sandbox booking ran end to end on a preview (a "Bookings preview" row, test calendar sessions, emails).
 2. Done 2026-12-04: the launch PR merged (#14).
