@@ -3,6 +3,7 @@
 // Plain Node (type stripping) and Playwright load this file: relative imports with .ts, no aliases, no enums.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { THANKS_PATH } from "../blocks/schema.ts";
 import { exampleCatalog } from "../catalog/example.ts";
 import { CATALOG_BLOCK, itemPathFor } from "../catalog/schema.ts";
 import { pickItems } from "../collections/pick.ts";
@@ -108,4 +109,4 @@ const cartRoute = "/cart";
 export const noindexAuditRoutes: string[] = [cartRoute];
 
 /** Real pages that stay out of the sitemap (noindex): the thanks page, the cart, the showcase, one example item page, draft posts and draft catalog items. The other example item pages are `showcaseItemRoutes`. */
-export const noindexRoutes = ["/contact/thanks", cartRoute, ...giftCardThanks, ...bookingThanks, ...blogStandIn, showcaseRoute, servicesShowcaseRoute, exampleItemRoute, ...blog.draftPosts, ...catalogItemRoutes.drafts];
+export const noindexRoutes = [THANKS_PATH, cartRoute, ...giftCardThanks, ...bookingThanks, ...blogStandIn, showcaseRoute, servicesShowcaseRoute, exampleItemRoute, ...blog.draftPosts, ...catalogItemRoutes.drafts];

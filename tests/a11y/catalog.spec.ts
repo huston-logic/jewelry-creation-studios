@@ -4,6 +4,7 @@ import { matchingPositions, selectedOf, type CardValues } from "../../src/blocks
 import { exampleCatalog } from "../../src/catalog/example";
 import { formatWholeRange, materialsRange, type ItemAmounts } from "../../src/catalog/final-price";
 import { cardPathFor } from "../../src/catalog/schema";
+import { CONTACT_PATH } from "../../src/blocks/schema";
 import { catalogWords } from "../../src/content/catalog";
 import pricing from "../../src/content/pricing.json";
 import { exampleItemRoute, showcaseItemRoutes } from "../../src/lib/routes";
@@ -425,14 +426,14 @@ test.describe("without JavaScript", () => {
     const block = page.locator(BLOCK);
     await expect(block.locator("[data-card]")).toHaveCount(total);
     await expect(block.locator("[data-card]:visible")).toHaveCount(total);
-    await expect(block.getByRole("link", { name: catalogWords.askRoute("piece") })).toHaveAttribute("href", "/contact");
+    await expect(block.getByRole("link", { name: catalogWords.askRoute("piece") })).toHaveAttribute("href", CONTACT_PATH);
     // Playwright's text matching skips <noscript>, so the words are looked for in the page itself.
     expect(await page.content()).toContain(catalogWords.noScript);
   });
 
   test("a piece's page shows its default itemized price and the contact link", async ({ page }) => {
     await page.goto(pricedItemRoute, { waitUntil: "load" });
-    await expect(page.locator('noscript a[href="/contact"]')).toBeVisible();
+    await expect(page.locator(`noscript a[href="${CONTACT_PATH}"]`)).toBeVisible();
     const html = await page.content();
     expect(html).toContain(catalogWords.quote.noScript);
     // Playwright's text matching skips <noscript>, so the box is read from the page's own markup.

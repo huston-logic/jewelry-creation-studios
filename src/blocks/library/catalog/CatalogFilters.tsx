@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import { TextLink } from "@/components/hl/TextLink";
 import { catalogWords } from "@/content/catalog";
 import { formatWholeRange } from "@/catalog/final-price";
@@ -587,7 +588,7 @@ export function CatalogFilters({
               >
                 <span className="hl-u">{catalogWords.clearFilters}</span>
               </button>
-              <TextLink href="/contact">
+              <TextLink href={CONTACT_PATH}>
                 {catalogWords.askRoute(itemWord.singular)}
               </TextLink>
             </div>

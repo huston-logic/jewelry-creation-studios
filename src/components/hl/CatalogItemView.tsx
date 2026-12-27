@@ -1,3 +1,4 @@
+import { CONTACT_PATH } from "@/blocks/contact-path.generated";
 import { catalogWords } from "@/content/catalog";
 import type { CatalogView } from "@/blocks/types";
 import { Text } from "@/components/ui/Text";
@@ -144,7 +145,7 @@ export function CatalogItemView({
                     {catalogWords.quote.noScript}
                   </p>
                   <div className="mt-2">
-                    <TextLink href="/contact">
+                    <TextLink href={CONTACT_PATH}>
                       {catalogWords.contactRoute}
                     </TextLink>
                   </div>
