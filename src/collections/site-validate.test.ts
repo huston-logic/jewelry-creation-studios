@@ -2,25 +2,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AnyBlockDefinition } from "../blocks/schema.ts";
 import type { Repo } from "../blocks/validate.ts";
-import brand from "../content/brand.json" with { type: "json" };
-import business from "../content/business.json" with { type: "json" };
-import notice from "../content/notice.json" with { type: "json" };
-import catalog from "../content/catalog.json" with { type: "json" };
-import giftCardsFile from "../content/gift-cards.json" with { type: "json" };
-import bookingFile from "../content/booking.json" with { type: "json" };
-import voice from "../content/voice.json" with { type: "json" };
-import bookingForm from "../content/forms/booking.json" with { type: "json" };
-import quote from "../content/forms/quote.json" with { type: "json" };
+import brand from "../../worker/editor/fixtures/template/src/content/brand.json" with { type: "json" };
+import business from "../../worker/editor/fixtures/template/src/content/business.json" with { type: "json" };
+import notice from "../../worker/editor/fixtures/template/src/content/notice.json" with { type: "json" };
+import catalog from "../../worker/editor/fixtures/template/src/content/catalog.json" with { type: "json" };
+import pricing from "../../worker/editor/fixtures/template/src/content/pricing.json" with { type: "json" };
+import giftCards from "../../worker/editor/fixtures/template/src/content/gift-cards.json" with { type: "json" };
+import booking from "../../worker/editor/fixtures/template/src/content/booking.json" with { type: "json" };
+import voice from "../../worker/editor/fixtures/template/src/content/voice.json" with { type: "json" };
+import bookingForm from "../../worker/editor/fixtures/template/src/content/forms/booking.json" with { type: "json" };
+import quote from "../../worker/editor/fixtures/template/src/content/forms/quote.json" with { type: "json" };
 import type { ItemFile } from "./schema.ts";
 import { toLoadedItems, validateSite } from "./site-validate.ts";
 import type { SiteInput } from "./site-validate.ts";
-
-// The site's own settings with sales and booking switched off, whatever the live site has: each test turns on what it judges.
-const giftCards = { ...giftCardsFile, selling: false };
-const booking = { ...bookingFile, taking: false };
-
-// A fixture, not the site's pricing.json: these tests build their own small sites, whatever the real catalog holds.
-const pricing = { currency: "USD", rounding: 1, spread: 0, note: "Fixture note.", groups: [], perPerson: null, exact: {}, amounts: {} };
 
 const repo: Repo = { imageExists: (src) => src.startsWith("/images/"), fileExists: () => true };
 
@@ -217,7 +211,7 @@ describe("booking rules", () => {
   });
 
   it("limits the answers' text to what fits in the payment's notes", () => {
-    const fields = (bookingForm.fields as Record<string, unknown>[]).map((f) => (f["id"] === "occasion" ? { ...f, max: 3000 } : f));
+    const fields = (bookingForm.fields as Record<string, unknown>[]).map((f) => (f["id"] === "notes" ? { ...f, max: 3000 } : f));
     has(run(withPage({ forms: [formFile({ fields })] })), "the booking form takes at most 2000");
   });
 
@@ -226,8 +220,8 @@ describe("booking rules", () => {
   });
 
   it("judges the booking settings: taking cannot be on without the calendar, a paid service (or the cart) needs payments", () => {
-    const { cart, ...withoutCart } = booking;
-    const taking = { ...withoutCart, taking: true };
+    const cart = { withStones: booking.services[0].id, withoutStones: booking.services[0].id };
+    const taking = { ...booking, taking: true };
     has(run(site({ booking: taking }), false), "Booking cannot be turned on yet");
     assert.deepEqual(run(site({ booking: taking })), []);
     has(run(site({ booking: { ...taking, cart } })), "Booking from the cart takes the workshop fees online");

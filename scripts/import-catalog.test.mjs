@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -49,17 +49,10 @@ function setup(csvRows, { header = HEADER, map = mapping, table = pricing } = {}
   const dir = mkdtempSync(join(tmpdir(), "import-catalog-"));
   const root = join(dir, "site");
   mkdirSync(join(root, "src"), { recursive: true });
-  // The site's own imported designs and their photos are left out: these tests start from a site with no designs.
-  const skipDesigns = (source) => !source.includes("/collections/catalog") && !source.includes("/public/images/catalog");
-  cpSync(join(repo, "src/content"), join(root, "src/content"), { recursive: true, filter: skipDesigns });
-  cpSync(join(repo, "public"), join(root, "public"), { recursive: true, filter: skipDesigns });
-  // These tests start from a site where no page shows the catalog yet, whatever this site's own pages hold.
-  const pagesDir = join(root, "src/content/pages");
-  for (const file of readdirSync(pagesDir)) {
-    const page = JSON.parse(readFileSync(join(pagesDir, file), "utf8"));
-    const blocks = page.blocks.filter((block) => block.type !== "catalog");
-    if (blocks.length !== page.blocks.length) writeFileSync(join(pagesDir, file), `${JSON.stringify({ ...page, blocks }, null, 2)}\n`);
-  }
+  // The template's own settings and example items, so an owner's pieces and pages never change the counts here.
+  cpSync(join(repo, "worker/editor/fixtures/template/src/content"), join(root, "src/content"), { recursive: true });
+  // The site's own design photos are left out: these tests start from a site with no designs.
+  cpSync(join(repo, "public"), join(root, "public"), { recursive: true, filter: (source) => !source.includes("/public/images/catalog") });
   writeFileSync(join(root, "src/content/catalog.json"), `${JSON.stringify(settings, null, 2)}\n`);
   writeFileSync(join(root, "src/content/pricing.json"), `${JSON.stringify(table, null, 2)}\n`);
   const photos = join(dir, "photos");

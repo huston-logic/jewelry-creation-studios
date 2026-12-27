@@ -34,6 +34,7 @@ test("fontsModule starts with the generated-file header", () => {
   assert.match(fontsModule({ display: "outfit", body: "inter", accent: "newsreader" }), /^\/\/ Generated from src\/content\/brand\.json by `npm run sync:config`; do not edit by hand\.\n/);
 });
 
+// This site's brand is fixed (fixedBrand), and its fonts.ts still holds exactly what brand.json's choice generates: the two must agree.
 test("fontsModule for the site's choice (brand.json) is the committed src/lib/fonts.ts", () => {
   const committed = readFileSync(new URL("../lib/fonts.ts", import.meta.url), "utf8");
   const { fonts } = JSON.parse(readFileSync(new URL("../content/brand.json", import.meta.url), "utf8")) as { fonts: Parameters<typeof fontsModule>[0] };

@@ -9,10 +9,10 @@ import type { ContentOf } from "@/blocks/schema";
 import { FOCUS } from "../focus";
 import type { featureDefinition } from "./definition";
 
-export function FeatureBlock({ content, variant, anchor, headingId }: BlockProps<ContentOf<typeof featureDefinition.fields>>) {
+export function FeatureBlock({ content, variant, anchor, headingId, labelId }: BlockProps<ContentOf<typeof featureDefinition.fields>>) {
   const right = variant === "photo-right";
   return (
-    <section id={anchor} aria-labelledby={headingId} className={`scroll-mt-24 grid items-center ${right ? "lg:grid-cols-[1fr_58%]" : "lg:grid-cols-[58%_1fr]"}`}>
+    <section id={anchor} aria-labelledby={labelId} className={`scroll-mt-24 grid items-center ${right ? "lg:grid-cols-[1fr_58%]" : "lg:grid-cols-[58%_1fr]"}`}>
       <div className={right ? "lg:order-2" : ""}>
         <div className="hl-feature-frame bg-ink" {...field("/image")}>
           <Image

@@ -4,7 +4,6 @@
 // that drops a repeated idempotency key, an Apps Script that skips a booking reference it already holds, a Pipeline app and
 // a Turnstile. Nothing leaves the process and every value is obviously fake.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { CheckoutAnswer, ConfirmAnswer, TimesAnswer } from "../src/booking/api.ts";
 import type { BookingSettings, Hours, Interval, Service } from "../src/booking/schema.ts";
@@ -16,6 +15,7 @@ import type { CalendarClient, CalendarEvent, EventChanges, NewEvent } from "./bo
 import { resetBusyCache } from "./booking/events.ts";
 import { LockCore, memoryLock, type Claim, type SlotLock } from "./booking/lock.ts";
 import { createWorker } from "./contact.ts";
+import bookingForm from "./fixtures/booking-form.json" with { type: "json" };
 import type { ContactEnv } from "./env.ts";
 import type { Outcome } from "./payments/types.ts";
 import { signStripePayload } from "./payments/webhook.ts";
@@ -36,8 +36,8 @@ const NOTE = "Allergic to cats";
 const DESIGN = "Stackable ring";
 const PEOPLE_LABEL = "How many people are coming?";
 const PEOPLE = "4";
-/** The real booking form plus a choice question (a dropdown), so the walk can show that a choice answer, and only a choice answer, reaches the visitor. */
-const CHOICE_FORM: { fields: Record<string, unknown>[] } = JSON.parse(readFileSync(new URL("../src/content/forms/booking.json", import.meta.url), "utf8"));
+/** The booking form (this site's, frozen in worker/fixtures) plus a choice question (a dropdown), so the walk can show that a choice answer, and only a choice answer, reaches the visitor. */
+const CHOICE_FORM: { fields: Record<string, unknown>[] } = structuredClone(bookingForm);
 CHOICE_FORM.fields.splice(3, 0, { id: "people", type: "dropdown", label: PEOPLE_LABEL, options: ["1", "2", "3", "4", "5", "6"], required: true, error: "Please tell us how many people are coming." });
 // Friday 2026-11-27, noon in Chicago.
 const START = Date.UTC(2026, 10, 27, 18, 0, 0);
@@ -373,7 +373,7 @@ afterEach(() => {
 });
 
 function worker(site: WorkerSiteConfig = BASE, settings: BookingSettings = SETTINGS, extra: Record<string, unknown> = {}) {
-  return createWorker(buildWorkerConfig(site), [], false, { booking: settings, calendar, lock: memoryLock(new LockCore(() => clock)), giftCards: GIFT, now: () => clock, ...extra });
+  return createWorker(buildWorkerConfig(site), [], false, { booking: settings, form: bookingForm, calendar, lock: memoryLock(new LockCore(() => clock)), giftCards: GIFT, now: () => clock, ...extra });
 }
 
 function env(overrides: Partial<ContactEnv> = {}): ContactEnv {
@@ -918,7 +918,7 @@ describe("refused with nothing written", () => {
   });
 
   test("no lock binding fails closed; a lock that cannot be had is unavailable; nothing is written either way", async () => {
-    const none = createWorker(buildWorkerConfig(BASE), [], false, { booking: SETTINGS, calendar, giftCards: GIFT, now: () => clock });
+    const none = createWorker(buildWorkerConfig(BASE), [], false, { booking: SETTINGS, form: bookingForm, calendar, giftCards: GIFT, now: () => clock });
     const failed = await checkout(none, baseBody([FIRST(), SECOND()]));
     assert.equal(failed.status, 502);
     assert.deepEqual(failed.body, { ok: false, error: "failed" });

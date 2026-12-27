@@ -121,6 +121,25 @@ this site's pages, so they do not follow this site's words. When the template's 
 specs (`tests/a11y/`) run the owner rig over this site's own pages and settings, so they find the headline, a button, the second
 section, the other page and the menu room from the page files (`edit-sheet-support.ts`).
 
+## An owner's change never fails a check (the template's build 13, part A)
+
+The template's pull requests #149 to #152 and the split of its page scans are in (docs/PROCESS.md rule 21). What is this site's own:
+
+- **The booking code is frozen, and it already takes a form of a test's own** (`form` and `cartMax` in `BookingOptions`), so the template's same
+  change to it is not taken. The booking, gift certificate and PayPal tests bring this site's booking form as it was in December 2026
+  (`worker/fixtures/booking-form.json`): the template's asks for an email and a phone, this one for either.
+- **`bookingIsOpen`** is in `src/blocks/region-heading.ts`, not in `src/booking/`; `BookingBlock.tsx` keeps its own line with the same rule.
+- **A section's name** also counts the gold last words of the Home hero's headline (`titleAccent`), because the screen reader hears both as one.
+- **The words of the booking terms** on `/book` and `/questions` are compared with `src/content/terms.ts` (which the emails use) in the
+  snapshot, not on the live pages: an owner may change a page. When a developer refreshes the snapshot after an owner changed the terms, that test
+  fails, and `terms.ts` must then follow (or the page be put back).
+- **`src/lib/fixtures/two-pieces.json`** holds two designs with their prices, for the tests of the card and the design page. Every design file is
+  still compared with its card (`src/edit-mode/catalog/shown-price.test.ts`, on the rule's short list: it asks for no price).
+- **The busy owner** touches no design, price or price table here: `editor.editMode.catalog.enabled` is off, so it never tries. It takes away a booking
+  question that no group needs (the group is the email or phone one). "Mark unavailable" is not on the list of what an owner can do.
+- **The timer:** `scheduled` in `worker/index.ts` goes through the template's `scheduledTick`; with the editor off there is only the 15-minute timer,
+  and it runs the payment and booking jobs as before.
+
 ## CI
 
 The a11y job runs in three shards (`a11y shard N of 3`) with an `a11y` aggregate job that is the required check. The

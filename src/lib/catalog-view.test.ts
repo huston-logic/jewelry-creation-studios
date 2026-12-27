@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { exampleCatalog } from "../catalog/example.ts";
-import { readFileSync } from "node:fs";
+import twoPieces from "./fixtures/two-pieces.json" with { type: "json" };
 import { formatWholeRange, materialsRange } from "../catalog/final-price.ts";
 import type { PricingTable } from "../catalog/schema.ts";
 import { catalogWords } from "../content/catalog.ts";
@@ -34,9 +34,9 @@ describe("the catalog's card and item lines", () => {
 });
 
 describe("the materials range of a piece", () => {
-  const read = (path: string): Record<string, unknown> => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Record<string, unknown>;
-  const real = read("../content/pricing.json") as unknown as PricingTable;
-  const piece = (slug: string) => itemView({ kind: "catalog", slug, status: "live", data: read(`../content/collections/catalog/${slug}.json`) });
+  // Two of the site's designs with their prices as they were in December 2026: the owner may change or take down the real ones.
+  const real = twoPieces.pricing as unknown as PricingTable;
+  const piece = (slug: keyof typeof twoPieces.pieces) => itemView({ kind: "catalog", slug, status: "live", data: twoPieces.pieces[slug] });
   it("is the cheapest to the dearest combination of a piece's own amounts", () => {
     assert.deepEqual(materialsRangeOf(piece("51591"), real), materialsRange(real.amounts?.["51591"] ?? {}));
   });

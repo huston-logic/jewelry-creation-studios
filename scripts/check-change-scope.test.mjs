@@ -529,13 +529,7 @@ function makeRepo(setup) {
   write("src/content/pages/home.json", pageText("/"));
   write("src/content/pages/contact.json", pageText("/contact"));
   write("src/content/pages/about.json", pageText("/about", { menu: { label: "About", order: 20, places: ["header"] } }));
-  for (const name of ["business", "brand", "notice", "catalog", "gift-cards", "booking", "voice"]) write(`src/content/${name}.json`, readFileSync(new URL(`../src/content/${name}.json`, import.meta.url)));
-  // brand.json names its logo image, so the temporary repo needs that file too.
-  const brandLogo = JSON.parse(readFileSync(new URL("../src/content/brand.json", import.meta.url), "utf8")).logo;
-  if (brandLogo) write(`public${brandLogo.src}`, readFileSync(new URL(`../public${brandLogo.src}`, import.meta.url)));
-  // A pricing table with no designs in it: this temporary repo holds no catalog items, whatever the site's own file lists.
-  const realPricing = JSON.parse(readFileSync(new URL("../src/content/pricing.json", import.meta.url), "utf8"));
-  write("src/content/pricing.json", `${JSON.stringify({ ...realPricing, exact: {}, amounts: {} }, null, 2)}\n`);
+  for (const name of ["business", "brand", "notice", "catalog", "pricing", "gift-cards", "booking", "voice"]) write(`src/content/${name}.json`, readFileSync(new URL(`../worker/editor/fixtures/template/src/content/${name}.json`, import.meta.url)));
   git(["add", "-A"]);
   commit("base");
   git(["checkout", "-q", "-b", "change/test"]);
@@ -1106,7 +1100,7 @@ test("real git: deleting a PDF passes", () => {
 
 // ---- collections, settings and the generated brand files (rulings 28 to 30) --------------------------------------------
 
-const brandJson = JSON.parse(readFileSync(new URL("../src/content/brand.json", import.meta.url), "utf8"));
+const brandJson = JSON.parse(readFileSync(new URL("../worker/editor/fixtures/template/src/content/brand.json", import.meta.url), "utf8"));
 const generated = brandFiles(brandJson);
 const withSite = (files, extra = {}) => evaluateChange({ files, site: { items: [], brand: brandJson, settingsErrors: {} }, pages: [], ...extra }, rules, () => [], () => []);
 const item = (path, status = "M") => file(path, status, { content: undefined });
@@ -1471,7 +1465,7 @@ test("booking.json is a settings file: tier 1 to edit, tier 3 to delete", () => 
 });
 
 test("real git: a valid edit of booking.json (a closed range, a notice) passes in strict mode", () => {
-  const booking = JSON.parse(readFileSync(new URL("../src/content/booking.json", import.meta.url), "utf8"));
+  const booking = JSON.parse(readFileSync(new URL("../worker/editor/fixtures/template/src/content/booking.json", import.meta.url), "utf8"));
   booking.hours.noticeHours = 72;
   booking.hours.closed = [{ from: "2026-12-24", to: "2027-01-02" }];
   const { code, report } = inRepo(({ write }) => write("src/content/booking.json", `${JSON.stringify(booking, null, 2)}\n`));
@@ -1482,7 +1476,7 @@ test("real git: a valid edit of booking.json (a closed range, a notice) passes i
 // The scope check judges against this site's own settings: with no calendar, turning taking on fails with the plain reason;
 // with the calendar connected (this site, from launch) the same change passes. The rule itself is in site-validate.test.ts.
 test("real git: turning taking on fails without a connected calendar, with the plain reason, and passes with one", () => {
-  const booking = JSON.parse(readFileSync(new URL("../src/content/booking.json", import.meta.url), "utf8"));
+  const booking = JSON.parse(readFileSync(new URL("../worker/editor/fixtures/template/src/content/booking.json", import.meta.url), "utf8"));
   booking.taking = true;
   booking.hours.noticeHours = 96;
   const { code, report } = inRepo(({ write }) => write("src/content/booking.json", `${JSON.stringify(booking, null, 2)}\n`));

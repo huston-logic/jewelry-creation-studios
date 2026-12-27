@@ -10,6 +10,7 @@ import { zonedToUtc } from "../src/booking/zone.ts";
 import type { CartRing } from "../src/cart/cart.ts";
 import { buildCatalogData } from "../src/catalog/data.ts";
 import type { CatalogData, PricingTable } from "../src/catalog/schema.ts";
+import bookingForm from "./fixtures/booking-form.json" with { type: "json" };
 import { bookingTerms, refundLine } from "../src/content/terms.ts";
 import type { GiftCardSettings } from "../src/gift-cards/schema.ts";
 import type { CalendarClient, CalendarEvent, EventChanges, NewEvent } from "./booking/calendar.ts";
@@ -209,7 +210,7 @@ const env = (overrides: Partial<ContactEnv> = {}): ContactEnv => ({
 });
 
 function worker(settings: BookingSettings = BOOKING) {
-  return createWorker(buildWorkerConfig(SITE), [], false, { booking: settings, calendar, lock: memoryLock(new LockCore(() => clock)), giftCards: CARDS, makeCertificate: async () => new TextEncoder().encode("%PDF-1.7 fake"), now: () => clock });
+  return createWorker(buildWorkerConfig(SITE), [], false, { booking: settings, form: bookingForm, cartMax: 6, calendar, lock: memoryLock(new LockCore(() => clock)), giftCards: CARDS, makeCertificate: async () => new TextEncoder().encode("%PDF-1.7 fake"), now: () => clock });
 }
 type W = ReturnType<typeof worker>;
 

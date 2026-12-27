@@ -13,11 +13,11 @@ import { MarkedPhoto } from "../MarkedPhoto";
 import { FOCUS } from "../focus";
 import type { closingPhotoDefinition } from "./definition";
 
-export function ClosingPhotoBlock({ content, variant, anchor, headingId, business }: BlockProps<ContentOf<typeof closingPhotoDefinition.fields>>) {
+export function ClosingPhotoBlock({ content, variant, anchor, headingId, labelId, business }: BlockProps<ContentOf<typeof closingPhotoDefinition.fields>>) {
   const image = variant === "photo" ? content.image : undefined;
   const phone = content.callLead ? contactLines(business ?? getBusiness()).phone : null;
   return (
-    <section id={anchor} aria-labelledby={headingId} className="relative scroll-mt-24 overflow-clip bg-dark text-paper">
+    <section id={anchor} aria-labelledby={labelId} className="relative scroll-mt-24 overflow-clip bg-dark text-paper">
       {image ? (
         <>
           {/* A backdrop under a 70% veil: decorative, so its alt text is empty whatever the page file says. */}

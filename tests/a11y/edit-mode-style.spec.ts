@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type FileChooser, type Locator, type Page } from "@playwright/test";
 import { siteConfig } from "../../site.config";
 import { LOGO_WORDS } from "../../src/edit-mode/logo-rules";
-import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile, openMore, fromChanges, changeWordsHere, drawPhotoPage, makeRig, pageFiles, photoPage, routeOwner, startWords, webkitHeaders } from "./edit-sheet-support";
+import { assets, axeClean, brandColors, brandFixedRefusal, chooseFile, headline, isTouch, makePng, openScreen, ownerSession, press, sheet, SVG, tile, openMore, fromChanges, changeWordsHere, drawPhotoPage, makeRig, pageFiles, photoPage, routeOwner, startWords, webkitHeaders, SITE_NAME } from "./edit-sheet-support";
 
 /** Whether Home's search title is longer than the 60 characters a search result shows (the editor then warns before anything is typed). */
 const HOME_TITLE_LONG = String((JSON.parse(readFileSync("src/content/pages/home.json", "utf8")) as { title?: string }).title ?? "").length > 60;
@@ -92,7 +92,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await page.keyboard.press("Escape");
     await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(header.locator("img")).toHaveCount(0);
-    await expect(header).toHaveAttribute("aria-label", /\[\[Business name\]\], home/);
+    await expect(header).toHaveAttribute("aria-label", new RegExp(`${SITE_NAME}, home`));
     await expect(header).toHaveAttribute("data-hl-f", "/name");
     await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(header.locator("img")).toHaveCount(1);
@@ -105,7 +105,7 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     await press(logo2.getByRole("button", { name: "Use my business name instead" }), touch);
     await expect(sheet(page, "Style")).toBeVisible();
     await expect(header.locator("img")).toHaveCount(0);
-    await expect(header).toHaveAttribute("aria-label", /\[\[Business name\]\], home/);
+    await expect(header).toHaveAttribute("aria-label", new RegExp(`${SITE_NAME}, home`));
     await expect(header).toHaveAttribute("data-hl-f", "/name");
   });
 
@@ -178,21 +178,21 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
     const touch = isTouch(testInfo);
     const { bar, style } = await toStyle(page, touch);
     if (await brandFixedRefusal(style)) return;
-    await expect(style.getByRole("status").filter({ hasText: WARNING })).toHaveCount(0);
+    await expect(style.getByRole("status").filter({ hasText: WARNING })).toHaveCount(brandColors("owner").otherApproved ? 0 : 1);
     await expect(style.getByText("Approved colors")).toHaveCount(2);
     await expect(style.getByText("From your brand's style guide")).toHaveCount(2);
     await expect(style.getByText("Other colors")).toHaveCount(2);
     await expect(style.getByLabel("Any brand color")).toBeVisible();
     await expect(style.getByLabel("Any accent color")).toBeVisible();
-    await expect(style.getByRole("button", { name: brandColors().currentName })).toHaveAttribute("aria-pressed", "true");
+    await expect(style.getByRole("button", { name: brandColors("owner").currentName })).toHaveAttribute("aria-pressed", "true");
     await expect(style.getByRole("button", { name: "Brand color: pale yellow (#f5e663), hard to read" })).toBeVisible();
     await snap(page, "style-colors.png");
     await expectTargets(style);
     await axeClean(page);
     const var0 = await green(page);
-    await press(style.getByRole("button", { name: brandColors().otherName }), touch);
+    await press(style.getByRole("button", { name: brandColors("owner").otherName }), touch);
     await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
-    await expect.poll(() => green(page)).toBe(brandColors().other);
+    await expect.poll(() => green(page)).toBe(brandColors("owner").other);
     await expect(style.getByRole("status").filter({ hasText: WARNING })).toHaveCount(0);
     // An other color works but warns, in words and not by color alone.
     await press(style.getByRole("button", { name: "Brand color: violet (#6d28d9)" }), touch);
@@ -245,13 +245,13 @@ test.describe("Edit mode build 7: Style for the owner, at 390 wide", () => {
       await target.focus();
       await page.keyboard.press("Enter");
     };
-    await key(style.getByRole("button", { name: brandColors().otherName }));
-    await expect.poll(() => green(page)).toBe(brandColors().other);
+    await key(style.getByRole("button", { name: brandColors("owner").otherName }));
+    await expect.poll(() => green(page)).toBe(brandColors("owner").other);
     await key(style.getByRole("button", { name: "Brand color: pale yellow (#f5e663), hard to read" }));
     const near = style.getByRole("button", { name: /^Use .* instead$/ });
     await expect(near).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect.poll(() => green(page)).not.toBe(brandColors().other);
+    await expect.poll(() => green(page)).not.toBe(brandColors("owner").other);
     await key(style.getByRole("button", { name: /^Headings:/ }));
     const fonts = sheet(page, "Headings font");
     await expect(fonts).toBeVisible();

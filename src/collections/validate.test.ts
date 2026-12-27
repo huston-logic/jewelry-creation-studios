@@ -38,6 +38,13 @@ describe("validateItems", () => {
     assert.deepEqual(validateItems(files, ctx), []);
   });
 
+  it("a link to a section that is gone waits while the item is not live", () => {
+    const site: Context = { ...ctx, pages: new Map([["/", { status: "live", anchors: new Set<string>() }]]) };
+    const linked = (status: string) => post("hello", { status, body: [{ type: "paragraph", text: ["See ", { text: "our proof", href: "/#proof" }] }] });
+    for (const status of ["draft", "archived"]) assert.deepEqual(validateItems([linked(status)], site), [], status);
+    has(validateItems([linked("live")], site), "points to #proof on /, but that page has no section with that anchor");
+  });
+
   it("names the file, and reports a file that could not be read", () => {
     const problems = validateItems([{ kind: "posts", slug: "broken", data: null, error: "is not valid JSON" }], ctx);
     assert.deepEqual(problems, ["src/content/collections/posts/broken.json: is not valid JSON"]);
@@ -136,9 +143,7 @@ describe("definitions", () => {
     for (const def of collections) {
       // The catalog ships no pieces (its examples are for the showcase only), so its folder has no example file.
       if (def.kind === "catalog") continue;
-      const path = itemFilePath(def.kind, "example");
-      // A client site removes the template's sample items; only a site that still ships one is held to the example.
-      if (!existsSync(path)) continue;
+      const path = `worker/editor/fixtures/template/${itemFilePath(def.kind, "example")}`;
       const data: unknown = JSON.parse(readFileSync(path, "utf8"));
       const first = def.example[0] as LoadedItem;
       // The shipped post leads with text, not a lead photo: CI audits it, and a photo-led first screen fails Lighthouse on

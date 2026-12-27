@@ -10,9 +10,9 @@ import { MarkedPhoto } from "../MarkedPhoto";
 import { FOCUS } from "../focus";
 import type { photoBandDefinition } from "./definition";
 
-export function PhotoBandBlock({ content, anchor, headingId }: BlockProps<ContentOf<typeof photoBandDefinition.fields>>) {
+export function PhotoBandBlock({ content, anchor, headingId, labelId }: BlockProps<ContentOf<typeof photoBandDefinition.fields>>) {
   return (
-    <section id={anchor} aria-labelledby={headingId} className="hl-photo-band relative flex scroll-mt-24 overflow-clip bg-dark text-on-dark">
+    <section id={anchor} aria-labelledby={labelId} className="hl-photo-band relative flex scroll-mt-24 overflow-clip bg-dark text-on-dark">
       <MarkedPhoto mark={field("/image")}>
         <Image src={content.image.src} alt={content.image.alt} fill sizes="100vw" className={`object-cover ${FOCUS[content.image.focus ?? "center"]}`} />
         <div aria-hidden="true" className="hl-band-veil absolute inset-0" />

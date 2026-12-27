@@ -8,9 +8,9 @@ import type { stepColumnsDefinition } from "./definition";
 
 const COLUMNS: Record<number, string> = { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 lg:grid-cols-4" };
 
-export function StepColumnsBlock({ content, anchor, headingId }: BlockProps<ContentOf<typeof stepColumnsDefinition.fields>>) {
+export function StepColumnsBlock({ content, anchor, headingId, labelId }: BlockProps<ContentOf<typeof stepColumnsDefinition.fields>>) {
   return (
-    <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24 bg-silver-2">
+    <section id={anchor} aria-labelledby={labelId} className="scroll-mt-24 bg-silver-2">
       <Container className="py-20 md:py-32">
         <div className="mb-7.5 flex flex-wrap items-end justify-between gap-4.5 md:mb-14">
           <div>
