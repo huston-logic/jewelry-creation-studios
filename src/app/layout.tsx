@@ -3,6 +3,9 @@ import { siteConfig } from "@/content/site";
 import { fontVariables } from "@/lib/fonts";
 import { dmMono } from "@/lib/site-fonts";
 import { OG_IMAGE_PATH, ogImages, siteName } from "@/lib/metadata";
+import { EDIT_MARKERS } from "@/edit-mode/marker-flag";
+import { TRY_IT } from "@/edit-mode/try-it-build";
+import { EDIT_LOADER, TRY_IT_LOADER } from "@/edit-mode/loader";
 import { getBrand } from "@/lib/settings";
 import { CAPTURE_SCRIPT } from "@/tracking/capture-script";
 import { TagsSlot } from "@/tracking/tags-slot";
@@ -35,10 +38,19 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${fontVariables} ${dmMono.variable}`}>
-      <head>
-        <script>{"document.documentElement.classList.add('js')"}</script>
-        <script>{CAPTURE_SCRIPT}</script>
-      </head>
+      {/* Two literal heads, not a `null` child: a build without Edit mode must serialize exactly as before. */}
+      {EDIT_MARKERS ? (
+        <head>
+          <script>{"document.documentElement.classList.add('js')"}</script>
+          <script>{CAPTURE_SCRIPT}</script>
+          <script>{TRY_IT ? TRY_IT_LOADER : EDIT_LOADER}</script>
+        </head>
+      ) : (
+        <head>
+          <script>{"document.documentElement.classList.add('js')"}</script>
+          <script>{CAPTURE_SCRIPT}</script>
+        </head>
+      )}
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"

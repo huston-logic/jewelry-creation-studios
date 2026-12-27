@@ -3,6 +3,8 @@ import { buildAutoReply, type AutoReply, type AutoReplyConfig } from "../src/con
 import { DEFAULT_FORM_SETTINGS, type FormSettings } from "../src/forms/schema.ts";
 import type { BookingConfig } from "../src/booking/schema.ts";
 import type { PaymentsConfig } from "../src/payments/config.ts";
+import { DEFAULT_ASK_SETTINGS, DEFAULT_BIG_ASKS, type AskSettings, type BigAsksSettings } from "./editor/edit-mode/ask/contract.ts";
+import { DEFAULT_TRY_IT, type TryItAiSettings, type TryItSettings } from "./editor/edit-mode/try-it/contract.ts";
 import type { UploadsConfig } from "./uploads/types.ts";
 
 /** Which code appends the contact form's row to the Google Sheet. */
@@ -31,6 +33,8 @@ export interface WorkerSiteConfig extends AutoReplyConfig {
   giftCardRedemption?: boolean;
   /** Optional so an older fixture still compiles; missing means the brand comes from brand.json and the editor may change it. */
   fixedBrand?: boolean;
+  /** Optional so an older fixture still compiles; missing means the menu is page data and the editor may change it. */
+  fixedMenu?: boolean;
   contact: {
     siteEmail: string | null;
     /** Optional: the verified address mail is sent From. Missing or null means `siteEmail`. */
@@ -69,6 +73,13 @@ export interface EditorSiteConfig {
   ignoredChecks: string[];
   /** Optional so an older fixture still compiles; missing means the spec defaults with `enabled` false. */
   uploads?: UploadsConfig;
+  /** Optional so an older fixture still compiles; missing means Edit mode is off. */
+  editMode?: {
+    enabled: boolean;
+    ai?: Partial<Omit<AskSettings, "bigAsks">> & { bigAsks?: Partial<BigAsksSettings> };
+    /** Try-it mode: optional, partial-friendly; needs neither the editor nor Edit mode. */
+    tryIt?: Partial<Omit<TryItSettings, "ai">> & { ai?: Partial<TryItAiSettings> };
+  };
 }
 
 /** Everything the owner's chat tools need, resolved once. */
@@ -99,6 +110,12 @@ export interface EditorConfig {
   uploads: UploadsConfig;
   /** The `fixedBrand` setting: true means the editor refuses every brand change (colors, fonts, logo) and never writes brand.json, palette.css or fonts.ts. */
   fixedBrand: boolean;
+  /** The `fixedMenu` setting: true means the editor refuses every menu change (a page's /menu/..., a new page's menu entry). */
+  fixedMenu: boolean;
+  /** Edit mode (`editor.editMode.enabled`): the /owner/edit routes answer only while this and `enabled` are true. */
+  editMode: boolean;
+  /** The ask box (`editor.editMode.ai`), resolved: `enabled` is true only while the editor and Edit mode are on too. The Worker also needs ANTHROPIC_API_KEY. */
+  ask: AskSettings;
 }
 
 /** The spec's defaults (docs/superpowers/specs/2026-11-25-uploads-and-photos-design.md, "Settings"). */
@@ -112,6 +129,15 @@ export const DEFAULT_UPLOADS: UploadsConfig = {
   expireDays: 30,
   types: ["jpeg", "png", "webp", "heic", "pdf"],
 };
+/** Try-it mode (`editor.editMode.tryIt`), resolved: independent of the editor and Edit mode. */
+export interface TryItConfig {
+  /** On for the production build. The Worker itself only needs `ai`. */
+  production: boolean;
+  previews: boolean;
+  /** `enabled` is true only while try-it itself is on: the demo ask runs on the live site only. The Worker also needs TRY_IT_ANTHROPIC_API_KEY and the TRY_IT_METER binding. */
+  ai: TryItAiSettings;
+}
+
 export interface WorkerConfig {
   businessName: string;
   /** From, notify To and Reply-To. null until the owner sets it: the Worker then refuses to send (worker/contact.ts). */
@@ -144,6 +170,18 @@ export interface WorkerConfig {
   /** `business.timeZone`: every booking rule is local to it. */
   timeZone: string;
   editor: EditorConfig;
+  /** Optional so an older fixture still compiles; missing means try-it mode is off. */
+  tryIt?: TryItConfig;
+}
+
+export function buildTryItConfig(config: WorkerSiteConfig): TryItConfig {
+  const given = config.editor?.editMode?.tryIt;
+  const production = given?.enabled === true;
+  return {
+    production,
+    previews: given?.previews === true,
+    ai: { ...DEFAULT_TRY_IT.ai, ...(given?.ai ?? {}), enabled: production && given?.ai?.enabled === true },
+  };
 }
 
 function hostOf(url: string): string {
@@ -157,6 +195,7 @@ function hostOf(url: string): string {
 export function buildEditorConfig(config: WorkerSiteConfig): EditorConfig {
   const editor = config.editor;
   const siteUrl = config.domain.url.replace(/\/+$/, "");
+  const editMode = editor?.enabled === true && editor.editMode?.enabled === true;
   return {
     enabled: editor?.enabled ?? false,
     ownerEmails: (editor?.ownerEmails ?? []).map((email) => email.trim().toLowerCase()),
@@ -179,6 +218,9 @@ export function buildEditorConfig(config: WorkerSiteConfig): EditorConfig {
     productionBranch: config.domain.productionBranch ?? "main",
     uploads: { ...DEFAULT_UPLOADS, ...(editor?.uploads ?? {}), types: [...(editor?.uploads?.types ?? DEFAULT_UPLOADS.types)] },
     fixedBrand: config.fixedBrand === true,
+    fixedMenu: config.fixedMenu === true,
+    editMode,
+    ask: { ...DEFAULT_ASK_SETTINGS, ...(editor?.editMode?.ai ?? {}), bigAsks: { ...DEFAULT_BIG_ASKS, ...(editor?.editMode?.ai?.bigAsks ?? {}) }, enabled: editMode && editor?.editMode?.ai?.enabled === true },
   };
 }
 
@@ -220,6 +262,7 @@ export function buildWorkerConfig(config: WorkerSiteConfig): WorkerConfig {
     giftCardRedemption: config.giftCardRedemption === true && Boolean(config.payments) && Boolean(config.booking),
     timeZone: config.business.timeZone ?? "UTC",
     editor: buildEditorConfig(config),
+    tryIt: buildTryItConfig(config),
   };
 }
 

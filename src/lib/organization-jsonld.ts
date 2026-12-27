@@ -15,6 +15,8 @@ export type OrganizationJsonLdInput = {
   telephone?: string | null;
   /** The postal address lines, street first and "City, ST 12345" last, as the site shows them. */
   addressLines?: readonly string[] | null;
+  /** Social and listing links, in the order to publish them. Only https:// links without a [[placeholder]] are kept. */
+  sameAs?: string[] | null;
 };
 
 export type PostalAddressJsonLd = {
@@ -37,6 +39,7 @@ export type OrganizationJsonLd = {
   telephone?: string;
   address?: PostalAddressJsonLd;
   founder?: { "@type": "Person"; name: string; jobTitle?: string };
+  sameAs?: string[];
 };
 
 /** A value is usable when it is a non-empty string with no [[placeholder]] in it. */
@@ -60,6 +63,17 @@ function postalAddress(lines: readonly string[] | null | undefined): PostalAddre
     addressRegion: (match[2] ?? "").toUpperCase(),
     postalCode: match[3] ?? "",
   };
+}
+
+function httpsLinks(links: unknown): string[] {
+  if (!Array.isArray(links)) return [];
+  const out: string[] = [];
+  for (const link of links) {
+    if (typeof link !== "string" || !usable(link)) continue;
+    const text = link.trim();
+    if (/^https:\/\/[^/\s]+/.test(text) && !out.includes(text)) out.push(text);
+  }
+  return out;
 }
 
 /**
@@ -93,5 +107,7 @@ export function buildOrganizationJsonLd(input: OrganizationJsonLdInput): Organiz
     data.founder = { "@type": "Person", name: founderName.trim() };
     if (usable(founderJobTitle)) data.founder.jobTitle = founderJobTitle.trim();
   }
+  const sameAs = httpsLinks(input.sameAs);
+  if (sameAs.length > 0) data.sameAs = sameAs;
   return data;
 }

@@ -9,17 +9,19 @@ if (!existsSync("out/index.html")) {
 
 const baseURL = "http://localhost:4822";
 
+/** The specs that scan a block in its states; each runs again under the dark fixture palette (the `desktop-dark` project below). */
+const DARK_SPECS = ["booking", "catalog", "gift-card"].map((name) => new RegExp(`${name}\\.spec\\.ts$`));
+
 export default defineConfig({
   testDir: "tests/a11y",
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // Two workers in CI (the runner has four cores): on one, the launch PR's 448 tests passed the 10 minute cap below
-  // (384 passed, 56 did not run). Every test is independent (its own page, storage and mocked routes) and the whole
-  // suite already runs on several workers locally.
-  workers: process.env.CI ? 2 : undefined,
-  // A cap for a run that hangs, not a speed target: each test still has its own 30 second limit. 10 minutes leaves room
-  // for growth inside the a11y job's 15 minute limit in ci.yml.
-  globalTimeout: 10 * 60 * 1000,
+  // Three workers in CI: the suite outgrew two. Every test is independent (its own page, storage and mocked routes), and this
+  // site's CI also runs it in three shards (ci.yml), so each shard has three workers on the runner's four cores.
+  workers: process.env.CI ? 3 : undefined,
+  // A cap for a run that hangs, not a speed target: each test still has its own 30 second limit. The cap is per run, so per
+  // shard: 13 minutes leaves two inside the a11y shard job's 15 minute limit in ci.yml for install, build and Chromium.
+  globalTimeout: 13 * 60 * 1000,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL,
@@ -29,6 +31,9 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { browserName: "chromium", viewport: { width: 1280, height: 720 } } },
     { name: "mobile", use: { browserName: "chromium", viewport: { width: 375, height: 812 }, hasTouch: true } },
+    // The state specs again under the dark fixture palette (tests/a11y/palette-test.ts): the same flows, so every state a
+    // block can be in is scanned on a dark brand too. Only these specs run in it, at desktop width (a second project at phone width would cost the CI run more than its 10 minute cap leaves).
+    { name: "desktop-dark", testMatch: DARK_SPECS, use: { browserName: "chromium", viewport: { width: 1280, height: 720 } } },
   ],
   webServer: {
     command: "npm run preview",

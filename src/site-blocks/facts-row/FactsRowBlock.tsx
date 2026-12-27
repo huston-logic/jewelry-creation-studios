@@ -1,6 +1,7 @@
 import { Container } from "@/components/hl/Container";
 import { Text } from "@/components/ui/Text";
 import rating from "@/content/google-rating.json";
+import { field } from "@/edit-mode/markers";
 import { siteBlockWords } from "@/content/site-blocks";
 import { ratingView } from "@/lib/google-rating";
 import type { BlockProps } from "@/blocks/types";
@@ -30,10 +31,10 @@ export function FactsRowBlock({ content, anchor, headingId }: BlockProps<Content
           ) : null}
           {content.facts.map((fact, index) => (
             <li key={index} className={itemClass}>
-              <p className={valueClass}>
+              <p className={valueClass} {...field(`/facts/${index}/value`)}>
                 <Text>{fact.value}</Text>
               </p>
-              <p className={labelClass}>
+              <p className={labelClass} {...field(`/facts/${index}/label`)}>
                 <Text>{fact.label}</Text>
               </p>
             </li>

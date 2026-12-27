@@ -2,6 +2,7 @@
 // resources, no style attributes. The home page carries one same-origin script tag (the upload form's progress). Every interpolated value goes through escapeHtml.
 
 import { escapeHtml } from "../html.ts";
+import type { AskUsage } from "./edit-mode/ask/contract.ts";
 import type { ChangeView, ProposalView, UploadView } from "./views.ts";
 import { AGENCY_NAME } from "./words.ts";
 
@@ -50,6 +51,10 @@ export interface HomeData extends PageBase {
   changes: ChangeView[] | null;
   /** Omitted: the page has no uploads section. */
   uploads?: UploadsSection;
+  /** True while Edit mode is on: the page offers the "Edit this site" link. */
+  editMode?: boolean;
+  /** The ask box's month so far, only while the box is on: counts and an estimate, never words. */
+  ask?: { usage: AskUsage; monthlyCredits: number };
 }
 
 export interface RemoveData extends PageBase {
@@ -71,6 +76,8 @@ export interface ConsentData extends PageBase {
 export interface MessageData extends PageBase {
   title: string;
   body: string;
+  /** A same-site link shown under the message as a button. */
+  link?: { href: string; label: string };
 }
 
 const e = escapeHtml;
@@ -118,6 +125,9 @@ code{overflow-wrap:anywhere;background:${c("silver", "#f5f5f4")};border:1px soli
 .actions form{margin:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.75rem 1.25rem;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid ${ink2};background:${white};color:${ink}}
 .nav-link{display:inline-flex;align-items:center;min-height:44px}
+.tip{margin:1rem 0 0}
+.tip summary{display:flex;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
+.tip p{margin:.25rem 0}
 .tag{display:inline-block;border:1px solid ${ink2};border-radius:999px;padding:.125rem .625rem;font-size:.875rem;font-weight:600;background:#ffffff;color:${ink}}
 .btn.primary{background:${c("green", "#1e4fa3")};border-color:${c("green", "#1e4fa3")};color:${white}}
 .btn.primary:hover{background:${c("greenDeep", "#173b7a")}}
@@ -329,6 +339,29 @@ ${list}
 <ul class="uploads" id="upload-grid" role="list"${empty ? " hidden" : ""}>${items ? items.map((u) => uploadCard(u, nowMs)).join("\n") : ""}</ul>`;
 }
 
+/** Dollars to two decimals; a cost above zero but under a cent reads "under $0.01". */
+function dollars(micros: number): string {
+  if (micros > 0 && micros < 10_000) return "under $0.01";
+  return "$" + (micros / 1_000_000).toFixed(2);
+}
+
+function askSection({ usage, monthlyCredits }: NonNullable<HomeData["ask"]>): string {
+  const n = (value: number): string => value.toLocaleString("en-US");
+  return `<h2>Ask box this month</h2>
+<p>${e(`${n(usage.asks)} of ${n(monthlyCredits)} asks used.`)}</p>
+<p>${e(`Asks this month: ${n(usage.ended.done)} done, ${n(usage.ended.question)} needed a question, ${n(usage.ended.partial)} could not do part, ${n(usage.ended.sent)} sent to Huston Logic.`)}</p>
+<p>${e(`Words read by the AI: ${n(usage.tokensIn)} tokens in, ${n(usage.tokensOut)} tokens out. Estimated cost: ${dollars(usage.costMicros)}.`)}</p>
+`;
+}
+
+/** A short tip, closed until asked for: the owner page is the one address worth keeping one tap away on a phone. */
+const HOME_SCREEN_TIP = `<details class="tip">
+<summary>Add this to your home screen</summary>
+<p>iPhone: tap Share, then Add to Home Screen.</p>
+<p>Android: open the browser menu, then Add to Home screen or Install.</p>
+</details>
+`;
+
 export function renderOwnerHome(data: HomeData): string {
   const waiting =
     data.proposals === null
@@ -342,8 +375,14 @@ export function renderOwnerHome(data: HomeData): string {
       : data.changes.length === 0
         ? `<p>No changes yet.</p>`
         : `<ol class="list" role="list">${data.changes.map(changeItem).join("\n")}</ol>`;
+  const edit = data.editMode
+    ? `<p><a class="btn primary" href="/owner/edit">Edit this site</a></p>
+<p>Change words and photos right on your pages, then publish with one button.</p>
+`
+    : "";
+  const ask = data.ask ? askSection(data.ask) : "";
   const body = `<h1>Your site</h1>
-<h2>Waiting for your yes</h2>
+${edit}${HOME_SCREEN_TIP}${ask}<h2>Waiting for your yes</h2>
 ${waiting}
 ${data.uploads ? uploadsSection(data.uploads) : ""}
 <h2>Recent changes</h2>
@@ -417,6 +456,6 @@ ${warn}
 export function renderMessage(data: MessageData): string {
   const body = `<h1>${e(data.title)}</h1>
 <p>${e(data.body).replace(/\n/g, "<br>")}</p>
-<p><a class="nav-link" href="/owner">Back to the owner page</a></p>`;
+${data.link ? `<p><a class="btn primary" href="${e(data.link.href)}">${e(data.link.label)}</a></p>\n` : ""}<p><a class="nav-link" href="/owner">Back to the owner page</a></p>`;
   return wrap(data, data.title, body);
 }

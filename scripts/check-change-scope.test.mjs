@@ -503,8 +503,8 @@ test("crafted file names and lines cannot forge output lines or break a code fen
 /** A small page that passes the content check: a hero first, a closing call to action last. */
 const pageData = (path, extra = {}) => ({
   path,
-  title: "A page title",
-  description: "A short description of the page for search results.",
+  title: `A page title for ${path}`,
+  description: `A short description of ${path} for search results.`,
   status: "live",
   blocks: [
     { type: "hero", content: { title: "A headline for the page", intro: "One sentence that says what the page is about." } },
@@ -528,7 +528,7 @@ function makeRepo(setup) {
   write("src/content/pages/home.json", pageText("/"));
   write("src/content/pages/contact.json", pageText("/contact"));
   write("src/content/pages/about.json", pageText("/about", { menu: { label: "About", order: 20, places: ["header"] } }));
-  for (const name of ["business", "brand", "notice", "catalog", "gift-cards", "booking"]) write(`src/content/${name}.json`, readFileSync(new URL(`../src/content/${name}.json`, import.meta.url)));
+  for (const name of ["business", "brand", "notice", "catalog", "gift-cards", "booking", "voice"]) write(`src/content/${name}.json`, readFileSync(new URL(`../src/content/${name}.json`, import.meta.url)));
   // brand.json names its logo image, so the temporary repo needs that file too.
   const brandLogo = JSON.parse(readFileSync(new URL("../src/content/brand.json", import.meta.url), "utf8")).logo;
   if (brandLogo) write(`public${brandLogo.src}`, readFileSync(new URL(`../public${brandLogo.src}`, import.meta.url)));
@@ -772,7 +772,7 @@ test("gatherChange reads every page file and the image list at the head commit w
     "ls-tree -r --name-only -z HEAD -- public/images/": "public/images/a.jpg\0public/images/team/b.png\0",
     "ls-tree -r --name-only -z HEAD -- public/files/": "public/files/menu.pdf\0",
     "ls-tree -r --name-only -z HEAD -- src/content/collections/": "",
-    "ls-tree --name-only -z HEAD -- src/content/business.json src/content/brand.json src/content/notice.json src/content/catalog.json src/content/pricing.json src/content/gift-cards.json src/content/booking.json": "",
+    "ls-tree --name-only -z HEAD -- src/content/business.json src/content/brand.json src/content/notice.json src/content/catalog.json src/content/pricing.json src/content/gift-cards.json src/content/booking.json src/content/voice.json": "",
     "ls-tree --name-only -z HEAD -- src/content/forms/": "src/content/forms/contact.json\0",
     "show HEAD:src/content/forms/contact.json": "{}",
     "ls-tree --name-only -z HEAD -- src/forms/registry.generated.ts": "",
@@ -1246,7 +1246,18 @@ test("real git: gatherChange reads items and settings at the head commit, and th
 });
 
 // On a fixed-brand site the palette and fonts are the site's own code and always tier 3 (tested above with rulesFor).
-test("real git: a hand-edited palette.css is tier 3; one that matches brand.json passes the scope", { skip: siteConfig.fixedBrand === true && "fixedBrand: the site's own palette" }, () => {
+test("real git: a hand-edited palette.css is tier 3; one that matches brand.json passes the scope (on a fixed-brand site every brand file is tier 3)", () => {
+  if (siteConfig.fixedBrand === true) {
+    const fixed = inRepo(({ write }) => {
+      write("src/content/brand.json", `${JSON.stringify(brandJson, null, 2)}\n`);
+      write("src/app/palette.css", generated["src/app/palette.css"]);
+      write("src/lib/fonts.ts", generated["src/lib/fonts.ts"]);
+    });
+    assert.equal(fixed.code, 1, fixed.report);
+    assert.match(fixed.report, /Tier 3/);
+    assert.match(fixed.report, /the brand \(colors, fonts and logo\) is fixed on this site and set by Huston Logic/);
+    return;
+  }
   const { code, report } = inRepo(({ write }) => {
     write("src/content/brand.json", `${JSON.stringify(brandJson, null, 2)}\n`);
     write("src/app/palette.css", generated["src/app/palette.css"].replace(brandJson.colors.green, "#000000"));

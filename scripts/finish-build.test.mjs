@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { siteConfig as liveSiteConfig } from "../site.config.ts";
-import { copyCertificateFonts, finishBuild } from "./finish-build.mjs";
+import { browserFilesWithConfig, CONFIG_ONLY_KEYS, copyCertificateFonts, copyEditFonts, finishBuild, writeTryItFiles } from "./finish-build.mjs";
 import { headersText } from "./headers-text.mjs";
+import { registry as blockRegistry } from "../src/blocks/definitions.ts";
+import { editableFields, valueAt } from "../src/edit-mode/fields.ts";
 import { FIXTURE_TRACKING } from "../src/tracking/config.ts";
 
 // The site's config with payments, booking and redemption off, whatever the live site has: tests turn on what they judge.
 const siteConfig = { ...liveSiteConfig, payments: null, booking: null, giftCardRedemption: false };
+// What the pieces page (src/app/(site)/blocks/sections/page.tsx) builds, in small: a hero, a plain section and a list block.
+const FAKE_SECTIONS = '<html><body><div><template data-hl-section="hero" data-hl-variant="default"><div data-block="hero"><h1>Hi</h1></div></template><template data-hl-section="faq" data-hl-variant="default"><div data-block="faq"><template id="B:0"></template>FAQ</div></template><template data-hl-section="latest-posts" data-hl-variant="default"><div data-block="latest-posts">Posts</div></template></div></body></html>';
 
 function fakeOut() {
   const outDir = mkdtempSync(join(tmpdir(), "finish-build-"));
@@ -18,6 +22,9 @@ function fakeOut() {
   writeFileSync(join(outDir, "blocks.txt"), "showcase");
   mkdirSync(join(outDir, "blocks"));
   writeFileSync(join(outDir, "blocks", "index.txt"), "showcase");
+  writeFileSync(join(outDir, "blocks", "sections.html"), FAKE_SECTIONS);
+  writeFileSync(join(outDir, "blocks", "sections.txt"), "x");
+  mkdirSync(join(outDir, "blocks", "sections"));
   return outDir;
 }
 const stamp = (outDir) => JSON.parse(readFileSync(join(outDir, "site-version.json"), "utf8"));
@@ -73,7 +80,7 @@ test("nothing is removed when neither variable is set, or when productionBranch 
 test("a CI build (GITHUB_SHA, no Workers Builds branch) keeps the showcase", () => {
   const outDir = fakeOut();
   const result = finishBuild({ outDir, env: { GITHUB_SHA: "ccc" }, productionBranch: "main" });
-  assert.deepEqual(result, { commit: "ccc", showcaseRemoved: false, drafts: true, giftCardsRemoved: true, bookingRemoved: true });
+  assert.deepEqual(result, { commit: "ccc", showcaseRemoved: false, drafts: true, giftCardsRemoved: true, bookingRemoved: true, tryItWritten: false, editFontsWritten: false });
   assert.equal(existsSync(join(outDir, "blocks", "index.txt")), true);
 });
 
@@ -270,4 +277,280 @@ test("a production build removes the booking-by-service showcase with /blocks; o
   const preview = withPage();
   finishBuild({ outDir: preview, env: { WORKERS_CI_BRANCH: "feat/x" }, productionBranch: "main" });
   assert.equal(existsSync(join(preview, "blocks", "booking-services.html")), true);
+});
+
+const withTryIt = (tryIt, base = siteConfig) => ({ ...base, editor: { ...base.editor, editMode: { ...base.editor.editMode, tryIt: { ...base.editor.editMode.tryIt, ...tryIt } } } });
+const PROD = { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" };
+const PREVIEW = { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feat/x" };
+const tryItFiles = (outDir) => join(outDir, "_try-it");
+
+test("a local build writes try-it's script and one page file per live page", () => {
+  const outDir = fakeOut();
+  const pagesDir = mkdtempSync(join(tmpdir(), "try-it-pages-"));
+  const hero = { type: "hero", content: { title: "A headline", intro: "An intro", eyebrow: "An eyebrow", action: { label: "Go", href: "/contact" } } };
+  writeFileSync(join(pagesDir, "home.json"), JSON.stringify({ path: "/", status: "live", blocks: [hero] }));
+  writeFileSync(join(pagesDir, "old--page.json"), JSON.stringify({ path: "/old/page", status: "archived", blocks: [hero] }));
+  writeFileSync(join(pagesDir, "services--big.json"), JSON.stringify({ path: "/services/big", status: "live", blocks: [hero] }));
+  const result = finishBuild({ outDir, env: {}, productionBranch: "main", siteConfig, pagesDir });
+  assert.equal(result.tryItWritten, true);
+  const script = readFileSync(join(tryItFiles(outDir), "editor.js"), "utf8");
+  assert.match(script, /^\(function \(\) \{/);
+  assert.ok(script.indexOf("window.HLJudge") < script.indexOf("var HL_EDIT_BOOT = "), "the judge comes before the editor");
+  assert.match(script, /try-it mode/);
+  assert.deepEqual(readdirSync(join(tryItFiles(outDir), "pages")).sort(), ["home.json", "services--big.json"]);
+  const home = JSON.parse(readFileSync(join(tryItFiles(outDir), "pages", "home.json"), "utf8"));
+  assert.equal(home.path, "/");
+  assert.equal(home.blocks[0].fields.find((f) => f.pointer === "/title").value, "A headline");
+});
+
+test("every live page gets a file with its layout, even with nothing editable, and the catalog page is the one that keeps its catalog", () => {
+  const outDir = fakeOut();
+  const pagesDir = mkdtempSync(join(tmpdir(), "try-it-pages-"));
+  writeFileSync(join(pagesDir, "home.json"), JSON.stringify({ path: "/", status: "live", blocks: [{ type: "hero", content: { title: "A headline", intro: "An intro" } }] }));
+  writeFileSync(join(pagesDir, "shop.json"), JSON.stringify({ path: "/shop", status: "live", blocks: [{ type: "hero", content: { title: "Shop", intro: "Our pieces" } }, { type: "catalog", content: {} }] }));
+  writeTryItFiles(outDir, siteConfig, false, pagesDir);
+  const shop = JSON.parse(readFileSync(join(tryItFiles(outDir), "pages", "shop.json"), "utf8"));
+  assert.deepEqual(shop.layout.map((entry) => [entry.index, entry.type]), [[0, "hero"], [1, "catalog"]]);
+  assert.match(shop.layout[0].keep, /top of the page/);
+  assert.match(shop.layout[1].keep, /catalog/);
+  const home = JSON.parse(readFileSync(join(tryItFiles(outDir), "pages", "home.json"), "utf8"));
+  assert.equal(home.layout[0].keep.length > 0, true);
+});
+
+test("a production build without tryIt.enabled writes no try-it files", () => {
+  const outDir = fakeOut();
+  assert.equal(finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: withTryIt({ enabled: false, previews: true }) }).tryItWritten, false);
+  assert.equal(existsSync(tryItFiles(outDir)), false);
+});
+
+test("a production build with tryIt.enabled writes them, and the demo ask only with tryIt.ai.enabled", () => {
+  const plain = fakeOut();
+  assert.equal(finishBuild({ outDir: plain, env: PROD, productionBranch: "main", siteConfig: withTryIt({ enabled: true }) }).tryItWritten, true);
+  assert.doesNotMatch(readFileSync(join(tryItFiles(plain), "editor.js"), "utf8"), /askBuildUi/);
+  const asking = fakeOut();
+  finishBuild({ outDir: asking, env: PROD, productionBranch: "main", siteConfig: withTryIt({ enabled: true, ai: { ...siteConfig.editor.editMode.tryIt.ai, enabled: true } }) });
+  assert.match(readFileSync(join(tryItFiles(asking), "editor.js"), "utf8"), /askBuildUi/);
+});
+
+test("a preview build writes try-it files only with tryIt.previews, and never the demo ask", () => {
+  const off = fakeOut();
+  assert.equal(finishBuild({ outDir: off, env: PREVIEW, productionBranch: "main", siteConfig: withTryIt({ enabled: true, previews: false }) }).tryItWritten, false);
+  assert.equal(existsSync(tryItFiles(off)), false);
+  const on = fakeOut();
+  const ai = { ...siteConfig.editor.editMode.tryIt.ai, enabled: true };
+  assert.equal(finishBuild({ outDir: on, env: PREVIEW, productionBranch: "main", siteConfig: withTryIt({ enabled: true, previews: true, ai }) }).tryItWritten, true);
+  assert.doesNotMatch(readFileSync(join(tryItFiles(on), "editor.js"), "utf8"), /askBuildUi/);
+});
+
+test("a browser file that carries site.config.ts stops the build, and names the file", () => {
+  const outDir = fakeOut();
+  mkdirSync(join(outDir, "_next", "static", "chunks"), { recursive: true });
+  writeFileSync(join(outDir, "_next", "static", "chunks", "clean.js"), "export const EDIT_MARKERS=!0;");
+  assert.deepEqual(browserFilesWithConfig(outDir), []);
+  assert.equal(finishBuild({ outDir, env: {}, productionBranch: "main" }).drafts, true);
+  writeFileSync(join(outDir, "_next", "static", "chunks", "leak.js"), `const c=${JSON.stringify({ editor: { ownerEmails: [] } })};`);
+  assert.deepEqual(browserFilesWithConfig(outDir), [join("_next", "static", "chunks", "leak.js")]);
+  assert.throws(() => finishBuild({ outDir, env: {}, productionBranch: "main" }), /site\.config\.ts reached a browser file \(_next\/static\/chunks\/leak\.js\)/);
+});
+
+test("every setting name the browser check looks for is one site.config.ts holds", () => {
+  const text = readFileSync(new URL("../site.config.ts", import.meta.url), "utf8");
+  for (const key of CONFIG_ONLY_KEYS) assert.match(text, new RegExp(`\\b${key}:`), key);
+});
+
+// Section pieces (Edit mode build 4, S2).
+const PIECES_PRIVATE = ["blocks/sections.html", "blocks/sections.txt", "blocks/sections"];
+const piecesGone = (outDir) => PIECES_PRIVATE.every((name) => !existsSync(join(outDir, name)));
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const withEditMode = (enabled, editorEnabled = true) => ({ ...siteConfig, editor: { ...siteConfig.editor, enabled: editorEnabled, editMode: { ...siteConfig.editor.editMode, enabled } } });
+const noTryIt = (config) => ({ ...config, editor: { ...config.editor, editMode: { ...config.editor.editMode, tryIt: { ...config.editor.editMode.tryIt, enabled: false, previews: false } } } });
+
+test("cutTemplates keeps nested templates inside a piece and unescapes attributes", async () => {
+  const { cutTemplates } = await import("./finish-build.mjs");
+  const cut = cutTemplates(FAKE_SECTIONS + '<template data-hl-section="a&amp;b" data-hl-variant="x &quot;y&quot;">z</template><template id="other">no</template>');
+  assert.deepEqual(cut.map((c) => [c.type, c.variant]), [["hero", "default"], ["faq", "default"], ["latest-posts", "default"], ["a&b", 'x "y"']]);
+  assert.equal(cut[1].html, '<div data-block="faq"><template id="B:0"></template>FAQ</div>');
+});
+
+test("a build that is not production writes pieces.json, flags first-position blocks and removes the page", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PREVIEW, productionBranch: "main", siteConfig: noTryIt(siteConfig) });
+  const { sections } = readJson(join(outDir, "_sections", "pieces.json"));
+  assert.deepEqual(sections.map((s) => [s.type, s.pickable]), [["hero", false], ["faq", true], ["latest-posts", true]]);
+  const faq = sections[1];
+  assert.equal(faq.title.length > 0, true);
+  assert.deepEqual(Object.keys(faq).sort(), ["description", "html", "joinsHero", "maxPerPage", "pickable", "position", "rhythm", "title", "type", "variant"]);
+  assert.equal(faq.position, "any");
+  assert.equal(sections[0].position, "first");
+  assert.equal(piecesGone(outDir), true);
+  assert.equal(existsSync(join(outDir, "_try-it")), false);
+});
+
+test("a production build with Edit mode off writes no pieces and ships no pieces page", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: noTryIt(withEditMode(false)) });
+  assert.equal(existsSync(join(outDir, "_sections")), false);
+  assert.equal(piecesGone(outDir), true);
+  assert.equal(existsSync(join(outDir, "blocks")), false);
+});
+
+test("a production build with the editor and Edit mode on writes pieces.json from the page under /blocks, then removes /blocks", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: noTryIt(withEditMode(true)) });
+  assert.equal(readJson(join(outDir, "_sections", "pieces.json")).sections.length, 3);
+  assert.equal(existsSync(join(outDir, "blocks")), false);
+  const noEditor = fakeOut();
+  finishBuild({ outDir: noEditor, env: PROD, productionBranch: "main", siteConfig: noTryIt(withEditMode(true, false)) });
+  assert.equal(existsSync(join(noEditor, "_sections")), false);
+});
+
+test("a try-it build writes sections.json without list blocks or business details, but with the hero", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PREVIEW, productionBranch: "main", siteConfig: withTryIt({ enabled: true, previews: true }) });
+  const { sections } = readJson(join(outDir, "_try-it", "sections.json"));
+  assert.deepEqual(sections.map((s) => [s.type, s.pickable]), [["hero", false], ["faq", true]]);
+  assert.equal(piecesGone(outDir), true);
+});
+
+test("try-it sections carry their tappable fields with the example's values; the owner's pieces do not", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PREVIEW, productionBranch: "main", siteConfig: withTryIt({ enabled: true, previews: true }, withEditMode(true)) });
+  const { sections } = readJson(join(outDir, "_try-it", "sections.json"));
+  for (const type of ["hero", "faq"]) {
+    const def = blockRegistry.find((d) => d.type === type);
+    const section = sections.find((s) => s.type === type);
+    const expected = editableFields(def.fields, def.example).map((f) => ({ ...f, value: valueAt(def.example, f.pointer) }));
+    assert.ok(expected.length > 0, type);
+    assert.deepEqual(section.fields, expected);
+  }
+  const owner = readJson(join(outDir, "_sections", "pieces.json")).sections;
+  assert.ok(owner.every((s) => !("fields" in s)));
+});
+
+test("a production try-it build without Edit mode writes only the try-it file", () => {
+  const outDir = fakeOut();
+  finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: withTryIt({ enabled: true }) });
+  assert.equal(existsSync(join(outDir, "_sections")), false);
+  assert.equal(existsSync(join(outDir, "_try-it", "sections.json")), true);
+});
+
+test("a build that needs pieces fails loudly when the page is missing or empty", () => {
+  const missing = fakeOut();
+  rmSync(join(missing, "blocks", "sections.html"));
+  assert.throws(() => finishBuild({ outDir: missing, env: PREVIEW, productionBranch: "main", siteConfig: noTryIt(siteConfig) }), /section pieces page/);
+  const empty = fakeOut();
+  writeFileSync(join(empty, "blocks", "sections.html"), "<html></html>");
+  assert.throws(() => finishBuild({ outDir: empty, env: PREVIEW, productionBranch: "main", siteConfig: noTryIt(siteConfig) }), /no sections/);
+  assert.equal(piecesGone(empty), true);
+});
+
+test("a local build writes docs.json: the live posts and team members and the business details a visitor can already see", () => {
+  const outDir = fakeOut();
+  const pagesDir = mkdtempSync(join(tmpdir(), "try-it-pages-"));
+  const contentDir = mkdtempSync(join(tmpdir(), "try-it-content-"));
+  mkdirSync(join(contentDir, "collections", "posts"), { recursive: true });
+  mkdirSync(join(contentDir, "collections", "team"), { recursive: true });
+  mkdirSync(join(contentDir, "collections", "videos"), { recursive: true });
+  const photo = { src: "/images/a.jpg", alt: "A table by a window" };
+  writeFileSync(join(contentDir, "collections", "posts", "out.json"), JSON.stringify({ status: "live", title: "Out now", description: "Read me.", date: "2026-03-27", body: [] }));
+  writeFileSync(join(contentDir, "collections", "posts", "later.json"), JSON.stringify({ status: "draft", title: "Secret draft", description: "Soon.", date: "2026-03-27", body: [] }));
+  writeFileSync(join(contentDir, "collections", "team", "sam.json"), JSON.stringify({ status: "live", name: "Sam", role: "Owner", photo, order: 1 }));
+  writeFileSync(join(contentDir, "collections", "videos", "v.json"), JSON.stringify({ status: "live", title: "A video" }));
+  writeFileSync(join(contentDir, "business.json"), JSON.stringify({ name: "Acme", phone: "555 0142", email: "", address: ["1 Main Street"], hours: null, social: [], listings: [], staffedLocation: false }));
+  writeFileSync(join(pagesDir, "about.json"), JSON.stringify({ path: "/about", status: "live", blocks: [{ type: "team", content: {} }, { type: "business-details", content: {} }] }));
+  writeTryItFiles(outDir, siteConfig, false, pagesDir, undefined, contentDir);
+  const raw = readFileSync(join(tryItFiles(outDir), "docs.json"), "utf8");
+  const docs = JSON.parse(raw);
+  assert.deepEqual(docs.map((d) => d.key), ["item:posts/out", "item:team/sam", "settings:business", "settings:voice", "facts:business"]);
+  assert.deepEqual(docs[2].fields.map((f) => f.pointer), ["/name", "/phone", "/address/0"]);
+  assert.deepEqual(docs[3].fields.map((f) => f.pointer), ["/tone", "/speaks", "/use", "/avoid", "/example"]);
+  assert.equal(docs[4].business.facts.name, "Acme");
+  assert.deepEqual(docs[4].business.hoursRows, []);
+  assert.ok(!raw.includes("Secret draft") && !raw.includes("A video"));
+});
+
+test("a local build writes site.json (home, then live pages by menu order) and brand.json (the brand with judged swatches)", () => {
+  const outDir = fakeOut();
+  const pagesDir = mkdtempSync(join(tmpdir(), "try-it-pages-"));
+  const contentDir = mkdtempSync(join(tmpdir(), "try-it-content-"));
+  const page = (path, extra) => JSON.stringify({ path, title: `Title ${path}`, description: `About ${path}`, status: "live", blocks: [], ...extra });
+  writeFileSync(join(pagesDir, "home.json"), page("/", {}));
+  writeFileSync(join(pagesDir, "zeta.json"), page("/zeta", {}));
+  writeFileSync(join(pagesDir, "about.json"), page("/about", { menu: { label: "Who we are", order: 20, places: ["header"] } }));
+  writeFileSync(join(pagesDir, "services.json"), page("/services", { menu: { label: "Services", order: 10, places: ["header"] } }));
+  writeFileSync(join(pagesDir, "old.json"), page("/old", { status: "archived" }));
+  writeFileSync(join(contentDir, "brand.json"), readFileSync(new URL("../worker/editor/fixtures/template/src/content/brand.json", import.meta.url), "utf8"));
+  writeTryItFiles(outDir, siteConfig, false, pagesDir, undefined, contentDir);
+  const site = readJson(join(tryItFiles(outDir), "site.json"));
+  assert.deepEqual(site.pages.map((p) => [p.path, p.name, p.menuLabel]), [["/", "Home", null], ["/services", "Services", "Services"], ["/about", "Who we are", "Who we are"], ["/zeta", "Title /zeta", null]]);
+  assert.deepEqual(Object.keys(site.pages[0]).sort(), ["description", "menuLabel", "name", "path", "title"]);
+  const brand = readJson(join(tryItFiles(outDir), "brand.json"));
+  assert.equal(brand.fixed, siteConfig.fixedBrand === true);
+  assert.deepEqual(brand.colors, { brand: "#1e4fa3", accent: "#9a3412" });
+  assert.deepEqual(brand.fonts, { display: "outfit", body: "inter", accent: "newsreader" });
+  assert.equal(brand.logo, null);
+  assert.deepEqual(Object.keys(brand.fontOptions), ["display", "body", "accent"]);
+  assert.ok(brand.fontOptions.display.some((f) => f.id === "manrope" && f.name === "Manrope"));
+  for (const role of ["brand", "accent"]) {
+    const all = [...brand.approved[role], ...brand.swatches[role]];
+    assert.equal(brand.swatches[role].length, role === "brand" ? 5 : 6);
+    const passing = all.filter((s) => s.ok);
+    assert.ok(passing.length >= 5 && passing.length < 8, role);
+    for (const swatch of passing) assert.equal(swatch.palette.green === swatch.value.toLowerCase() || role === "accent", true);
+    const refused = all.find((s) => !s.ok);
+    assert.match(refused.reason, /^That color is too hard to read on this site\.( Try #[0-9a-f]{6}\.)?$/);
+    assert.equal(refused.palette, undefined);
+  }
+  assert.equal(brand.approved.accent.find((s) => s.ok && s.value === "#b91c1c").palette.rust, "#b91c1c");
+  assert.equal(brand.fontOptions.display[0].file, "/_edit-fonts/display-outfit.woff2");
+  assert.equal(brand.fontVars.display, "--hl-outfit");
+  assert.equal(brand.logoRules.minWidth, 160);
+});
+
+test("brand.json says when the brand is fixed", () => {
+  const outDir = fakeOut();
+  writeTryItFiles(outDir, { ...siteConfig, fixedBrand: true }, false);
+  assert.equal(readJson(join(tryItFiles(outDir), "brand.json")).fixed, true);
+  assert.ok(readJson(join(tryItFiles(outDir), "site.json")).pages.length > 0);
+});
+
+test("the browser-file check also reads pages and their RSC payloads", () => {
+  const outDir = fakeOut();
+  writeFileSync(join(outDir, "about.txt"), '0:{"P":null,"ownerEmails":[]}');
+  assert.deepEqual(browserFilesWithConfig(outDir), ["about.txt"]);
+});
+
+const editFontNames = (outDir) => (existsSync(join(outDir, "_edit-fonts")) ? readdirSync(join(outDir, "_edit-fonts")).sort() : []);
+const sourceFonts = readdirSync(new URL("../src/brand/edit-fonts/", import.meta.url)).filter((n) => n.endsWith(".woff2")).sort();
+
+test("a build that carries Edit mode markers copies every editor font file", () => {
+  const outDir = fakeOut();
+  const result = finishBuild({ outDir, env: {}, productionBranch: "main", siteConfig });
+  assert.equal(result.editFontsWritten, true);
+  assert.deepEqual(editFontNames(outDir), sourceFonts);
+  assert.equal(sourceFonts.length, 18, "the template's 16 and this site's two Newsreader files");
+});
+
+test("a production build with try-it mode on copies the editor fonts", () => {
+  const outDir = fakeOut();
+  const config = withEditMode(false, false);
+  assert.equal(finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: withTryIt({ enabled: true }, config) }).editFontsWritten, true);
+  assert.deepEqual(editFontNames(outDir), sourceFonts);
+});
+
+test("a production build with Edit mode and try-it off ships no editor fonts", () => {
+  const outDir = fakeOut();
+  const result = finishBuild({ outDir, env: PROD, productionBranch: "main", siteConfig: noTryIt(withEditMode(false, false)) });
+  assert.equal(result.editFontsWritten, false);
+  assert.equal(existsSync(join(outDir, "_edit-fonts")), false);
+  assert.equal(finishBuild({ outDir: fakeOut(), env: PROD, productionBranch: "main" }).editFontsWritten, false);
+});
+
+test("copyEditFonts copies only woff2 files", () => {
+  const source = mkdtempSync(join(tmpdir(), "edit-fonts-src-"));
+  writeFileSync(join(source, "display-x.woff2"), "a");
+  writeFileSync(join(source, "note.txt"), "b");
+  const outDir = mkdtempSync(join(tmpdir(), "edit-fonts-out-"));
+  assert.equal(copyEditFonts(outDir, source), 1);
+  assert.deepEqual(editFontNames(outDir), ["display-x.woff2"]);
 });

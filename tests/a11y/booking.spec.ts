@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test } from "./palette-test";
 import { FREE_SUMMARY_KEY, GIFT_CERTIFICATE_PATH, RESUME_KEY, type BookingSummary, type CheckoutRequest, type ConfirmAnswer, type GiftCertificateAnswer, type TimesAnswer } from "../../src/booking/api";
 import { addDays, formatTime, localParts, zonedToUtc } from "../../src/booking/zone";
 import { CART_KEY } from "../../src/cart/cart";

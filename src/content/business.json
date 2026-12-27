@@ -8,5 +8,7 @@
   ],
   "hours": null,
   "hoursNote": "Workshops are Monday to Saturday, by booking. Closed Sunday.",
-  "social": []
+  "social": [],
+  "listings": [],
+  "staffedLocation": false
 }

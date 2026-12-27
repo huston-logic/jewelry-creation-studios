@@ -22,6 +22,10 @@ export interface ContactEnv {
   ASSETS?: Fetcher;
   /** Present while `booking` is set (wrangler.jsonc): the one-per-site lock that makes a time go to exactly one visitor (booking design R9). */
   BOOKING_LOCK?: DurableObjectNamespace;
+  /** Only with the try-it demo ask box on (`editor.editMode.tryIt.ai.enabled`): its own AI key, so the demo has its own spend limit. Production only. */
+  TRY_IT_ANTHROPIC_API_KEY?: string;
+  /** Present only with the demo ask box on (wrangler.jsonc): the one-per-site meter that counts its asks (try-it design T10). */
+  TRY_IT_METER?: DurableObjectNamespace;
   /** Present while payments or editor uploads are on (wrangler.jsonc): the gift card certificate turns the logo into a PNG with it. */
   IMAGES?: ImagesBinding;
 }
@@ -33,6 +37,8 @@ export interface EditorEnv extends ContactEnv {
   EDITOR_RATE_LIMIT?: RateLimit;
   ASSETS?: Fetcher;
   GITHUB_APP_PRIVATE_KEY?: string;
+  /** Only with the ask box on (`editor.editMode.ai.enabled`): the key for the AI the Worker calls. Production only. */
+  ANTHROPIC_API_KEY?: string;
   /** Present only when `editor.uploads.enabled` is true: the private inbox bucket (the Images binding is in ContactEnv). */
   UPLOADS?: R2Bucket;
 }

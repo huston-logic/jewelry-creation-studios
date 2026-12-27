@@ -122,6 +122,17 @@ describe("body field", () => {
     has(body([para([{ text: "x", href: "http://example.com" }])]), "http");
   });
 
+  it("allows <page path>?try-it, judged like the page path, and nothing else after the path", () => {
+    const withPages: Context = { repo, pages: new Map([["/", { status: "live", anchors: new Set(["top"]) }], ["/contact", { status: "live", anchors: new Set<string>() }]]) };
+    for (const href of ["/?try-it", "/contact?try-it"]) assert.deepEqual(body([para([{ text: "x", href }])], withPages), [], href);
+    has(body([para([{ text: "x", href: "/missing?try-it" }], )], withPages), "not a page on this site");
+    has(body([para([{ text: "x", href: "/contact?try-it#top" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/contact#top?try-it" }])], withPages), "not lowercase");
+    has(body([para([{ text: "x", href: "/contact?try-it=1" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/contact?other" }])], withPages), "not a page address");
+    has(body([para([{ text: "x", href: "/Contact?try-it" }])], withPages), "not a page address");
+  });
+
   it("refuses a link to an archived page", () => {
     has(body([para([{ text: "x", href: "/old" }])], archivedCtx), "archived");
     assert.deepEqual(body([para([{ text: "x", href: "/contact" }])], archivedCtx), []);
@@ -174,7 +185,7 @@ const hero = (onlyOn?: string): AnyBlockDefinition => ({
 const first: AnyBlockDefinition = { ...hero(), type: "first", placement: { position: "first", maxPerPage: 1, rhythm: "hero" } };
 const page = (path: string, file: string, type: string) => ({
   file,
-  data: { path, title: "t", description: "d", status: "live", blocks: type === "first" ? [{ type, content: { heading: "x" } }] : [{ type: "first", content: { heading: "x" } }, { type, content: { heading: "x" } }] },
+  data: { path, title: `t ${path}`, description: `d ${path}`, status: "live", blocks: type === "first" ? [{ type, content: { heading: "x" } }] : [{ type: "first", content: { heading: "x" } }, { type, content: { heading: "x" } }] },
 });
 
 describe("placement.onlyOn", () => {
@@ -192,5 +203,19 @@ describe("placement.onlyOn", () => {
     const bad = { ...hero(), collection: "recipes" } as unknown as AnyBlockDefinition;
     assert.ok(validateRegistry([first, bad]).some((p) => p.includes("collection")));
     assert.deepEqual(validateRegistry([first, { ...hero(), collection: "posts" }]), []);
+  });
+});
+
+describe("a hidden section", () => {
+  const registry = [first, { ...hero(), placement: { position: "any" as const, maxPerPage: 2, rhythm: "section" as const } }];
+  const withHidden = (hidden: unknown) => ({
+    file: "home.json",
+    data: { path: "/", title: "t", description: "d", status: "live", blocks: [{ type: "first", content: { heading: "x" } }, { type: "latest", hidden, content: { heading: "x" } }] },
+  });
+  const contact = page("/contact", "contact.json", "first");
+  it("takes hidden: true, and refuses any other value", () => {
+    assert.deepEqual(validatePages([withHidden(true), contact], registry, repo), []);
+    assert.ok(validatePages([withHidden("yes"), contact], registry, repo).some((p) => p.includes('"hidden" must be true')));
+    assert.ok(validatePages([withHidden(false), contact], registry, repo).some((p) => p.includes('"hidden" must be true')));
   });
 });
