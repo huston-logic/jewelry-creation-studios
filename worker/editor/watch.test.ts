@@ -72,6 +72,13 @@ test("the email is plain text, to the agency's address, with the reasons and bot
   );
 });
 
+test("it is sent from the address the site sends from, not the inbox it answers to, when the two differ", async () => {
+  const made = { ...config({ agencyEmail: "hello@agency.example" }), fromEmail: "website@sending.example" } as WorkerConfig;
+  const { sent } = await send(made, { RESEND_API_KEY: "re_test" });
+  assert.equal(sent[0].body.from, "Example Co website <website@sending.example>");
+  assert.equal(sent[0].body.reply_to, "owner@example.test");
+});
+
 test("with no agency address it goes to the site's own, and it says false when nothing was sent", async () => {
   assert.deepEqual((await send(config(), { RESEND_API_KEY: "re_test" })).sent[0].body.to, ["owner@example.test"]);
   assert.deepEqual(await send(config(), {}), { ok: false, sent: [] });

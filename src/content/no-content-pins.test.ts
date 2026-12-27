@@ -31,6 +31,8 @@ const ALLOWED: readonly { file: string; why: string }[] = [
   { file: "src/edit-mode/try-it-pages.test.ts", why: "validity: every page file, whatever it holds, builds its try-it data" },
   { file: "src/lib/routes.test.ts", why: "consistency: the route lists agree with each other and with the live page files" },
   { file: "src/lib/built-routes.test.ts", why: "imports ownerRoutes, which reads only the folder it is given; its module also lists the pages" },
+  { file: "src/booking/cart-mode.test.ts", why: "this site must book from the cart, which is what makes /book take money, and no ability an owner has takes that away" },
+  { file: "src/booking/terms.test.ts", why: "stops a developer who rewords the booking terms in one place only; for an owner's publish it reads the snapshot instead" },
   { file: "src/edit-mode/catalog/shown-price.test.ts", why: "consistency: every design file, whatever its price, reads the same through the editor as on its card" },
   { file: "tests/a11y/site.a11y.spec.ts", why: "validity: scans whatever pages the site has for accessibility" },
   { file: "tests/a11y/", why: "the editor's browser specs: on a site with owners they run against a frozen snapshot of the content (design 4.2)" },

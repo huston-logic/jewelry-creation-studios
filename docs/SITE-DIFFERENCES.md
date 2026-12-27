@@ -130,9 +130,15 @@ The template's pull requests #149 to #152 and the split of its page scans are in
   (`worker/fixtures/booking-form.json`): the template's asks for an email and a phone, this one for either.
 - **`bookingIsOpen`** is in `src/blocks/region-heading.ts`, not in `src/booking/`; `BookingBlock.tsx` keeps its own line with the same rule.
 - **A section's name** also counts the gold last words of the Home hero's headline (`titleAccent`), because the screen reader hears both as one.
-- **The words of the booking terms** on `/book` and `/questions` are compared with `src/content/terms.ts` (which the emails use) in the
-  snapshot, not on the live pages: an owner may change a page. When a developer refreshes the snapshot after an owner changed the terms, that test
-  fails, and `terms.ts` must then follow (or the page be put back).
+- **The words of the booking terms** on `/book` and `/questions` are compared with `src/content/terms.ts` (which the emails use). A developer who changes
+  one and not the other is stopped. An owner is not: on a `change/` branch and in the busy owner's copies the test reads the snapshot's pages.
+  After an owner rewords the terms, the next developer branch fails until `terms.ts` says the same.
+- **This site must book from the cart** (`src/booking/cart-mode.test.ts` reads the live `booking.json`, for an owner too): only the `cart` key makes
+  `/book` take money.
+- **Every new sender takes `fromEmail`** (put this back after each template update): an email's From is `config.fromEmail ?? siteEmail`, because Resend
+  sends only for the site's own domain (`contact.sendFromEmail`). The template's senders use `siteEmail`. `worker/editor/stopped-email.ts` is one.
+- **The browser specs run on `tests/site-snapshot/`**, all but the page scan. A developer who changes the booking form, prices, catalog settings or
+  any page runs `npm run snapshot:site` in the same change, or the cart, booking and gift certificate specs test the old content. Nothing checks that yet.
 - **`src/lib/fixtures/two-pieces.json`** holds two designs with their prices, for the tests of the card and the design page. Every design file is
   still compared with its card (`src/edit-mode/catalog/shown-price.test.ts`, on the rule's short list: it asks for no price).
 - **The busy owner** touches no design, price or price table here: `editor.editMode.catalog.enabled` is off, so it never tries. It takes away a booking

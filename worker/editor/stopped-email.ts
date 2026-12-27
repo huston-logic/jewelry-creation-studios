@@ -13,12 +13,12 @@ import type { Notify } from "./stopped-watch.ts";
  */
 export function stoppedNotifier(config: WorkerConfig, env: EditorEnv): Notify {
   return async (stopped) => {
-    const { siteEmail, fromName } = config;
+    const { siteEmail, fromName, fromEmail } = config;
     if (!siteEmail) {
       log("email_config_missing", { kind: "change_stopped" });
       return false;
     }
     const { subject, text } = stoppedChangeEmail({ siteName: config.editor.siteName, siteUrl: config.editor.siteUrl, ...stopped });
-    return sendEmail(env.RESEND_API_KEY, { from: `${fromName} <${siteEmail}>`, to: config.editor.agencyEmail || siteEmail, replyTo: siteEmail, subject, text }, `${config.workerName}-change-${stopped.change}-stopped`, "change_stopped");
+    return sendEmail(env.RESEND_API_KEY, { from: `${fromName} <${fromEmail ?? siteEmail}>`, to: config.editor.agencyEmail || siteEmail, replyTo: siteEmail, subject, text }, `${config.workerName}-change-${stopped.change}-stopped`, "change_stopped");
   };
 }
