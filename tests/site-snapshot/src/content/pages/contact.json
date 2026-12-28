@@ -1,0 +1,32 @@
+{
+  "path": "/contact",
+  "title": "Contact Jewelry Creation Studios in Colorado Springs",
+  "description": "Ask a question or tell us about a custom design. Call (719) 322-4297 or send a note to Jewelry Creation Studios in Colorado Springs.",
+  "status": "live",
+  "menu": { "label": "Contact", "order": 20, "places": ["footer"] },
+  "blocks": [
+    {
+      "type": "hero",
+      "content": {
+        "title": "Ask us anything",
+        "intro": "Contact Jewelry Creation Studios with a question, a group in mind or a design of your own. Send a note or call (719) 322-4297. We answer within one business day."
+      }
+    },
+    {
+      "type": "contact-form",
+      "content": {
+        "heading": "Ready to book?",
+        "body": "Choose a design first, then pick your sessions. The design decides whether you need one session or two.",
+        "buttonLabel": "Book a workshop",
+        "unsetNote": "Booking is not open yet. Send us a note or call (719) 322-4297."
+      }
+    },
+    {
+      "type": "business-details",
+      "anchor": "visit",
+      "content": {
+        "heading": "Visit the studio"
+      }
+    }
+  ]
+}

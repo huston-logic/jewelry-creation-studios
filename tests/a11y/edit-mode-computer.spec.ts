@@ -253,7 +253,7 @@ test.describe("Edit mode on a computer, signed in, at 1280 wide", () => {
 
     // Send this to Huston Logic, from a picture the editor cannot change.
     await page.evaluate(() => {
-      const wrap = document.querySelectorAll("[data-hl-page] > [data-hl-b]")[1]!;
+      const wrap = document.querySelectorAll("[data-hl-page] > [data-hl-b]:not([data-hl-gone])")[1]!;
       const img = document.createElement("img");
       img.id = "fixed-test-img";
       img.src = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
@@ -319,8 +319,8 @@ test.describe("the demo on a computer, at 1280 wide", () => {
     await page.keyboard.press("Escape");
     await clickMore(page, hero);
     await tile(sheet(page, "More"), "Switch page").click();
-    await sheet(page, "Switch page").getByRole("button", { name: "About", exact: true }).click();
-    await expect(page).toHaveURL(/\/about/);
+    await sheet(page, "Switch page").getByRole("button", { name: OTHER_PAGE.name, exact: true }).click();
+    await expect(page).toHaveURL(otherPageUrl("(\\?.*)?"));
     await expect(bar.getByText(/\d+ changes?/)).toBeVisible();
     await expect.poll(() => green(page)).toBe(brand);
     await clickMore(page, headline(page));
@@ -339,7 +339,7 @@ test.describe("the demo on a computer, at 1280 wide", () => {
 
     // Send this to Huston Logic.
     await page.evaluate(() => {
-      const wrap = document.querySelectorAll("[data-hl-page] > [data-hl-b]")[1]!;
+      const wrap = document.querySelectorAll("[data-hl-page] > [data-hl-b]:not([data-hl-gone])")[1]!;
       const img = document.createElement("img");
       img.id = "fixed-test-img";
       img.src = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";

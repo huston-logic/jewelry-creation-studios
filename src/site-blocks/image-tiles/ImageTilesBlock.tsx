@@ -10,9 +10,9 @@ import type { ContentOf } from "@/blocks/schema";
 import { FOCUS } from "../focus";
 import type { imageTilesDefinition } from "./definition";
 
-export function ImageTilesBlock({ content, anchor, headingId }: BlockProps<ContentOf<typeof imageTilesDefinition.fields>>) {
+export function ImageTilesBlock({ content, anchor, headingId, labelId }: BlockProps<ContentOf<typeof imageTilesDefinition.fields>>) {
   return (
-    <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
+    <section id={anchor} aria-labelledby={labelId} className="scroll-mt-24">
       <Container className="mb-7.5 text-center md:mb-14">
         {content.eyebrow ? <Eyebrow className="mb-4" mark={field("/eyebrow")}>{content.eyebrow}</Eyebrow> : null}
         <h2 id={headingId} className="text-h2" {...field("/heading")}>

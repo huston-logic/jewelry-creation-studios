@@ -10,10 +10,10 @@ import type { ContentOf } from "@/blocks/schema";
 import type { slideshowHeroDefinition } from "./definition";
 import { HeroSlides } from "./HeroSlides";
 
-export function SlideshowHeroBlock({ content, anchor, headingId, primary }: BlockProps<ContentOf<typeof slideshowHeroDefinition.fields>>) {
+export function SlideshowHeroBlock({ content, anchor, headingId, labelId, primary }: BlockProps<ContentOf<typeof slideshowHeroDefinition.fields>>) {
   const Heading = primary ? "h1" : "h2";
   return (
-    <section id={anchor} aria-labelledby={headingId} className="hl-hero relative flex overflow-clip bg-dark text-on-dark">
+    <section id={anchor} aria-labelledby={labelId} className="hl-hero relative flex overflow-clip bg-dark text-on-dark">
       <HeroSlides slides={content.slides} />
       <Container className="relative flex flex-col justify-end pb-8 pt-20 md:pb-14">
         <div className="hl-hero-words relative">

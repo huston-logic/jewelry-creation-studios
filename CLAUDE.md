@@ -134,7 +134,12 @@ In every kind of run:
 - `npm run dev`: dev server at http://localhost:4821 (port is fixed in package.json).
   If the port is busy, tell me what is using it instead of killing it.
 - `npm run check:fast`: everything in `check` except the build (config, process rules, lint, typecheck, tests).
-- `npm run check`: `check:fast`, then the production build (static export to `out/`).
+- `npm run check`: `check:fast`, then the production build (static export to `out/`), then the busy owner's checks and
+  page scans on two copies of the site, as GitHub's `check` job also does. The scans use Playwright's Chromium if it is
+  installed, else the installed Google Chrome.
+- `npm run check:busy`: the busy owner on its own (`docs/PROCESS.md` rule 21): everything an owner can tap, published
+  into two copies of the site, and this repo's checks on each.
+- `npm run check:snapshot`: fails when `tests/site-snapshot/` is not the content (the editor is off on this site).
 - `npm run preview`: serves the built `out/` folder the way Cloudflare Workers will,
   including `public/_headers`. Run `npm run build` first.
 - `npm run check:placeholders`: launch gate; failing is expected until content is final.

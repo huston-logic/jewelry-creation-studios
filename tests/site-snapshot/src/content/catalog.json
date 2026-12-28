@@ -1,0 +1,49 @@
+{
+  "itemWord": { "singular": "design", "plural": "designs" },
+  "filters": [
+    {
+      "id": "style",
+      "name": "Style",
+      "values": [
+        { "id": "band", "label": "Band" },
+        { "id": "solitaire", "label": "Solitaire" },
+        { "id": "cluster", "label": "Cluster" },
+        { "id": "crossover", "label": "Crossover" },
+        { "id": "open", "label": "Open" },
+        { "id": "statement", "label": "Statement" }
+      ]
+    },
+    {
+      "id": "motif",
+      "name": "Motif",
+      "values": [
+        { "id": "floral-and-leaf", "label": "Floral and leaf" },
+        { "id": "heart", "label": "Heart" },
+        { "id": "butterfly", "label": "Butterfly" },
+        { "id": "star", "label": "Star" },
+        { "id": "geometric", "label": "Geometric" }
+      ]
+    },
+    {
+      "id": "good-for",
+      "name": "Good for",
+      "values": [
+        { "id": "wedding-bands", "label": "Wedding bands" },
+        { "id": "engagement", "label": "Engagement" },
+        { "id": "stacking", "label": "Stacking" },
+        { "id": "everyday", "label": "Everyday" }
+      ]
+    },
+    {
+      "id": "stone-count",
+      "name": "How many stones",
+      "values": [
+        { "id": "no-stones", "label": "No stones" },
+        { "id": "a-few-accents", "label": "A few accents" },
+        { "id": "lots-of-sparkle", "label": "Lots of sparkle" }
+      ]
+    }
+  ],
+  "budgets": [500, 1000, 2000],
+  "cartMax": 6
+}

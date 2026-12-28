@@ -1,0 +1,35 @@
+{
+  "status": "live",
+  "name": "R-07",
+  "photos": [
+    {
+      "src": "/images/catalog/r-07-1.webp",
+      "alt": "Render of design R-07 in rose gold: an open ring ending in two clovers of heart-shaped petals, partly paved"
+    }
+  ],
+  "description": "An open ring ending in two clovers of heart-shaped petals, partly paved. It holds about 0.19 carats of stones in total and takes two sessions to make. The pictures are computer renders of the design. You cast yours in the metal you choose.",
+  "filters": {
+    "style": [
+      "open"
+    ],
+    "motif": [
+      "heart"
+    ],
+    "good-for": [
+      "everyday"
+    ],
+    "stone-count": [
+      "lots-of-sparkle"
+    ]
+  },
+  "price": {
+    "low": 249,
+    "high": 249
+  },
+  "options": [
+    "metal",
+    "stones"
+  ],
+  "carats": 0.19,
+  "order": 2280
+}

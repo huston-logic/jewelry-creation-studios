@@ -121,11 +121,41 @@ this site's pages, so they do not follow this site's words. When the template's 
 specs (`tests/a11y/`) run the owner rig over this site's own pages and settings, so they find the headline, a button, the second
 section, the other page and the menu room from the page files (`edit-sheet-support.ts`).
 
+## An owner's change never fails a check (the template's build 13, part A)
+
+The template's pull requests #149 to #152 and the split of its page scans are in (docs/PROCESS.md rule 21). What is this site's own:
+
+- **The booking code is frozen, and it already takes a form of a test's own** (`form` and `cartMax` in `BookingOptions`), so the template's same
+  change to it is not taken. The booking, gift certificate and PayPal tests bring this site's booking form as it was in December 2026
+  (`worker/fixtures/booking-form.json`): the template's asks for an email and a phone, this one for either.
+- **`bookingIsOpen`** is in `src/blocks/region-heading.ts`, not in `src/booking/`; `BookingBlock.tsx` keeps its own line with the same rule.
+- **A section's name** also counts the gold last words of the Home hero's headline (`titleAccent`), because the screen reader hears both as one.
+- **The words of the booking terms** on `/book` and `/questions` are compared with `src/content/terms.ts` (which the emails use). A developer who changes
+  one and not the other is stopped. An owner is not: on a `change/` branch and in the busy owner's copies the test reads the snapshot's pages.
+  After an owner rewords the terms, the next developer branch fails until `terms.ts` says the same.
+- **This site must book from the cart** (`src/booking/cart-mode.test.ts` reads the live `booking.json`, for an owner too): only the `cart` key makes
+  `/book` take money.
+- **Every new sender takes `fromEmail`** (put this back after each template update): an email's From is `config.fromEmail ?? siteEmail`, because Resend
+  sends only for the site's own domain (`contact.sendFromEmail`). The template's senders use `siteEmail`. `worker/editor/stopped-email.ts` is one.
+- **The browser specs run on `tests/site-snapshot/`**, all but the page scan. A developer who changes the booking form, prices, catalog settings or
+  any page runs `npm run snapshot:site` in the same change, or the cart, booking and gift certificate specs test the old content. `npm run check:snapshot`
+  (in `check:fast` and the required `check`) fails until they have, while the editor is off.
+- **`src/lib/fixtures/two-pieces.json`** holds two designs with their prices, for the tests of the card and the design page. Every design file is
+  still compared with its card (`src/edit-mode/catalog/shown-price.test.ts`, on the rule's short list: it asks for no price).
+- **The busy owner** touches no design, price or price table here: `editor.editMode.catalog.enabled` is off, so it never tries. It takes away a booking
+  question that no group needs (the group is the email or phone one). "Mark unavailable" is not on the list of what an owner can do.
+- **The timer:** `scheduled` in `worker/index.ts` goes through the template's `scheduledTick`; with the editor off there is only the 15-minute timer,
+  and it runs the payment and booking jobs as before.
+
 ## CI
 
 The a11y job runs in three shards (`a11y shard N of 3`) with an `a11y` aggregate job that is the required check. The
 Playwright cap in `playwright.config.ts` (`globalTimeout`) is 13 minutes per shard and CI uses three workers, which leaves two
-minutes inside the shard job's 15 minute limit. The preview server (`scripts/preview.mjs`) compresses each file once.
+minutes inside the shard job's 15 minute limit. The busy owner's page scans do not follow an `a11y` shard here, as they do in the
+template: on GitHub each shard's own tests take 9 to 12 of the job's 15 minutes, and on pull request 30's first two runs a scan was cut off
+for time after the third shard, then after the first and the second. Both copies are scanned in the required `check` job instead, right
+after the busy owner's checks, with the Google Chrome that GitHub's machines carry (`worker/editor/busy-owner.test.ts`; `copiesToScan` in
+`scripts/test-a11y.mjs` returns none). A fourth shard would also do it, but that is a workflow file. The preview server (`scripts/preview.mjs`) compresses each file once.
 
 **More time for three browser specs.** `edit-mode-catalog.spec.ts` (6 of its 9 tests), `try-it-catalog.spec.ts` (2 of its 4) and
 `edit-mode-sections.spec.ts` (its one long test) call `test.slow()`, which the template's do not: 90 seconds in place of 30. The first

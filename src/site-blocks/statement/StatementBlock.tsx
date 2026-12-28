@@ -7,11 +7,11 @@ import type { BlockProps } from "@/blocks/types";
 import type { ContentOf } from "@/blocks/schema";
 import type { statementDefinition } from "./definition";
 
-export function StatementBlock({ content, variant, anchor, headingId }: BlockProps<ContentOf<typeof statementDefinition.fields>>) {
+export function StatementBlock({ content, variant, anchor, headingId, labelId }: BlockProps<ContentOf<typeof statementDefinition.fields>>) {
   const link = content.link ? <TextLink href={resolveHref(content.link.href)} mark={field("/link/label")}>{content.link.label}</TextLink> : null;
   if (variant === "plain") {
     return (
-      <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
+      <section id={anchor} aria-labelledby={labelId} className="scroll-mt-24">
         <Container className="grid gap-x-16 gap-y-6 lg:grid-cols-[0.8fr_1.2fr]">
           <h2 id={headingId} className="text-h2" {...field("/heading")}>
             <Text>{content.heading}</Text>
@@ -27,7 +27,7 @@ export function StatementBlock({ content, variant, anchor, headingId }: BlockPro
     );
   }
   return (
-    <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
+    <section id={anchor} aria-labelledby={labelId} className="scroll-mt-24">
       <div className="mx-auto max-w-statement px-5.5 md:px-14">
         <h2 id={headingId} className="hl-eyebrow text-eyebrow text-green" {...field("/heading")}>
           <Text>{content.heading}</Text>

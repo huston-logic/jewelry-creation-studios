@@ -8,9 +8,9 @@ import type { ContentOf } from "@/blocks/schema";
 import type { questionsDefinition } from "./definition";
 
 /** Native details, so it works by keyboard and without JavaScript. The plus turns to a minus at once. */
-export function QuestionsBlock({ content, anchor, headingId }: BlockProps<ContentOf<typeof questionsDefinition.fields>>) {
+export function QuestionsBlock({ content, anchor, headingId, labelId }: BlockProps<ContentOf<typeof questionsDefinition.fields>>) {
   return (
-    <section id={anchor} aria-labelledby={headingId} className="scroll-mt-24">
+    <section id={anchor} aria-labelledby={labelId} className="scroll-mt-24">
       <Container className="grid gap-x-16 gap-y-7 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <h2 id={headingId} className="text-h2" {...field("/heading")}>

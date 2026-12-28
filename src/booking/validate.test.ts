@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import bookingFile from "../content/booking.json" with { type: "json" };
+import bookingFile from "../../worker/editor/fixtures/template/src/content/booking.json" with { type: "json" };
 import { exampleBooking } from "./example.ts";
 import { CALENDAR_OFF_MESSAGE, CART_NEEDS_PAYMENTS_MESSAGE, PAID_NEEDS_PAYMENTS_MESSAGE } from "./schema.ts";
 import type { BookingSettings } from "./schema.ts";
@@ -20,7 +20,7 @@ const edit = (change: (data: Loose) => void): unknown => {
 const problems = (data: unknown, options = ON) => validateBooking(data, options);
 const has = (list: string[], text: string) => list.some((line) => line.includes(text));
 
-test("the site's file (with the calendar and payments on, or with taking off and both off) and the example are valid", () => {
+test("the starting file (with the calendar and payments on, or with taking off and both off) and the example are valid", () => {
   assert.deepEqual(validateBooking(bookingFile, ON), []);
   assert.deepEqual(validateBooking({ ...bookingFile, taking: false }, OFF), []);
   assert.deepEqual(problems(exampleBooking), []);
@@ -232,7 +232,6 @@ test("a service may name what it counts; a bad unit is explained", () => {
 test("cart: optional; when set, both names are live services, and taking bookings from it needs payments", () => {
   const cart = { withStones: "workshop", withoutStones: "consultation" };
   assert.deepEqual(problems(edit((d) => (d["cart"] = cart))), []);
-  assert.ok(bookingFile.cart, "the site books from the cart");
   assert.ok(has(problems(edit((d) => (d["cart"] = "workshop"))), '"cart" must be {"withStones"'));
   assert.ok(has(problems(edit((d) => (d["cart"] = { ...cart, extra: "x" }))), '"extra" is not a booking setting here'));
   assert.ok(has(problems(edit((d) => (d["cart"] = { withStones: "workshop" }))), 'cart: "withoutStones" must be the id of a service'));
