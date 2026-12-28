@@ -138,7 +138,8 @@ The template's pull requests #149 to #152 and the split of its page scans are in
 - **Every new sender takes `fromEmail`** (put this back after each template update): an email's From is `config.fromEmail ?? siteEmail`, because Resend
   sends only for the site's own domain (`contact.sendFromEmail`). The template's senders use `siteEmail`. `worker/editor/stopped-email.ts` is one.
 - **The browser specs run on `tests/site-snapshot/`**, all but the page scan. A developer who changes the booking form, prices, catalog settings or
-  any page runs `npm run snapshot:site` in the same change, or the cart, booking and gift certificate specs test the old content. Nothing checks that yet.
+  any page runs `npm run snapshot:site` in the same change, or the cart, booking and gift certificate specs test the old content. `npm run check:snapshot`
+  (in `check:fast` and the required `check`) fails until they have, while the editor is off.
 - **`src/lib/fixtures/two-pieces.json`** holds two designs with their prices, for the tests of the card and the design page. Every design file is
   still compared with its card (`src/edit-mode/catalog/shown-price.test.ts`, on the rule's short list: it asks for no price).
 - **The busy owner** touches no design, price or price table here: `editor.editMode.catalog.enabled` is off, so it never tries. It takes away a booking

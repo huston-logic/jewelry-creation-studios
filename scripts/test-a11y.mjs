@@ -8,17 +8,17 @@
 //
 // On GitHub, for code, the template then scans the busy owner's two copies after the first two shards; this site scans them in the `check` job instead (scripts/busy-owner.mjs, --stage scans).
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SNAPSHOT_DIR, SNAPSHOT_PLACES } from "./site-snapshot.mjs";
+import { hasSnapshot, SNAPSHOT_DIR, SNAPSHOT_PLACES } from "./site-snapshot.mjs";
 import { cleanEnv, copyFolder, makeCopy } from "./site-copy.mjs";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 /** Arguments that never choose which tests run, so both parts surely have some. With any other, each part is asked first. */
 const CHOOSES_NOTHING = /^--(?:shard|trace|repeat-each|workers|retries|timeout|global-timeout|reporter|output|max-failures|fully-parallel|forbid-only|quiet|headed)(?:=|$)/;
 
-export const hasSnapshot = (root) => existsSync(join(root, SNAPSHOT_DIR)) && readdirSync(join(root, SNAPSHOT_DIR)).length > 0;
+export { hasSnapshot };
 
 /** Whether the arguments may leave one of the parts with no tests at all, which Playwright calls an error. A value written apart (`--trace off`) belongs to the argument before it. */
 export function choosesTests(args) {

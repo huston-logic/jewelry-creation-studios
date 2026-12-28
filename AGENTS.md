@@ -102,7 +102,7 @@ npm run typecheck   # tsc --noEmit (site), then tsc --noEmit -p worker
 npm run test:worker # contact Worker tests and src/lib/*.test.ts (node --test, no network); it holds the rule that no test reads what the site editor can write (`src/content/no-content-pins.test.ts`, with the one list `src/settings/owner-writable.ts`: a test uses its own fixture, and may still ask that the site's content is valid), pull request 149's quick guard (`scripts/owner-edits.test.mjs`) and the busy owner's first stage
 npm run test:scripts # scripts/*.test.mjs (node --test, fake diffs, no network)
 npm run build       # static export to ./out
-npm run check:fast  # everything in check except the build: check:config, check:process, lint, typecheck, test:worker, test:scripts, check:content, check:design
+npm run check:fast  # everything in check except the build: check:config, check:snapshot, check:process, lint, typecheck, test:worker, test:scripts, check:content, check:design
 npm run check:content   # every page file against the block library, the block registry and examples, the catalog is up to date (the build runs the page part too)
 npm run check:design    # blocks and the primitives they use take color, type, size and timing only from the tokens; motion rules
 npm run blocks:catalog  # writes docs/BLOCKS.md, docs/blocks.json and the section list in docs/EDITING-LANES.md from the registry
@@ -118,6 +118,7 @@ npm run report:changes   # before and after screenshots of changed pages, render
 npm run strip:images   # removes hidden camera and location data from images added or changed on this branch (--check only reports, --all does every image)
 npm run test:a11y   # Playwright + axe; needs `npm run build` first and an installed Chromium; not part of `npm run check`
 npm run snapshot:site   # client sites: freezes the content the editor's browser specs run on (tests/site-snapshot/); run it after a port or a developer's change to content
+npm run check:snapshot   # tests/site-snapshot/ is the content: the editor is off on this site, so it really compares, and fails until a developer who changed content has run `npm run snapshot:site` (an owner's change/ branch and the busy owner's copies are not compared); part of check:fast, and on GitHub inside test:worker, so in the required `check`
 npm run check:busy  # the busy owner (docs/PROCESS.md rule 21): everything an owner can tap, published into two copies of the site, and this repo's checks on each; `-- --stage checks,scans` is part of `npm run check`; on GitHub the `check` job runs the checks and then both copies' page scans, with the machine's own Google Chrome (inside `test:worker`, on code branches, never on an owner's own `change/` publish); the `a11y` shards scan no copy on this site, because their own tests fill the job (docs/SITE-DIFFERENCES.md)
 npm run test:lighthouse   # Lighthouse CI; needs `npm run build` first and Google Chrome; not part of `npm run check`
 npm run test:sheet   # Edit mode's sheet specs at 390 wide in Chromium and WebKit (playwright.sheet.config.ts); needs `npm run build` first and `npx playwright install webkit` once; not part of CI
