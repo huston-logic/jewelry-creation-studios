@@ -57,11 +57,11 @@ not merge itself.
 3. On GitHub choose **Create a merge commit**. When `/site-version.json` on the live site names that merge, send one message through the contact
    form, put one ring in the cart and open `/book` (no need to pay).
 
-**Then look at and merge #30** (the template's #149 to #153: no test may depend on this site's words or prices, a "busy owner" check
+**Then look at and merge #30** (the template's #149 to #155: no test may depend on this site's words or prices, a "busy owner" check
 that makes every change an owner could make and runs the checks on the result, and a change that is stopped loses nothing). The editor is
 still off here, so a visitor gets the same pages: 680 screenshots match `main`. It contains #29, so merge #29 first; #30 then shows only
-its own three commits. Choose **Create a merge commit** again, and repeat step 3 above. Its three accessibility jobs were estimated at 12 to
-13 of their 15 minutes: if one runs out of time, tell Claude (the fix is a fourth job, a workflow file, so yours to copy in).
+its own commits. Choose **Create a merge commit** again, and repeat step 3 above. The busy owner's page scans run in the `check` job
+here (8 min 40 s on GitHub), because the accessibility jobs have no room for them: see the next item.
 
 **One file for you to copy in: five accessibility jobs instead of three.** This site's browser tests have outgrown three jobs: on #30
 the first one took 14 min 17 s of its 15-minute limit, and the same tests took under 9 minutes on another run, so a slow machine at
