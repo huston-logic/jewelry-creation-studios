@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SHARED_SCRIPT } from "./edit-mode/shared.generated.ts";
 import { beforeEach, test } from "node:test";
 import { DEFAULT_UPLOADS } from "../config.ts";
 import { resetAccessKeyCache } from "./access.ts";
@@ -105,7 +106,9 @@ test("the script is served with its boot line and never assigns HTML", async () 
   assert.equal(boot.colors.green, "#1e4fa3");
   assert.equal(typeof boot.photoBytes, "number");
   assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\son[a-z]+=/);
-  assert.doesNotMatch(text, /[`]|\$\{/);
+  // The hand-written script lives in a raw template string, so it has neither; the generated rules (shared.generated.ts) are a JSON string and may.
+  assert.ok(text.includes(SHARED_SCRIPT));
+  assert.doesNotMatch(text.replace(SHARED_SCRIPT, ""), /[`]|\$\{/);
 });
 
 test("a headline and a photo: save, reload the draft, review, publish, go live, undo", async () => {
@@ -232,13 +235,15 @@ test("every Edit mode route is a 404 while Edit mode is off, and the owner page 
   for (const name of ["draft", "revert", "discard", "review", "publish", "undo"]) {
     assert.equal((await r.json(`/owner/edit/${name}`, {})).status, 404, name);
   }
-  assert.doesNotMatch(await (await r.get("/owner")).text(), /Edit this site/);
+  const off = await (await r.get("/owner")).text();
+  assert.doesNotMatch(off, /href="\/owner\/edit"/);
+  assert.match(off, /Edit mode isn(&#39;|')t on for this site yet\./);
 });
 
 test("with Edit mode on the owner page offers Edit this site; the routes still need the signed-in owner", async () => {
   const r = rig();
   const home = await (await r.get("/owner")).text();
-  assert.match(home, /<a class="btn primary" href="\/owner\/edit">Edit this site<\/a>/);
+  assert.match(home, /<a href="\/owner\/edit">Edit this site<\/a>/);
   assert.match(home, /Change words and photos right on your pages, then publish with one button\./);
   for (const path of ["/owner/edit", "/owner/edit/editor.js", "/owner/edit/state"]) {
     assert.equal((await handleOwner(new Request(`${SITE}${path}`), r.ctx)).status, 401, path);

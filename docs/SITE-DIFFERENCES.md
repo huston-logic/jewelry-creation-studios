@@ -13,6 +13,41 @@ booking and gift card settings files, the booking form, the cart and booking com
 (`CATALOG_FORBIDDEN_PATHS` reading `CONTACT_PATH`); it is not taken, because `CONTACT_PATH` is `/contact` here and the file
 stays as it was (`src/collections/site-validate.ts` reads the list as strings).
 
+## Edit mode's catalog and price code, off and beside the catalog's own
+
+`editor.editMode.catalog.enabled` is `false`. The template's build changed `src/catalog/`; those files stay as they are here, and
+what the editor needs from the change lives in `src/edit-mode/catalog/`:
+
+- `scale.ts` (raising or lowering prices by a percent) and `plain-problems.ts` (the validator's sentences in plain words, with the
+  sentences only this site's `src/catalog/validate.ts` writes). Prices per design keep cents (`0.01`), exact prices stay whole.
+- `shown-price.ts` returns the words on the design's card (the materials range, `listPrice`), never a price of its own. Its test
+  compares it with the card for every design file.
+- **Marking a design "not available right now" is left out** (`available` in the template): the catalog's price data, the cart and the
+  checkout here do not know the field, so a marked design could still be booked and paid for. To take a design down, archive it.
+
+Two other parts would need a change in the payment or booking code and are left out:
+
+- **Bookings and orders are not counted** for the monthly note (`COUNTS_SALES` in `scripts/owner-note/sources.mjs`); contacts and other
+  forms are. The note says "not connected" for them, never 0.
+- Certificate, booking and order routes keep this site's own code and tests (`worker/quote.ts`, `worker/forms.ts` included).
+
+`npm run provision` and its page stay in the template's repo.
+
+## Settings: everything new is off
+
+`editor.enabled`, `editor.uploads.enabled`, `editor.signInLink`, `editMode.enabled`, `ai`, `bigAsks`, `tryIt`, `nudges`, `reviews`,
+`catalog`, `timed.rebuild` and the three `motion` options are off in `site.config.ts` (the template ships `editMode.enabled` and
+`nudges.enabled` on). `src/content/handoff.json` names no plan yet, so the owner's guide builds as a draft until Grant fills it in.
+
+**What a production build has that it had not.** With everything off, every page looks as before the port. The build differs in three
+ways: class names on two pages (Home, see "Words on this site's dark bands", and `/contact/thanks`, whose text width is now the token of
+the same size), the script and style files, and one new public file, `/_timed.json` (the days on which a page would change by itself; none here).
+`public/_headers` also has the template's rule for `/brand/*.svg`.
+
+**The timer for things that end on a date is not wired here.** The template's 15-minute timer (`scheduled` in `worker/contact.ts`) also
+asks for a new build (`runTimed` in `worker/timed.ts`); on this site it is as it was before the port, because it finishes payments and
+removes booking holds. So before `timed.rebuild` is ever turned on here, the timer must be wired in a reviewed change of its own.
+
 ## Brand: `fixedBrand` is `true`
 
 The colors are this site's gold palette (STYLE-GUIDE section 2), the logo is the drawn mark in `public/brand/` (never
@@ -61,7 +96,13 @@ update must keep it.
   shows the booking block with its services; all are removed from a production build.
 - **The cart** `/cart` is a noindex code page.
 
+- **The search data** on Home holds the address and the phone number, never opening hours or days off (`src/lib/organization-jsonld.ts`
+  is this site's own; the template's adds the hours of a staffed location).
+
 ## This site's own blocks
+
+Their labels are plain owner words, and `questions` says it answers the FAQ job (`serves`). `tests/a11y/taps/words-sweep-site.spec.ts` taps
+every live page of this site and fails on a word an owner would not know.
 
 The nine blocks in `src/site-blocks/` (closing-photo, facts-row, feature, image-tiles, photo-band, questions,
 slideshow-hero, statement, step-columns) mark every text field, button label and photo for Edit mode (`field()`); a build with
@@ -85,3 +126,8 @@ section, the other page and the menu room from the page files (`edit-sheet-suppo
 The a11y job runs in three shards (`a11y shard N of 3`) with an `a11y` aggregate job that is the required check. The
 Playwright cap in `playwright.config.ts` (`globalTimeout`) is 13 minutes per shard and CI uses three workers, which leaves two
 minutes inside the shard job's 15 minute limit. The preview server (`scripts/preview.mjs`) compresses each file once.
+
+**More time for three browser specs.** `edit-mode-catalog.spec.ts` (6 of its 9 tests), `try-it-catalog.spec.ts` (2 of its 4) and
+`edit-mode-sections.spec.ts` (its one long test) call `test.slow()`, which the template's do not: 90 seconds in place of 30. The first
+two scan `/blocks` with axe twice or more in one test, and that page is longer here because it also shows this site's own sections. The
+third walks through sections, a new page, a publish and an undo in one test. Only the time allowed changed, no assertion.

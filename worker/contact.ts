@@ -10,6 +10,7 @@ import { appendRowViaAppsScript } from "./apps-script.ts";
 import { leadSource, readAttribution } from "./attribution.ts";
 import { workerConfig, type WorkerConfig } from "./config.ts";
 import { sendEmail } from "./email.ts";
+import { makeTally, type CountKind } from "./counts.ts";
 import { log, resolveMode, type ContactEnv, type Mode, type SaveStatus } from "./env.ts";
 import { findForm, formFiles, formSpec, TOKEN_KEY, type Delivery, type FormSource, type LazySpec, type SubmissionSpec } from "./forms.ts";
 import type { GiftCardDeps, MakeCertificate } from "./gift-cards/deps.ts";
@@ -114,7 +115,7 @@ function contactSpec(config: WorkerConfig): SubmissionSpec<ContactSubmission> {
   };
 }
 
-async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T> | LazySpec<T>, request: Request, env: ContactEnv, url: URL): Promise<Response> {
+async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T> | LazySpec<T>, request: Request, env: ContactEnv, url: URL, tally?: (kind: CountKind, mode: Mode) => void, kind: CountKind = "contact"): Promise<Response> {
   const head = "head" in given ? given.head : given;
   const mode = resolveMode(env.SITE_ENV, url.hostname, config.workerName, config.previewHostSuffix);
   if (!mode) {
@@ -242,6 +243,8 @@ async function handleSubmission<T>(config: WorkerConfig, given: SubmissionSpec<T
   }
   if (!notified) log(config.destination === "pipeline" ? "notify_failed_pipeline_saved" : "notify_failed_sheet_saved");
 
+  // The monthly count (worker/counts.ts) is scheduled, never awaited, and never changes the answer below.
+  tally?.(kind, mode);
   return json(200, await spec.finish({ config, env, siteEmail, bookingUrl }, submission, mode, id));
 }
 
@@ -323,6 +326,9 @@ export function createWorker(config: WorkerConfig, forms: FormSource = formFiles
         if (!deps) return json(500, { ok: false, error: "failed" });
         return runsOn(config.payments, ctx, handleBookingRoute(url.pathname, request, deps));
       }
+      // The monthly count covers the contact form and the other forms only: a booking or an order is not counted on this site, because
+      // that would change the payment and booking code (docs/SITE-DIFFERENCES.md).
+      const tallyFor = (kind: CountKind, mode: Mode): void => makeTally(env.EDITOR_KV, ctx, mode === "production", options.now)(kind);
       const isContact = url.pathname === "/api/contact";
       const formId = url.pathname.startsWith(FORMS_PREFIX) ? url.pathname.slice(FORMS_PREFIX.length) : null;
       if (!isContact && formId === null) return json(404, { error: "not_found" });
@@ -340,14 +346,14 @@ export function createWorker(config: WorkerConfig, forms: FormSource = formFiles
         if (quoteExtras && formId === QUOTE_FORM_ID) {
           // Fail closed: without the site's catalog data the Worker has no prices to compute from. It is read after the cheap checks.
           const lazy = quoteLazySpec(config, def, () => loadCatalogData(env, url.href));
-          formResponse = (req) => handleSubmission(config, lazy, req, env, url);
+          formResponse = (req) => handleSubmission(config, lazy, req, env, url, tallyFor, "form");
         } else {
           const spec = formSpec(config, def, formId);
-          formResponse = (req) => handleSubmission(config, spec, req, env, url);
+          formResponse = (req) => handleSubmission(config, spec, req, env, url, tallyFor, "form");
         }
       }
       if (request.method !== "POST") return json(405, { error: "method_not_allowed" }, { allow: "POST" });
-      return formResponse ? formResponse(request) : handleSubmission(config, contactSpec(config), request, env, url);
+      return formResponse ? formResponse(request) : handleSubmission(config, contactSpec(config), request, env, url, tallyFor, "contact");
     },
     /**
      * The cron (every 15 minutes, only while `booking` and `payments` are on, or on a PayPal site): removes the holds of closed checkouts

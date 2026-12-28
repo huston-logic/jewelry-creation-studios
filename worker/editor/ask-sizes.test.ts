@@ -372,9 +372,10 @@ test("when our own side fails (GitHub cannot be read for the outline) the extra 
   const r = await rig();
   r.queue.push(() => medium());
   await ask(r, "make the whole guide friendlier");
-  const tree = r.t.github.tree.bind(r.t.github);
-  r.t.github.tree = async () => {
-    throw new GitHubError(503, "read tree");
+  // A tree is read once per editor (its sha never changes), so GitHub going down shows at the head of main, which is read every time.
+  const head = r.t.github.headOfMain.bind(r.t.github);
+  r.t.github.headOfMain = async () => {
+    throw new GitHubError(503, "read branch");
   };
   const down = await build(r);
   assert.equal(down.status, 502);
@@ -383,7 +384,7 @@ test("when our own side fails (GitHub cannot be read for the outline) the extra 
   assert.equal(r.requests.length, 1, "the plan call was never made");
 
   // GitHub is back: the same say-back builds.
-  r.t.github.tree = tree;
+  r.t.github.headOfMain = head;
   r.queue.push((body) => toolReply(PLAN_TOOL, { steps: [step("change_text", "/guide", { field: idOf(body, "/guide", "The guide"), text: "Your friendly guide" })], left_out: [] }));
   const built = await build(r);
   assert.equal(built.body.outcome, "done", JSON.stringify(built.body));
@@ -584,7 +585,7 @@ test("one page too big for the outline is cut by whole sections, stays valid JSO
 
 test("the outline marks a hidden section and a list's hidden items, and numbers items in the owner's order", () => {
   const field = (pointer: string, value: string) => ({ pointer, kind: "text" as const, label: pointer, max: 90, min: 1, required: true, value });
-  const entry = (key: string, type: string, hidden = false) => ({ key, type, variant: "default", title: type, isNew: false, removed: false, moved: false, hidden, fileHidden: hidden, keep: null, up: null, down: null });
+  const entry = (key: string, type: string, hidden = false) => ({ key, type, variant: "default", title: type, heading: "", isNew: false, removed: false, moved: false, hidden, fileHidden: hidden, keep: null, up: null, down: null });
   const ctx = buildPlanContext(
     {
       pages: [
@@ -594,7 +595,7 @@ test("the outline marks a hidden section and a list's hidden items, and numbers 
           isNew: false,
           blocks: [{ index: 1, type: "faq", fields: [field("/heading", "Questions")] }],
           layout: { page: "/p", isNew: false, entries: [entry("0", "hero"), entry("1", "faq"), entry("2", "steps", true)] },
-          lists: [{ block: 1, pointer: "/items", label: "Questions", itemLabel: "Question", min: 1, max: 5, live: 3, removed: [], added: [], refs: [2, 0, 1], moved: true, hidden: [0], fileHidden: [], canAdd: true, canRemove: true }],
+          lists: [{ block: 1, pointer: "/items", label: "Questions", itemLabel: "Question", itemWord: "Question", min: 1, max: 5, live: 3, removed: [], added: [], refs: [2, 0, 1], moved: true, hidden: [0], fileHidden: [], canAdd: true, canRemove: true, needsPhoto: false, fields: [] }],
         },
       ],
       draftEdits: [],
@@ -668,4 +669,36 @@ test("the triage prompt explains the sizes in plain rules and sends the files as
   const files = JSON.parse(/<files>(.*?)<\/files>/s.exec(body.messages[0].content)?.[1] ?? "null") as { id: string; name: string }[];
   assert.equal(files.length, 1);
   assert.equal(files[0].name, "Shop front");
+});
+
+async function logged(run: () => Promise<unknown>): Promise<string> {
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  try {
+    await run();
+  } finally {
+    console.log = original;
+  }
+  return lines.join("\n");
+}
+
+test("a suggestion and a plan that hit the platform's call limit log a fixed reason and name the limit, never the error's text", async () => {
+  const r = await rig();
+  const limit = () => {
+    throw new Error("Too many subrequests by single Worker invocation. sk-secret");
+  };
+  r.queue.push(limit);
+  const suggested = await logged(() => post(r, "/owner/edit/ask/suggest", { page: "/guide", pointer: "/blocks/1/content/heading", style: "shorter" }));
+  assert.match(suggested, /"event":"suggest_no_answer","status":0,"reason":"limit"/);
+  assert.match(suggested, /"event":"platform_call_limit","where":"assistant"/);
+  assert.doesNotMatch(suggested, /sk-secret|subrequests/);
+
+  r.queue.push(() => medium());
+  await ask(r, "make the whole guide friendlier");
+  r.queue.push(limit);
+  const planned = await logged(() => build(r));
+  assert.match(planned, /"event":"plan_no_answer","status":0,"reason":"limit"/);
+  assert.match(planned, /"event":"platform_call_limit","where":"assistant"/);
+  assert.doesNotMatch(planned, /sk-secret|subrequests/);
 });

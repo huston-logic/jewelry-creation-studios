@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { activate, axeClean, expectNoWrites, expectShortened, headline, HEADLINE, HEADLINE_RAW, openSheet, sheet, watch, webkitHeaders } from "./edit-sheet-support";
+import { activate, axeClean, expectNoWrites, expectShortened, headline, HEADLINE, HEADLINE_RAW, sheet, watch, webkitHeaders, openAsk } from "./edit-sheet-support";
 
 // Try-it mode, build 10 (V2, A1) at 390 wide, no sign-in, with the demo AI off: the fourth sample ask builds a new Events page with three
 // sample events in the tab, then offers three choices; every sample's first change is scrolled to and outlined before it changes, and a
@@ -14,24 +14,16 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
 
   const note = (page: Page): Locator => page.getByRole("region", { name: "What changed" });
 
-  async function openAsk(page: Page, touch: boolean): Promise<Locator> {
-    const dlg = await openSheet(page, headline(page), touch);
-    await activate(page, dlg.getByRole("button", { name: /^(Text|Button)$/ }), touch);
-    await activate(page, dlg.getByRole("button", { name: "Rewrite it for me", exact: true }), touch);
-    const ask = sheet(page, /Change this page|Something else/);
-    await expect(ask).toBeVisible();
-    return ask;
-  }
   const touchOf = (testInfo: { project: { name: string } }): boolean => testInfo.project.name !== "desktop";
 
-  test("the fourth sample is labeled Sample, said back in two parts, and Build lands a new Events page with three sample events as one Undo step", async ({ page }, testInfo) => {
+  test("the fourth sample is in the sample group, said back in two parts, and Build lands a new Events page with three sample events as one Undo step", async ({ page }, testInfo) => {
     const touch = touchOf(testInfo);
     const seen = watch(page);
     await page.goto("/?try-it");
     const bar = page.getByRole("region", { name: "Edit mode demo" });
     await expect(bar.getByText("No changes yet")).toBeVisible();
-    const ask = await openAsk(page, touch);
-    const sample = ask.getByRole("button", { name: new RegExp("^" + EVENTS + " Sample$") });
+    const ask = await openAsk(page, headline(page), touch);
+    const sample = ask.getByRole("button", { name: new RegExp("^" + EVENTS + "$") });
     await expect(sample).toBeVisible();
     expect((await sample.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await activate(page, sample, touch);
@@ -52,7 +44,7 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
       await expect(changed.getByRole("button", { name, exact: true })).toBeVisible();
       expect((await changed.getByRole("button", { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
-    await expect(bar.getByText(/changes, only in this tab/)).toBeVisible();
+    await expect(bar.getByText(/\d+ changes?/)).toBeVisible();
     await expect(bar.getByRole("button", { name: /^Undo: your ask: Make me an events page/ })).toBeVisible();
     await axeClean(page);
 
@@ -62,7 +54,7 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
     await expect(changed.getByText("On your own site, this sends your request to Huston Logic.")).toBeVisible();
 
     // Add my events myself opens New on the events list.
-    const before = await bar.getByRole("button", { name: /changes, only in this tab/ }).innerText();
+    const before = await bar.getByRole("button", { name: /\d+ changes?/ }).innerText();
     await activate(page, changed.getByRole("button", { name: "Add my events myself", exact: true }), touch);
     const news = sheet(page, "New");
     await expect(news).toBeVisible();
@@ -70,16 +62,38 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
     const form = sheet(page, "Add an event");
     await expect(form.getByLabel("Name")).toBeFocused();
     await form.getByLabel("Name").fill("Pottery night");
-    await form.getByLabel("Starts").fill("2099-06-05T19:00");
-    await form.getByLabel("Place").fill("The studio");
-    await form.getByLabel("Description").fill("Bring a friend and make a bowl.");
-    await activate(page, form.getByRole("button", { name: "Add this event", exact: true }), touch);
+    await form.getByLabel("Day", { exact: true }).fill("2099-06-05");
+    await form.getByLabel("Starts (optional)", { exact: true }).fill("19:00");
+    await form.getByLabel("Description (optional)", { exact: true }).fill("Bring a friend and make a bowl.");
+    await activate(page, form.getByRole("button", { name: "Save", exact: true }), touch);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await bar.getByRole("button", { name: /changes, only in this tab/ }).innerText()).not.toBe(before);
+    expect(await bar.getByRole("button", { name: /\d+ changes?/ }).innerText()).not.toBe(before);
 
     // Drop it is one Undo step for the build (the added event goes first, then the build).
     await activate(page, changed.getByRole("button", { name: "Drop it", exact: true }), touch);
     expectNoWrites(seen);
+  });
+
+  test("Drop it pressed in the very tick the note is drawn takes the build back", async ({ page }, testInfo) => {
+    const touch = touchOf(testInfo);
+    await page.addInitScript(() => {
+      const base = Element.prototype.appendChild;
+      Element.prototype.appendChild = function <T extends Node>(node: T): T {
+        const added = base.call(this, node) as T;
+        if (node instanceof HTMLButtonElement && node.textContent === "Drop it") queueMicrotask(() => node.click());
+        return added;
+      };
+    });
+    await page.goto("/?try-it");
+    const bar = page.getByRole("region", { name: "Edit mode demo" });
+    await expect(bar.getByText("No changes yet")).toBeVisible();
+    const ask = await openAsk(page, headline(page), touch);
+    await activate(page, ask.getByRole("button", { name: new RegExp("^" + EVENTS) }), touch);
+    const loaded = page.waitForEvent("load");
+    await activate(page, sheet(page, "Sample answer").getByRole("button", { name: "Build", exact: true }), touch);
+    await loaded;
+    await expect(bar.getByText("No changes yet")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Open evening" })).toHaveCount(0);
   });
 
   test("Drop it takes the whole build back in one step", async ({ page }, testInfo) => {
@@ -87,11 +101,14 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
     await page.goto("/?try-it");
     const bar = page.getByRole("region", { name: "Edit mode demo" });
     await expect(bar.getByText("No changes yet")).toBeVisible();
-    const ask = await openAsk(page, touch);
+    const ask = await openAsk(page, headline(page), touch);
     await activate(page, ask.getByRole("button", { name: new RegExp("^" + EVENTS) }), touch);
     await activate(page, sheet(page, "Sample answer").getByRole("button", { name: "Build", exact: true }), touch);
     await expect(note(page)).toBeVisible();
+    // The new page goes, so the demo loads the page it came from again: wait for that load, which a busy computer can make slow.
+    const loaded = page.waitForEvent("load");
     await activate(page, note(page).getByRole("button", { name: "Drop it", exact: true }), touch);
+    await loaded;
     await expect(bar.getByText("No changes yet")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Open evening" })).toHaveCount(0);
   });
@@ -102,7 +119,7 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
     const bar = page.getByRole("region", { name: "Edit mode demo" });
     await expect(bar.getByText("No changes yet")).toBeVisible();
     const original = await headline(page).innerText();
-    const ask = await openAsk(page, touch);
+    const ask = await openAsk(page, headline(page), touch);
     await activate(page, ask.getByRole("button", { name: /^Make the whole page friendlier/ }), touch);
     // The page is scrolled away from the changes when Build is pressed; the page records what happens to the headline.
     await page.evaluate((headlineSelector) => {
@@ -146,7 +163,7 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
       const seen: string[] = ((window as unknown as { __fades: string[] }).__fades = []);
       new MutationObserver(() => seen.push(node.style.opacity)).observe(node, { attributes: true, attributeFilter: ["style"] });
     }, HEADLINE.selector);
-    const ask = await openAsk(page, touch);
+    const ask = await openAsk(page, headline(page), touch);
     await activate(page, ask.getByRole("button", { name: /^Make this headline shorter/ }), touch);
     await expectShortened(headline(page), HEADLINE_RAW);
     await expect(note(page).getByText(/^Changed: /)).toBeVisible();
@@ -164,7 +181,7 @@ test.describe("the demo's events sample and show what changed, at 390 wide", () 
       const seen: string[] = ((window as unknown as { __fades: string[] }).__fades = []);
       new MutationObserver(() => seen.push(node.style.opacity)).observe(node, { attributes: true, attributeFilter: ["style"] });
     }, HEADLINE.selector);
-    const ask = await openAsk(page, touch);
+    const ask = await openAsk(page, headline(page), touch);
     await activate(page, ask.getByRole("button", { name: /^Make this headline shorter/ }), touch);
     await expectShortened(headline(page), HEADLINE_RAW);
     await expect(note(page).getByText(/^Changed: /)).toBeVisible();

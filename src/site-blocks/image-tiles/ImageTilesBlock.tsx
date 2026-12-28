@@ -19,7 +19,7 @@ export function ImageTilesBlock({ content, anchor, headingId }: BlockProps<Conte
           <Text>{content.heading}</Text>
         </h2>
       </Container>
-      <ul role="list" className={`hl-strip mx-auto max-w-page gap-4 px-5.5 pb-2 md:px-14 lg:gap-7 ${content.tiles.length === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
+      <ul role="list" className={`hl-tiles mx-auto max-w-page gap-4 px-5.5 pb-2 md:px-14 lg:gap-7 ${content.tiles.length === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
         {content.tiles.map((tile, index) => (
           <li key={index}>
             <div className="relative aspect-photo-4-5 overflow-hidden bg-tint" {...field(`/tiles/${index}/image`)}>

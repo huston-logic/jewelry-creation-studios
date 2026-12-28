@@ -57,6 +57,8 @@ import { field } from "@/edit-mode/markers";
 - `Button` and `TextLink` take `mark` for a button's label (`mark={field("/action/label")}`), `Photo` takes `mark` for an
   image field, and `HeroContent` takes `marks={{ eyebrow, title, intro }}`. To mark text that shares its element with
   other things, wrap it in `Marked` (`@/edit-mode/Marked`), which adds a `span` only when a mark is present.
+- The owner reads a plain word for each field, never its `label`. Add `word` to a field, or `itemWord` to a list, only where the rule
+  picks a wrong one; it must be one of `OWNER_WORDS` (docs/EDITING.md, "Owner words").
 - Marks add nothing to a production build with Edit mode off: `field()` returns an empty object, so the HTML is
   unchanged. They are attributes only and never change how the page looks.
 - Mark every text field, every button label and every image field the block shows, including those inside lists and
@@ -88,6 +90,22 @@ content, so the component never sees it; the editor maps places on the page back
 A list taken from a collection (posts, team, testimonials) is not this: its items are documents. `npm run build` and then
 `npm run report:lists` lists every block (and every repeat in the `/blocks` showcase whose marks carry no list index) that breaks
 the rule. It is a report, not a gate; the template's own blocks come out clean.
+
+## Say which jobs your section answers
+
+Quick changes, **New** and the owner home offer a job only where the site has the thing. They know the library's sections by type and
+find photos, prices (a field named `price`) and buttons by themselves; a section of yours says what else it is with `serves` in its
+definition, a list of needs from `src/edit-mode/jobs.ts`:
+
+- `faq`, `services`, `gallery`, `beforeAfter`, `video`, `team`: the section holds that kind of list, as a `list` of `object`s the
+  owner can add to (above), and the job presses that list's Add. (A list of a collection's items, such as team members kept as files,
+  uses the library's section: a change to an item is only known to show there.)
+- `priceList`: a list whose price field is named `price`. `offer` and `hiring`: the part itself. These jobs point inside the section;
+  when two of your sections serve the same one, the first on the site is used.
+- `hours`: the section draws the business's opening hours, its days off and its hours note, all three, as `BusinessDetailsBlock`
+  does: `docMark(BUSINESS_KEY)` around a `<dl>` marked `field("/hours")` and one marked `field("/specialHours")` (each row a `<div>`
+  of `<dt>` and `<dd>`) and the note marked `field("/hoursNote")`. The editor then takes a day off as shown there, and no longer
+  says it only at the top of the site.
 
 ## Images the owner can change
 

@@ -36,6 +36,9 @@ After changing `destination` or `sheetWriter`, run `npm run sync:config` and com
 | `STRIPE_WEBHOOK_SECRET` | The signing secret of the site's Stripe webhook endpoint (`whsec_...`), for `https://<site domain>/api/payments/stripe`. Test mode has its own endpoint and secret. | Only when `payments.provider` is `"stripe"` in `site.config.ts` | `npx wrangler secret put STRIPE_WEBHOOK_SECRET` | `npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET` (the test endpoint's secret) |
 | `PAYPAL_CLIENT_ID` | The client ID of the client's PayPal REST app: the Live app's in production, the Sandbox app's in previews. The Worker talks to live PayPal only in production and to the sandbox only in previews, so keys of the wrong kind are refused and nothing is made. | Only when `payments.provider` is `"paypal"` (then neither Stripe secret is used) | `npx wrangler secret put PAYPAL_CLIENT_ID` | `npx wrangler preview base-config secret put PAYPAL_CLIENT_ID` (the sandbox one) |
 | `PAYPAL_CLIENT_SECRET` | The same app's secret. | As above | `npx wrangler secret put PAYPAL_CLIENT_SECRET` | `npx wrangler preview base-config secret put PAYPAL_CLIENT_SECRET` (the sandbox one) |
+| `REBUILD_HOOK_URL` | **Optional.** The address of a Cloudflare Workers Builds deploy hook for the production branch (`https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/<id>`). Anyone who has it can start a build, so it is kept as a secret. The timer posts to it when an announcement, a day off or an event has ended, so it comes off the site on its own. | Only when `timed.rebuild` is true in `site.config.ts`; with it missing, ended things come down at the next publish | `npx wrangler secret put REBUILD_HOOK_URL` | Never: previews do not rebuild themselves |
+
+`REBUILD_HOOK_URL` is never in the `secrets.required` list in `wrangler.jsonc`, so a site without it still deploys. To make the hook: Cloudflare dashboard, Workers & Pages, the site's Worker, Settings, Builds, Deploy Hooks; name it "Ended things" and pick the production branch. Then set the secret, set `timed: { rebuild: true }` in `site.config.ts` (it needs the business's own time zone), run `npm run sync:config` and open a pull request. The Connections page says "Connected" only when the timer would really use it (the setting is on and the address is a deploy hook, with nothing after the id), and never shows its value.
 
 `ANTHROPIC_API_KEY` is the one secret the ask box adds (see [docs/EDITING.md](EDITING.md), "The ask box"). Set a monthly spending limit on the Anthropic workspace that holds it. That limit is the backstop to the code's credit caps.
 
@@ -44,6 +47,8 @@ After changing `destination` or `sheetWriter`, run `npm run sync:config` and com
 Setup for payments is in [docs/PAYMENTS.md](PAYMENTS.md). Setup for booking, including its calendar, is in [docs/BOOKING.md](BOOKING.md).
 
 `INTAKE_SECRET` is also set on the Pipeline app copy, with the same value. The Worker never sends it to a browser.
+
+The monthly note (docs/TRACKING.md, "Reports for the monthly note") adds **no new secret name**. `npm run owner-note` reads a service account key from a file on Grant's Mac, named by the environment variable `GOOGLE_REPORTS_KEY_FILE`; the file stays outside every repo and is never printed. The Connections page checks the existing name `GOOGLE_SERVICE_ACCOUNT_KEY` by name only. The monthly counts use the editor's existing `EDITOR_KV` binding.
 
 ## Bindings (not secrets)
 

@@ -38,6 +38,12 @@ export const testEditorConfig = (overrides: Partial<EditorConfig> = {}): EditorC
   fixedBrand: false,
   fixedMenu: false,
   editMode: true,
+  catalog: false,
+  booking: false,
+  giftCards: false,
+  reviews: false,
+  // Off here, unlike the template: the test clock is New Year's Day, so every page and home would carry a question.
+  nudges: { enabled: false, country: "US" },
   ask: DEFAULT_ASK_SETTINGS,
   ...overrides,
 });
@@ -65,7 +71,16 @@ export class FakeKv {
     this.written.add(key);
   }
 
-  async get(key: string, type?: "json" | "text"): Promise<unknown> {
+  async get(key: string | string[], type?: "json" | "text"): Promise<unknown> {
+    if (Array.isArray(key)) {
+      // A bulk read is one operation and holds at most 100 keys, as in Workers KV.
+      if (key.length > 100) throw new Error("KV GET_BULK failed: 400 Bad Request (more than 100 keys)");
+      return new Map(key.map((name) => [name, this.read(name, type)]));
+    }
+    return this.read(key, type);
+  }
+
+  private read(key: string, type?: "json" | "text"): unknown {
     const entry = this.store.get(key);
     if (!entry) return null;
     return type === "json" ? JSON.parse(entry.value) : entry.value;
@@ -85,6 +100,11 @@ export class FakeKv {
   async list(options?: { prefix?: string }): Promise<{ keys: { name: string }[]; list_complete: true }> {
     const prefix = options?.prefix ?? "";
     return { keys: [...this.store.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })), list_complete: true };
+  }
+
+  /** Every key but the cache of file texts (`blob:<sha>`), which any read of the site fills. */
+  keysExceptBlobs(): string[] {
+    return [...this.store.keys()].filter((key) => !key.startsWith("blob:"));
   }
 
   ttlOf(key: string): number | undefined {

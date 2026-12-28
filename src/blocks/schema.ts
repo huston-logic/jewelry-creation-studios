@@ -2,6 +2,7 @@
 // both load it), so no aliases, enums or parameter properties. Content types are inferred from the field schema, so a
 // component's props and the content check can never disagree.
 import type { CollectionKind } from "../collections/schema.ts";
+import type { ServedNeed } from "../edit-mode/jobs.ts";
 import { CONTACT_PATH, THANKS_PATH } from "./contact-path.generated.ts";
 
 export const MENU_PLACES = ["header", "footer", "legal"] as const;
@@ -65,7 +66,11 @@ export type ImageFocus = (typeof IMAGE_FOCUS)[number];
 /** A PDF a link may point to: /files/<lowercase words and digits joined by hyphens>.pdf */
 export const FILE_LINK_RE = /^\/files\/[a-z0-9]+(?:-[a-z0-9]+)*\.pdf$/;
 
-type FieldBase = { label: string; help?: string };
+/**
+ * `label` is for the AI, the chat tools and the docs. `word` is what the owner reads in Edit mode: one of `OWNER_WORDS`
+ * (src/edit-mode/owner-words.ts), given only where that file's rule would pick a wrong one.
+ */
+type FieldBase = { label: string; help?: string; word?: string };
 /** A field is required unless it says `required: false`. */
 type Optionality = { required?: boolean };
 
@@ -100,14 +105,16 @@ export type ListField = FieldBase & Optionality & {
   of: Field;
   min: number;
   max: number;
+  /** What the owner reads for one item in Edit mode, one of `OWNER_WORDS`; given only where the rule would pick a wrong one. */
+  itemWord?: string;
   /** Optional fields of the list's items that every item gives or none does (for example a photo on every idea). */
   together?: readonly string[];
 };
 export type ObjectField = FieldBase & Optionality & { kind: "object"; fields: Fields };
 /** A calendar date written YYYY-MM-DD. */
 export type DateField = FieldBase & Optionality & { kind: "date" };
-/** A calendar date and a time of day written YYYY-MM-DDTHH:MM, in the site's time zone. */
-export type DateTimeField = FieldBase & Optionality & { kind: "datetime" };
+/** A calendar date and a time of day written YYYY-MM-DDTHH:MM, in the site's time zone. With `dayAlone` the time may be left out (YYYY-MM-DD). */
+export type DateTimeField = FieldBase & Optionality & { kind: "datetime"; dayAlone?: true };
 /** A whole number from `min` to `max`, or (with `decimals`) a number with at most that many decimals. */
 export type NumberField = FieldBase & Optionality & { kind: "number"; min: number; max: number; decimals?: number };
 /** The id of a live form (src/content/forms/<id>.json) other than the contact form. */
@@ -233,6 +240,14 @@ export type BlockDefinition<F extends Fields = Fields> = {
   collection?: CollectionKind;
   /** A list block that shows its own empty text, so it stays on the page (and in the picker) with no items. */
   showsWhenEmpty?: true;
+  /**
+   * For a site's own section: which of the owner's jobs it answers (`Need` in src/edit-mode/jobs.ts), such as `["faq"]` for a list of
+   * questions, so Quick changes and New offer that job and bring the owner here. `"hours"` says it draws the business's opening hours, its
+   * days off and its hours note. The library's sections are listed in src/edit-mode/capabilities.ts.
+   */
+  serves?: readonly ServedNeed[];
+  /** The name of the date field that holds the section's last day: the day after it, the build leaves the section out of the page (ends.ts), and the timer brings the page up to date (src/timed/moments.ts). */
+  endsOn?: string;
   example: ContentOf<F>;
 };
 

@@ -1,4 +1,5 @@
 import { log, retryable, TIMEOUT_MS } from "../env.ts";
+import { thrownReason } from "./fail-reason.ts";
 import { isObject, str, type Json } from "./json.ts";
 
 /**
@@ -39,9 +40,14 @@ export interface CheckRun {
 export type CommitFile = { path: string; content: string } | { path: string; bytes: Uint8Array };
 
 export interface GitHub {
+  /** The commit `main` points at and its tree, in one call. */
   headOfMain(): Promise<{ commit: string; tree: string }>;
   tree(treeSha: string): Promise<TreeEntry[]>;
   fileAt(commit: string, path: string): Promise<string | null>;
+  /** The tree a commit holds. */
+  treeOf(commit: string): Promise<string>;
+  /** The text of each blob by its git sha, many to a call (up to 100 per GraphQL query). A binary or missing blob is null. */
+  blobs(shas: readonly string[]): Promise<Map<string, string | null>>;
   createCommit(input: { baseCommit: string; files: CommitFile[]; message: string }): Promise<string>;
   setBranch(name: string, sha: string): Promise<void>;
   deleteBranch(name: string): Promise<void>;
@@ -66,12 +72,33 @@ export interface GitHub {
 export class GitHubError extends Error {
   readonly status: number;
   readonly operation: string;
-  constructor(status: number, operation: string) {
+  /** One fixed word for the log (see `httpReason` and `thrownReason`); never the error's own text. */
+  readonly reason: string;
+  constructor(status: number, operation: string, reason = httpReason(status)) {
     super(`GitHub ${operation} failed (${status})`);
     this.name = "GitHubError";
     this.status = status;
     this.operation = operation;
+    this.reason = reason;
   }
+}
+
+/** A failed reply as one word. Rate limits are told from other 403s by the headers GitHub sets on them. */
+function httpReason(status: number, headers?: Headers): string {
+  if (status === 401) return "auth";
+  if (status === 403 || status === 429) {
+    return headers && (headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after")) ? "rate_limit" : "http";
+  }
+  if (status === 404) return "not_found";
+  if (status === 409 || status === 422) return "conflict";
+  if (status >= 500) return "server";
+  return "http";
+}
+
+/** The one log line of a GitHub failure: fixed words and a status, and the platform's call limit named plainly. */
+function logFailure(operation: string, status: number, reason: string): void {
+  log("github_error", { operation, status, reason });
+  if (reason === "limit") log("platform_call_limit", { where: "github" });
 }
 
 export interface GitHubOptions {
@@ -87,6 +114,11 @@ export interface GitHubOptions {
 }
 
 const API = "https://api.github.com";
+const SHA_RE = /^[0-9a-f]{40}$/;
+/** GraphQL allows many aliases in one query; 100 files a call keeps each answer well under its size limits. */
+const BLOB_BATCH = 100;
+/** Reads that are POSTs only because GraphQL is: safe to send twice, like a GET. */
+const REPEATABLE = new Set(["installation token", "read branch", "read blobs"]);
 const PERMISSIONS = { contents: "write", pull_requests: "write", issues: "write", checks: "read", metadata: "read" };
 const OPEN_PAGES = 3;
 const TOKEN_MARGIN_MS = 5 * 60 * 1000;
@@ -178,6 +210,17 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+const HEAD_QUERY =
+  "query HeadOfMain($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { oid ... on Commit { tree { oid } } } } } }";
+
+/** One query for `count` blobs: oids are variables (never part of the text) of the type GitHub names for them. */
+function blobsQuery(count: number): string {
+  const indexes = Array.from({ length: count }, (_, i) => i);
+  const declared = indexes.map((i) => `$o${i}: GitObjectID!`).join(", ");
+  const fields = indexes.map((i) => `b${i}: object(oid: $o${i}) { ... on Blob { text isBinary isTruncated } }`).join(" ");
+  return `query ReadBlobs($owner: String!, $name: String!, ${declared}) { repository(owner: $owner, name: $name) { ${fields} } }`;
+}
+
 const AUTO_MERGE_MUTATION =
   "mutation($pullRequestId: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: SQUASH }) { pullRequest { number } } }";
 
@@ -199,20 +242,23 @@ export function createGitHub(opts: GitHubOptions): GitHub {
 
   async function raw(operation: string, url: string, init: RequestInit): Promise<Response> {
     let last = 0;
+    let reason = "network";
     // Only reads (and the token exchange) are safe to send twice; a repeated write could open a second pull request.
-    const attempts = (init.method ?? "GET") === "GET" || operation === "installation token" ? 2 : 1;
+    const attempts = (init.method ?? "GET") === "GET" || REPEATABLE.has(operation) ? 2 : 1;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         const response = await doFetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
         if (!retryable(response.status) || attempt === attempts) return response;
         last = response.status;
-      } catch {
+        reason = httpReason(response.status, response.headers);
+      } catch (caught) {
         last = 0;
+        reason = thrownReason(caught);
         if (attempt === attempts) break;
       }
     }
-    log("github_error", { operation, status: last });
-    throw new GitHubError(last, operation);
+    logFailure(operation, last, reason);
+    throw new GitHubError(last, operation, reason);
   }
 
   async function installationToken(): Promise<string> {
@@ -221,8 +267,8 @@ export function createGitHub(opts: GitHubOptions): GitHub {
     try {
       jwt = await signAppJwt(opts.appId, opts.privateKeyPem, now());
     } catch {
-      log("github_error", { operation: "app key", status: 0 });
-      throw new GitHubError(0, "app key");
+      logFailure("app key", 0, "key");
+      throw new GitHubError(0, "app key", "key");
     }
     const response = await raw("installation token", `${API}/app/installations/${encodeURIComponent(opts.installationId)}/access_tokens`, {
       method: "POST",
@@ -232,8 +278,9 @@ export function createGitHub(opts: GitHubOptions): GitHub {
     const data = response.ok ? asJson(await response.json().catch(() => null)) : {};
     const token = str(data.token);
     if (!token) {
-      log("github_error", { operation: "installation token", status: response.status });
-      throw new GitHubError(response.status, "installation token");
+      const reason = httpReason(response.status, response.headers);
+      logFailure("installation token", response.status, reason);
+      throw new GitHubError(response.status, "installation token", reason);
     }
     const expires = Date.parse(str(data.expires_at));
     cached = { value: token, expiresAt: Number.isNaN(expires) ? now() + 3600_000 : expires };
@@ -257,25 +304,88 @@ export function createGitHub(opts: GitHubOptions): GitHub {
         const data: unknown = response.status === 204 ? null : await response.json().catch(() => null);
         return { status: response.status, data };
       }
-      log("github_error", { operation, status: response.status });
-      throw new GitHubError(response.status, operation);
+      const reason = httpReason(response.status, response.headers);
+      logFailure(operation, response.status, reason);
+      throw new GitHubError(response.status, operation, reason);
     }
-    throw new GitHubError(401, operation);
+    logFailure(operation, 401, "auth");
+    throw new GitHubError(401, operation, "auth");
   }
 
   const get = async (operation: string, path: string) => asJson((await call(operation, "GET", `${repoPath}${path}`)).data);
+
+  /** A GraphQL read. HTTP 200 can still carry errors: they become a GitHubError that names the operation only, never their text. */
+  async function graphql(operation: string, query: string, variables: Record<string, string>): Promise<Json> {
+    const { data } = await call(operation, "POST", "/graphql", { query, variables });
+    const body = asJson(data);
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      const types = body.errors.map((error) => asJson(error).type);
+      const missing = types.every((type) => type === "NOT_FOUND");
+      const status = missing ? 404 : 502;
+      // The error's type is matched against fixed names only; its message is never read.
+      const reason = missing ? "not_found" : types.includes("RATE_LIMITED") ? "rate_limit" : "graphql";
+      logFailure(operation, status, reason);
+      throw new GitHubError(status, operation, reason);
+    }
+    return asJson(body.data);
+  }
+
+  async function blobByRest(sha: string): Promise<string | null> {
+    const { status, data } = await call("read blob", "GET", `${repoPath}/git/blobs/${sha}`, undefined, [404]);
+    const blob = asJson(data);
+    return status === 404 || typeof blob.content !== "string" ? null : decodeBase64Utf8(blob.content);
+  }
   const commitTree = async (commit: string) => str(asJson((await get("read commit", `/git/commits/${encodeURIComponent(commit)}`)).tree).sha);
   const refPath = (name: string) => `/git/refs/heads/${encodePath(name)}`;
 
   return {
     async headOfMain() {
-      const ref = await get("read branch", `/git/ref/heads/${encodePath(main)}`);
-      const commit = str(asJson(ref.object).sha);
-      return { commit, tree: await commitTree(commit) };
+      const data = await graphql("read branch", HEAD_QUERY, { owner: opts.owner, name: opts.repo, ref: `refs/heads/${main}` });
+      const target = asJson(asJson(asJson(data.repository).ref).target);
+      const commit = str(target.oid);
+      const tree = str(asJson(target.tree).oid);
+      if (commit === "" || tree === "") {
+        logFailure("read branch", 404, "not_found");
+        throw new GitHubError(404, "read branch", "not_found");
+      }
+      return { commit, tree };
+    },
+
+    treeOf: commitTree,
+
+    async blobs(shas) {
+      const unique = [...new Set(shas)];
+      // The oid goes in as a variable, but a value that is not a sha is a bug or an attack either way: nothing is sent.
+      if (unique.some((sha) => !SHA_RE.test(sha))) {
+        logFailure("read blobs", 400, "request");
+        throw new GitHubError(400, "read blobs", "request");
+      }
+      const found = new Map<string, string | null>();
+      for (let from = 0; from < unique.length; from += BLOB_BATCH) {
+        const batch = unique.slice(from, from + BLOB_BATCH);
+        const variables: Record<string, string> = { owner: opts.owner, name: opts.repo };
+        batch.forEach((sha, i) => (variables[`o${i}`] = sha));
+        const repository = asJson((await graphql("read blobs", blobsQuery(batch.length), variables)).repository);
+        const again: string[] = [];
+        batch.forEach((sha, i) => {
+          const blob = repository[`b${i}`];
+          if (!isObject(blob)) again.push(sha);
+          else if (blob.isTruncated === true) again.push(sha);
+          else found.set(sha, blob.isBinary === true || typeof blob.text !== "string" ? null : blob.text);
+        });
+        // A file GraphQL cut short or did not return is asked for once more, whole, over REST.
+        await Promise.all(again.map(async (sha) => void found.set(sha, await blobByRest(sha))));
+      }
+      return found;
     },
 
     async tree(treeSha) {
       const data = await get("read tree", `/git/trees/${encodeURIComponent(treeSha)}?recursive=1`);
+      // On a very large repository GitHub lists only part of the tree: a file missing from a short list would read as deleted.
+      if (data.truncated === true) {
+        logFailure("read tree", 413, "truncated");
+        throw new GitHubError(413, "read tree", "truncated");
+      }
       const entries = Array.isArray(data.tree) ? data.tree : [];
       return entries.flatMap((item): TreeEntry[] => {
         const entry = asJson(item);
@@ -343,7 +453,7 @@ export function createGitHub(opts: GitHubOptions): GitHub {
       const messages = errors.map((error) => str(asJson(error).message));
       if (messages.some((message) => /auto[- ]merge is not allowed/i.test(message))) return "not_allowed";
       if (messages.some((message) => message.includes("clean status"))) return "clean";
-      log("github_error", { operation: "enable auto-merge", status: 422 });
+      logFailure("enable auto-merge", 422, "conflict");
       throw new GitHubError(422, "enable auto-merge");
     },
 

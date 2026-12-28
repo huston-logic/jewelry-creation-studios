@@ -5,6 +5,8 @@ import { Text } from "@/components/ui/Text";
 import { bookingTerms, refundLine } from "@/content/terms";
 import { formatWholeRange, itemizedPrice } from "@/catalog/final-price";
 import { offeredChoices } from "@/catalog/price";
+import { itemKey } from "@/edit-mode/doc-keys";
+import { docMark } from "@/edit-mode/markers";
 import { CatalogDraftTag } from "./CatalogCard";
 import { cardPrice, factsOf, materialsRangeOf, priceItemOf, pricingFor, type ItemView } from "./catalog-data";
 import { ItemizedPrice } from "./ItemizedPrice";
@@ -44,7 +46,7 @@ export function CatalogItemView({
   const final = itemizedPrice(priceItemOf(view), pricing, { options: defaults }, view.slug);
   const itemized = final.ok ? final.result : null;
   return (
-    <article className="hl-item relative overflow-x-clip pb-16 pt-10 md:pb-24 md:pt-14">
+    <article className="hl-item relative overflow-x-clip pb-16 pt-10 md:pb-24 md:pt-14" {...docMark(itemKey("catalog", view.slug))}>
       <Glow variant="green" className="hl-glow-hero" />
       <ViewItemTracker slug={view.slug} name={view.name} />
       <Container className="relative z-10">

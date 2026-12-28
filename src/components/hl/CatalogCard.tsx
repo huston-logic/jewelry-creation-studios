@@ -4,6 +4,8 @@ import { cardPathFor } from "@/catalog/schema";
 import type { CatalogSettings, PricingTable } from "@/catalog/schema";
 import { Text } from "@/components/ui/Text";
 import { catalogWords } from "@/content/catalog";
+import { itemKey } from "@/edit-mode/doc-keys";
+import { docMark } from "@/edit-mode/markers";
 import { listPrice, quietFacts, type ItemView } from "./catalog-data";
 import { HlLink } from "./HlLink";
 
@@ -46,7 +48,7 @@ export function CatalogCard({ view, href, settings, pricing, variant, index, eag
   const showcase = variant === "showcase";
   const facts = showcase ? quietFacts(view, settings, 2) : "";
   return (
-    <li data-card="" data-order={index} data-amounts={amounts} data-carats={view.carats === null ? "" : String(view.carats)} {...filterData} className="hl-card relative">
+    <li data-card="" {...docMark(itemKey("catalog", view.slug))} data-order={index} data-amounts={amounts} data-carats={view.carats === null ? "" : String(view.carats)} {...filterData} className="hl-card relative">
       <div className={`hl-card-frame rounded-card${second ? " relative" : ""}`}>
         {cover ? (
           <Image

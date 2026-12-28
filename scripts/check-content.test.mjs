@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -593,7 +593,7 @@ test("registry problems: the real registry has none", async () => {
   assert.deepEqual(validateRegistry(registry), []);
   assert.deepEqual(
     libraryBlocks.map((def) => def.type),
-    ["hero", "highlights", "prose", "faq", "closing-cta", "contact-form", "form", "steps", "legal-sections", "video", "video-grid", "photo-text", "gallery", "latest-posts", "post-index", "business-details", "video-list", "episode-list", "testimonials", "team", "catalog", "quote-builder", "gift-card", "booking", "event-list"],
+    ["hero", "highlights", "prose", "faq", "closing-cta", "contact-form", "form", "steps", "legal-sections", "video", "video-grid", "photo-text", "gallery", "latest-posts", "post-index", "business-details", "video-list", "episode-list", "testimonials", "team", "catalog", "quote-builder", "gift-card", "booking", "event-list", "offer", "before-after", "hiring", "price-list"],
   );
 });
 
@@ -605,7 +605,9 @@ test("every library example validates", async () => {
     const libraryRepo = { ...repo, imageExists: (src) => repo.imageExists(src) || existsSync(new URL(`../public${src}`, import.meta.url)) };
     assert.deepEqual(validateContent(def, def.example, `${def.type} example`, { repo: libraryRepo, pages: null, forms: new Map([["showcase-example", "live"]]) }), [], def.type);
     assert.ok(def.description.length > 20 && def.variants.every((v) => v.description.length > 0), `${def.type} describes itself`);
-    const text = JSON.stringify(def.example);
+    // An added section starts as its example, so a price in one could go live untouched. Only the price list shows prices, and only
+    // as stand-ins of zeros ("from $00"), in its items' price field and nowhere else.
+    const text = JSON.stringify(def.type === "price-list" ? { ...def.example, items: def.example.items.map(({ price, ...rest }) => { assert.match(price, /^[^\d]*\$0+(?:\.0+)?$/, `${def.type} example price "${price}" is zeros`); return rest; }) } : def.example);
     assert.ok(!text.includes("[["), `${def.type} example has no placeholder`);
     assert.ok(!/\$\d/.test(text), `${def.type} example has no price`);
   }
@@ -702,8 +704,35 @@ test("a site's own block with an image field accepts the owner's upload (/images
   assert.match(run("/images/uploads/k3x9q2mz.webp", "photo")[0], /alt|says nothing/i);
 });
 
+test("a word an owner reads must be on the list, for a field, a list and a field inside a list", () => {
+  const words = (fields, example) => validateRegistry([defineBlock({ ...base, type: "worded", title: "Worded", description: "A block with its own words.", fields, placement: { position: "any", maxPerPage: 1, rhythm: "section" }, example })]);
+  const list = (extra, inner = {}) => ({ items: { kind: "list", label: "Ideas", ...extra, min: 1, max: 3, of: { kind: "object", label: "Idea", fields: { title: { kind: "text", label: "Title", max: 60, ...inner } } } } });
+  const items = { items: [{ title: "One" }] };
+  assert.deepEqual(words(list({ itemWord: "Service" }, { word: "Title" }), items), []);
+  assert.match(words({ title: { kind: "text", label: "Title", max: 60, word: "Heading" } }, { title: "One" })[0], /^block "worded": the field "title" has the word "Heading", which is not one of the plain words an owner reads\./);
+  assert.match(words(list({ itemWord: "Idea" }), items)[0], /^block "worded": the field "items" has the itemWord "Idea", which is not one of/);
+  assert.match(words(list({}, { word: "Bold opening words" }), items)[0], /^block "worded": the field "items\.title" has the word "Bold opening words"/);
+});
+
 test("check:content judges the whole site and reports the page, block and item counts", async () => {
   const { execFileSync } = await import("node:child_process");
   const out = execFileSync("node", ["scripts/check-content.mjs"], { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" });
   assert.match(out, /^Content check passed \(\d+ pages, \d+ blocks, \d+ items\)$/m);
+});
+
+test("check:content refuses an order file of Quick changes that names a job there is not", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const root = new URL("..", import.meta.url).pathname;
+  // A copy of what the check reads, so no file is written into the repository.
+  const copy = mkdtempSync(join(tmpdir(), "check-content-order-"));
+  for (const name of ["src", "docs", "public", "scripts", "site.config.ts", "package.json"]) cpSync(join(root, name), join(copy, name), { recursive: true });
+  symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
+  const orderFile = join(copy, "src/content/quick-changes.json");
+  const check = () => execFileSync("node", ["scripts/check-content.mjs"], { cwd: copy, encoding: "utf8", stdio: "pipe" });
+  writeFileSync(orderFile, JSON.stringify({ jobs: ["new-page", "closed-day"] }));
+  assert.match(check(), /^Content check passed/m);
+  for (const [text, words] of [[JSON.stringify({ jobs: ["no-such-job"] }), /there is no job "no-such-job"/], ["not json", /holds one list of job ids/]]) {
+    writeFileSync(orderFile, text);
+    assert.throws(check, (caught) => words.test(String(caught.stderr)), text);
+  }
 });

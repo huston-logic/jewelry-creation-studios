@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use `- [ ]` boxes.
 
-**Goal:** Everything the template (`huston-logic/site-template`, through its #141) has, in this repo, with every new feature off and nothing
+**Goal:** Everything the template (`huston-logic/site-template`, through its #148) has, in this repo, with every new feature off and nothing
 changed for a visitor.
 
 **Architecture:** Three-way merges from the template version this repo last took. The draft #18 (December 13 and 14) already did that work
@@ -32,11 +32,11 @@ through the template's #94 with every check green; its commits are reused, not r
 
 ## The pull requests, in merge order
 
-- [ ] **1. The four improvements** (the template's #51, #52, #54, #55), base `main`: screenshots that never differ by themselves, the contact
+- [x] **1. The four improvements (#26)** (the template's #51, #52, #54, #55), base `main`: screenshots that never differ by themselves, the contact
   address as a setting, a fixed brand, two-level page addresses.
-- [ ] **2. The search checks**: #23, already open and green (`npm run check:search`, and the two `minimatch` alerts). Nothing to redo.
-- [ ] **3. The editor and Edit mode, builds 1 to 10**, off: the work of draft #18 on top of 1 and 2. It replaces #18.
-- [ ] **4. Edit mode builds 11 and 12 and the rest**, off: the template's #95 to its newest commit.
+- [x] **2. The search checks (#28)**: the work of #23 on top of 1 (`npm run check:search`, and the two `minimatch` alerts). It replaces #23.
+- [x] **3. The editor and Edit mode, builds 1 to 10 (#27)**, off: the work of draft #18 on top of 1 and 2. It replaces #18.
+- [x] **4. Edit mode builds 11 and 12 and the rest (#29)**, off: the template's #95 to its newest commit.
 
 ## Review focus
 
@@ -48,4 +48,5 @@ through the template's #94 with every check green; its commits are reused, not r
 
 ## Where the run stands
 
-Started 2026-12-24 00:10 UTC as step 3 of a four-repo cloud run.
+Started 2026-12-24 00:10 UTC as step 3 of a four-repo cloud run. All four pull requests are open and wait for Grant, who merges them in
+order with "Create a merge commit" (docs/STATUS.md, Needs Grant). Nothing is left to build.

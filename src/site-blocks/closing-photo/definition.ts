@@ -2,16 +2,16 @@ import { defineBlock } from "../../blocks/schema.ts";
 
 export const closingPhotoDefinition = defineBlock({
   type: "closing-photo",
-  title: "Closing call to action on dark",
+  title: "Closing invitation on dark",
   description: "The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted.",
   source: "site",
   fields: {
-    image: { kind: "image", shape: "16:9", label: "Photo", required: false, help: "Darkened behind the words. Used by the photo variant." },
-    eyebrow: { kind: "text", label: "Small line above the heading", max: 40, required: false },
-    heading: { kind: "text", label: "Heading", max: 60 },
-    body: { kind: "text", label: "Text", max: 220, required: false },
-    action: { kind: "action", label: "Button", labelMax: 40 },
-    callLead: { kind: "text", label: "Words before the phone number", max: 40, required: false, help: "Like Or call. The number comes from the business details. Leave out for no phone line." },
+    image: { kind: "image", shape: "16:9", label: "The photo", required: false, help: "Darkened behind the words. Used by the photo variant." },
+    eyebrow: { kind: "text", label: "The small line above the headline", max: 40, required: false },
+    heading: { kind: "text", label: "The headline", max: 60 },
+    body: { kind: "text", label: "The words under the headline", max: 220, required: false },
+    action: { kind: "action", label: "The button", labelMax: 40 },
+    callLead: { kind: "text", label: "The words before the phone number", max: 40, required: false, help: "Like Or call. The number comes from the business details. Leave out for no phone line." },
   },
   variants: [
     { name: "photo", description: "Over the photo, darkened by 70%." },

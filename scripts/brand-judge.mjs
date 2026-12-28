@@ -5,6 +5,7 @@
 import module from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ADD_MAX, ADD_MIN, MULTIPLY_DECIMALS, MULTIPLY_MAX, MULTIPLY_MIN, PRICE_MAX } from "../src/catalog/schema.ts";
 
 const SOURCES = ["../src/brand/color.ts", "../src/brand/contrast-pairs.ts", "../src/brand/derive.ts", "../src/edit-mode/judge.ts"];
 
@@ -23,7 +24,7 @@ function stripTypes(code) {
 }
 
 /** Source text with its imports removed and `export ` dropped, so the files can share one function scope. */
-function flatten(code) {
+export function flatten(code) {
   const imports = /^import\b[^;]*;[ \t]*\n?/gm;
   // Strip mode pads every removed type with spaces to keep columns; the padding is trimmed and empty lines dropped.
   return stripTypes(code).replace(imports, "").replace(/[ \t]+$/gm, "").replace(/\n{2,}/g, "\n").replace(/^export\s+(?=(?:const|function|let|class)\b)/gm, "").replace(/^export\s*\{[^}]*\};?[ \t]*\n?/gm, "");
@@ -43,10 +44,29 @@ export function factsScript() {
   return `(function () {\n${parts.join("\n")}\nwindow.HLFacts = { formatHours: formatHours, checkHours: checkHours, checkSocial: checkSocial, checkAddress: checkAddress, aiVoice: aiVoice, aiFacts: aiFacts };\n})();\n`;
 }
 
-const ITEM_SOURCES = ["../src/blocks/embeds.ts", "../src/edit-mode/item-forms.ts"];
+const ITEM_SOURCES = ["../src/blocks/embeds.ts", "../src/edit-mode/post-body.ts", "../src/edit-mode/item-forms.ts"];
 
-/** The script text: defines `window.HLItems` (the short forms for adding a collection item, and the address rules of videos and episodes), from the files the Worker runs. */
+/** The script text: defines `window.HLItems` (the short forms for adding a collection item, with the review form apart because a review is added only where the site allows it, and the address rules of videos and episodes), from the files the Worker runs. */
 export function itemsScript() {
   const parts = ITEM_SOURCES.map((path) => flatten(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")));
-  return `(function () {\n${parts.join("\n")}\nwindow.HLItems = { forms: ITEM_ADD, words: ITEM_WORD, links: ITEM_LINK, linkProblem: linkProblem, newItemFor: newItemFor };\n})();\n`;
+  return `(function () {\n${parts.join("\n")}\nconst { testimonials: HL_REVIEW_FORM, ...HL_FORMS } = ITEM_ADD;\nwindow.HLItems = { forms: HL_FORMS, reviewForm: HL_REVIEW_FORM, words: ITEM_WORD, links: ITEM_LINK, linkProblem: linkProblem, newItemFor: newItemFor, changedItem: changedItem, formValuesOf: formValuesOf, isDay: isDay, isDayAndTime: isDayAndTime, pickDay: PICK_DAY, consentWhy: CONSENT_WHY, endTooSoon: END_TOO_SOON };\n})();\n`;
+}
+
+const CATALOG_SOURCES = ["../src/content/catalog.ts", "../src/catalog/price.ts"];
+
+/** The limits scale.ts reads from schema.ts (which imports more than the demo needs): the same numbers, as constants of the script. */
+const SCALE_LIMITS = { ADD_MAX, ADD_MIN, MULTIPLY_DECIMALS, MULTIPLY_MAX, MULTIPLY_MIN, PRICE_MAX };
+
+/** The script text: defines `window.HLCatalog` (the catalog's one price function, the words a visitor sees as a piece's price and the percent change the chat tool and the bulk ask share), from the files the Worker and the site's cards run. */
+export function catalogScript() {
+  const parts = CATALOG_SOURCES.map((path) => flatten(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")));
+  // This site's final-price.ts has a `fail` of its own, as price.ts does, so it runs in a scope of its own too.
+  const final = flatten(readFileSync(fileURLToPath(new URL("../src/catalog/final-price.ts", import.meta.url)), "utf8"));
+  parts.push(`const { formatWholeRange, materialsRange } = (function () {\n${final}\nreturn { formatWholeRange: formatWholeRange, materialsRange: materialsRange };\n})();`);
+  parts.push(flatten(readFileSync(fileURLToPath(new URL("../src/edit-mode/catalog/shown-price.ts", import.meta.url)), "utf8")));
+  const limits = Object.entries(SCALE_LIMITS).map(([name, value]) => `const ${name} = ${JSON.stringify(value)};`);
+  // scale.ts keeps its own helpers (price.ts has an `isRecord` of its own), so it runs in a scope of its own.
+  const scale = flatten(readFileSync(fileURLToPath(new URL("../src/edit-mode/catalog/scale.ts", import.meta.url)), "utf8"));
+  const scaled = `const HLScale = (function () {\n${limits.join("\n")}\n${scale}\nreturn { scaleChoice: scaleChoice, scaleBase: scaleBase };\n})();`;
+  return `(function () {\n${parts.join("\n")}\n${scaled}\nwindow.HLCatalog = { priceRange: priceRange, defaultRange: defaultRange, formatRange: formatRange, shownPrice: shownPrice, words: catalogWords, scaleChoice: HLScale.scaleChoice, scaleBase: HLScale.scaleBase };\n})();\n`;
 }

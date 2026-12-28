@@ -1,7 +1,9 @@
 // The content check: judges page files against the block registry and returns problems in plain words, each naming the
 // file, the block number and the field. Pure (no file access): the caller passes the pages and a small view of the repo.
 // Import-free apart from its siblings, so Node scripts and Next both load it.
+import { wordProblems } from "../edit-mode/owner-words.ts";
 import { BOOKING_FORM_ID } from "../booking/schema.ts";
+import { TRY_IT_STEPS } from "../edit-mode/try-it-steps.ts";
 import {
   CATALOG_BLOCK,
   ID_RE,
@@ -96,8 +98,8 @@ const normalise = (text: string) =>
 const GENERIC_PHRASE = /^(?:images?|photos?|pictures?|photographs?|graphics?|icons?|logos?)(?: of)?$/;
 const CAMERA_NAME = /^(?:img|dsc|dscn|dscf|pxl|image|photo|pic|picture|screenshot) ?\d[\d ]*$/;
 
-/** Same rules as altTextProblem in scripts/image-alt.mjs. */
-function altProblem(text: string): string | null {
+/** Why a photo's description does not describe it, or null. Same rules as altTextProblem in scripts/image-alt.mjs. */
+export function altProblem(text: string): string | null {
   const trimmed = text.trim();
   const words = normalise(text);
   if (trimmed === "" || (words === "" && /^[\s​-‏⁠­﻿]*$/.test(trimmed))) return "the alt text is empty";
@@ -127,10 +129,11 @@ export function vagueLinkProblem(text: string, what: string): string | null {
 
 const LINK_HELP = "Use /page, /page#anchor, https://..., mailto:, tel:, @booking or a PDF like /files/price-sheet-k3x9q2mz.pdf.";
 
-const TRY_IT_SUFFIX = "?try-it";
+// `?try-it` or `?try-it=<step>` (src/edit-mode/try-it-steps.ts): nothing else after it.
+const TRY_IT_SUFFIX = new RegExp(`\\?try-it(?:=(?:${TRY_IT_STEPS.join("|")}))?$`);
 
 /** Why a link is not allowed, or null. */
-function linkProblem(href: string, ctx: Context): string | null {
+export function linkProblem(href: string, ctx: Context): string | null {
   if (href === BOOKING_LINK) return null;
   const lower = href.trim().toLowerCase();
   if (href.length > 300) return "is longer than 300 characters";
@@ -162,8 +165,8 @@ function linkProblem(href: string, ctx: Context): string | null {
   }
   if (href.startsWith("/")) {
     // Try-it mode's way in (docs/superpowers/specs/2026-12-10-edit-mode-build-3-design.md, T3): `<page path>?try-it`, nothing after it.
-    const tryIt = href.endsWith(TRY_IT_SUFFIX) && !href.includes("#");
-    const target = tryIt ? href.slice(0, -TRY_IT_SUFFIX.length) : href;
+    const tryIt = TRY_IT_SUFFIX.exec(href);
+    const target = tryIt !== null && !href.includes("#") ? href.slice(0, tryIt.index) : href;
     const hash = target.indexOf("#");
     const path = hash === -1 ? target : target.slice(0, hash);
     const anchor = hash === -1 ? null : target.slice(hash + 1);
@@ -295,6 +298,8 @@ function checkField(field: Field, value: unknown, label: string, where: string, 
       return;
     }
     case "datetime": {
+      if (field.dayAlone === true && typeof value === "string" && DATE_RE.test(value)) return isRealDate(value) ? undefined : say(`"${value}" is not a real date.`);
+      if (field.dayAlone === true && (typeof value !== "string" || !DATE_TIME_RE.test(value))) return say("must be a day written YYYY-MM-DD, or a day and a time written YYYY-MM-DDTHH:MM, like 2026-03-27T18:30.");
       if (typeof value !== "string" || !DATE_TIME_RE.test(value)) return say("must be a date and a time written YYYY-MM-DDTHH:MM, like 2026-03-27T18:30.");
       if (!isRealDate(value.slice(0, 10)) || Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59) say(`"${value}" is not a real date and time.`);
       return;
@@ -578,12 +583,13 @@ export function validateRegistry(registry: readonly AnyBlockDefinition[], repo: 
     if (def.notInPicker !== undefined && (typeof def.notInPicker !== "string" || def.notInPicker.trim() === "")) {
       out.push(`${name}: notInPicker needs a plain reason (like "It needs a form made first.") or must be left out.`);
     }
+    if (def.endsOn !== undefined && def.fields[def.endsOn]?.kind !== "date") out.push(`${name}: endsOn "${def.endsOn}" must be the name of one of its date fields.`);
     const onlyOn = def.placement.onlyOn;
     if (onlyOn !== undefined && !PAGE_PATH_RE.test(onlyOn)) out.push(`${name}: placement onlyOn "${onlyOn}" must be a page path like /blog.`);
     if (def.collection !== undefined && !(COLLECTION_KINDS as readonly string[]).includes(def.collection)) {
       out.push(`${name}: the collection "${def.collection}" is not one of ${COLLECTION_KINDS.join(", ")}.`);
     }
-    out.push(...shapeProblems(def.fields, name, ""));
+    out.push(...shapeProblems(def.fields, name, ""), ...wordProblems(def.fields, name));
     const problems = validateContent(def, def.example, `${name}, example`, { repo, pages: null, forms: new Map<string, FormStatus>([[SHOWCASE_FORM_ID, "live"]]) });
     out.push(...problems.map((line) => `${line} (the example must pass its own schema)`));
   }

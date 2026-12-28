@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { registry } from "../../src/blocks/definitions";
 import type { AnyBlockDefinition } from "../../src/blocks/schema";
 import { showcase } from "../../src/content/showcase";
-import { editableFields } from "../../src/edit-mode/fields";
-import { activate, axeClean, changeWords, chooseFile, headline, HEADLINE_WORDS, isTouch, JPEG, makeRig, openScreen, openSheet, OTHER_PAGE, otherPageUrl, ownerSession, pageFiles, press, routeOwner, sheet, startWords, type OwnerRig, webkitHeaders } from "./edit-sheet-support";
+import { editableFields, valueAt } from "../../src/edit-mode/fields";
+import { activate, axeClean, changeWords, headline, HEADLINE_LABEL, isTouch, JPEG, makeRig, openScreen, OTHER_PAGE, otherPageUrl, ownerSession, pageFiles, press, routeOwner, sheet, startWords, type OwnerRig, webkitHeaders, blocksHydrated, openThing, openChooser, fromChanges } from "./edit-sheet-support";
 
 // Edit mode in a real browser: the built site, with every /owner/** request answered by the real Worker route code over the
 // editor's fakes (a fake sign-in, fake GitHub, KV and uploads). Since build 5 every change starts with a tap (or Enter) on the thing,
@@ -37,14 +37,14 @@ test.describe("Edit mode on the home page", () => {
     await page.goto("/");
     const bar = page.getByRole("region", { name: "Edit mode" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByText("No unpublished changes")).toBeVisible();
+    await expect(bar.getByText("No changes yet")).toBeVisible();
     await axeClean(page);
 
     const node = headline(page);
     await expect(node).toHaveAttribute("tabindex", "0");
     const original = await node.innerText();
 
-    // Tap (or Enter) opens the sheet; Change the words starts the edit: in the top card on a touch screen, in place with the keyboard.
+    // Tap (or Enter) starts the edit: in the top card on a touch screen, in place with the keyboard.
     const box = await startWords(page, node, touch);
     await axeClean(page);
     if (touch) {
@@ -62,59 +62,55 @@ test.describe("Edit mode on the home page", () => {
     }
     await expect(node).toHaveText(original);
     await expect(node).toBeFocused();
-    await expect(bar.getByText("No unpublished changes")).toBeVisible();
+    await expect(bar.getByText("No changes yet")).toBeVisible();
 
     await changeWords(page, node, touch, "A headline I typed");
     await expect(node).toBeFocused();
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect(node).toHaveText("A headline I typed");
     await expect(node).toHaveAttribute("data-hl-changed", "draft");
 
     await page.reload();
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await expect(node).toHaveText("A headline I typed");
 
-    const before = bar.getByRole("button", { name: "Show before" });
-    await activate(page, before, touch);
-    await expect(before).toHaveAttribute("aria-pressed", "true");
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(node).not.toHaveText("A headline I typed");
-    await activate(page, before, touch);
+    await fromChanges(page, /^Show (before|my changes)$/, touch);
     await expect(node).toHaveText("A headline I typed");
 
-    await activate(page, bar.getByRole("button", { name: "Review and publish" }), touch);
-    const dialog = page.getByRole("dialog", { name: "Review your changes" });
+    await activate(page, bar.getByRole("button", { name: "Publish" }), touch);
+    const dialog = page.getByRole("dialog", { name: "Ready to publish" });
     await expect(dialog).toContainText("A headline I typed");
     await axeClean(page);
     // The script polls every 15 seconds, from a timer made when it publishes: fake the clock from here on.
     await page.clock.install();
     await activate(page, dialog.getByRole("button", { name: "Publish" }), touch);
-    await expect(bar.getByText("Change 1: checking")).toBeVisible();
-    await expect(bar.getByText("No unpublished changes")).toBeVisible();
+    await expect(bar.getByText("Going live. About five minutes. You can close this.")).toBeVisible();
 
     rig.t.github.merge(1);
     await page.clock.fastForward(16_000);
-    await expect(bar.getByText("Change 1: going live")).toBeVisible();
+    await expect(bar.getByText("Going live. About five minutes. You can close this.")).toBeVisible();
     rig.t.assets.commit = rig.t.github.pulls[0].mergeCommitSha;
     await page.clock.fastForward(16_000);
-    await expect(bar.getByText("Live! Change 1 is on your site.")).toBeVisible();
+    await expect(bar.getByText("It's live.")).toBeVisible();
 
-    await activate(page, bar.getByRole("button", { name: "Undo last change" }), touch);
-    const undo = page.getByRole("dialog", { name: "Review your changes" });
-    await expect(undo.locator("pre")).toContainText(HEADLINE_WORDS);
+    await fromChanges(page, "Undo last change", touch);
+    const undo = page.getByRole("dialog", { name: "Ready to publish" });
+    await expect(undo.getByRole("list", { name: "What will change" })).toContainText(`${HEADLINE_LABEL}: `);
     await activate(page, undo.getByRole("button", { name: "Publish" }), touch);
-    await expect(bar.getByText("Change 2: checking")).toBeVisible();
+    await expect(bar.getByText("Going live. About five minutes. You can close this.")).toBeVisible();
   });
 
   test("a link to another page loads it whole, so it can be edited there too", async ({ page }, testInfo) => {
     const touch = isTouch(testInfo);
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Edit mode" })).toBeVisible();
-    // A tap on a link opens the sheet ("This link"); its Go to this page row leaves for the page, which loads whole.
+    // A tap on a link opens the sheet ("Link", or a menu link's own); its Go to this page row leaves for the page, which loads whole.
     const about = page.locator(`a[href="${OTHER_PAGE.path}"]`).last();
-    // (Enter on a link follows it as usual; only a tap or click opens the sheet.)
     await about.scrollIntoViewIfNeeded();
     await press(about, touch);
-    await expect(sheet(page, "Link")).toBeVisible();
+    await expect(sheet(page, /^(Link$|Menu link: )/)).toBeVisible();
     await activate(page, sheet(page).getByRole("button", { name: "Go to this page" }), touch);
     await expect(page).toHaveURL(otherPageUrl());
     await expect(page.getByRole("region", { name: "Edit mode" })).toBeVisible();
@@ -143,6 +139,7 @@ test.describe("Edit mode on a photo", () => {
 
     await page.goto("/blocks");
     await page.waitForLoadState("networkidle");
+    await page.waitForFunction(blocksHydrated);
     await page.evaluate(() => {
       const heroWrap = document.querySelector('[data-block="hero"][data-hl-b]')!;
       const root = heroWrap.parentElement!;
@@ -154,22 +151,20 @@ test.describe("Edit mode on a photo", () => {
     await page.addScriptTag({ url: "/owner/edit/editor.js" });
 
     const bar = page.getByRole("region", { name: "Edit mode" });
-    await expect(bar.getByText("No unpublished changes")).toBeVisible();
+    await expect(bar.getByText("No changes yet")).toBeVisible();
     // The photo is tapped like any other thing; the old "Change photo" button is gone.
     const holder = page.locator('[data-block="photo-text"] [data-hl-f="/image"]');
     await expect(holder).toHaveAttribute("tabindex", "0");
     await expect(page.locator("button[aria-label^='Change photo']")).toHaveCount(0);
-    await openSheet(page, holder, touch, "Photo");
+    await openThing(page, holder, touch, "Photo");
     // The sheet is one dialog whose name follows its screen, so it is found by role alone from here on.
     const dlg = sheet(page);
     await axeClean(page);
-    await openScreen(page, dlg, "Image", touch);
-
-    const chooser = page.waitForEvent("filechooser");
-    await press(dlg.getByRole("button", { name: "Take or choose a photo" }), touch);
-    await chooseFile(page, await chooser, { name: "team.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
-    await expect(dlg.getByText("Photo added.")).toBeVisible();
+    await openChooser(page, dlg, touch, { name: "team.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
+    await expect(dlg.getByText("Does the description still fit?")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
     await axeClean(page);
+    await openScreen(page, dlg, "Describe it", touch);
 
     // The description is required.
     const description = dlg.getByLabel("Describe the photo");
@@ -183,11 +178,10 @@ test.describe("Edit mode on a photo", () => {
     const img = page.locator('[data-block="photo-text"] [data-hl-f="/image"] img');
     await expect(img).toHaveAttribute("src", /\/owner\/uploads\/up\d{6}\/preview$/);
     await expect(img).toHaveAttribute("alt", "The team on the shop steps");
-    await expect(bar.getByText("1 unpublished change")).toBeVisible();
+    await expect(bar.getByText("1 change", { exact: true })).toBeVisible();
 
     // The crop is its own row: Choose what shows.
-    await openSheet(page, holder, touch, "Photo");
-    await openScreen(page, dlg, "Image", touch);
+    await openThing(page, holder, touch, "Photo");
     await press(dlg.getByRole("button", { name: "Choose what shows" }), touch);
     await axeClean(page);
     await dlg.getByLabel("Top").check();
@@ -195,9 +189,11 @@ test.describe("Edit mode on a photo", () => {
     await expect(dlg).toBeHidden();
     await expect(img).toHaveCSS("object-position", /50% 0%|center top|top/);
 
-    await activate(page, bar.getByRole("button", { name: "Review and publish" }), touch);
-    const review = page.getByRole("dialog", { name: "Review your changes" });
-    await expect(review.locator("pre")).toContainText("The team on the shop steps");
+    await activate(page, bar.getByRole("button", { name: "Publish" }), touch);
+    const review = page.getByRole("dialog", { name: "Ready to publish" });
+    // The owner reads the rows only: the chat's change list, with a definition's labels in it, is not there.
+    await expect(review.getByRole("list", { name: "What will change" })).toContainText("Photo: new photo");
+    await expect(review.locator("pre")).toHaveCount(0);
   });
 });
 
@@ -219,7 +215,8 @@ test("every field a block lists is marked on the showcase, and nothing else is",
   const contents = showcaseContents();
   contents.forEach((entry, index) => {
     const def = registry.find((d) => d.type === entry.type)!;
-    const expected = editableFields(def.fields, entry.content).map((f) => f.pointer);
+    // An optional day the example leaves out is offered (it can be given), with nothing on the page to mark.
+    const expected = editableFields(def.fields, entry.content).filter((f) => f.kind !== "date" || valueAt(entry.content, f.pointer) !== undefined).map((f) => f.pointer);
     const marked = found[String(index)] ?? [];
     const missing = expected.filter((p) => !marked.includes(p) && !((entry.type === "post-index" || entry.type === "event-list") && p === "/emptyText") && !(entry.type === "contact-form" && p === "/buttonLabel") && !(entry.type === "closing-photo" && entry.variant === "plain" && p === "/image"));
     const extra = marked.filter((p) => !expected.includes(p));

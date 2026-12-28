@@ -53,8 +53,8 @@ test("a search title, description and menu name on a live page are accepted and 
   const menuRows = SITE.fixedMenu ? [] : [["/menu/label", "Name in the menu", "About"]];
   assert.equal(s.draft.count, 2 + menuRows.length);
   assert.deepEqual(s.draft.edits.map((e) => [e.pointer, e.label, e.before]), [
-    ["/title", "Title for search", "About"],
-    ["/description", "Description for search", "About the shop, who works in it and what we make there every week."],
+    ["/title", "Title on Google", "About"],
+    ["/description", "The line under the title", "About the shop, who works in it and what we make there every week."],
     ...menuRows,
   ]);
   assert.deepEqual(operationsFor({ edits: s.draft.edits, layouts: {}, pages: {} }), [
@@ -69,7 +69,7 @@ test("a description of 30 characters, a title over 60 and a menu name over 24 ar
   const t = make();
   const short = await save(t, "/about", "/description", "x".repeat(30));
   assert.equal(short.isError, true);
-  assert.match(problems(short)[0], /Description for search.*50 to 160/);
+  assert.match(problems(short)[0], /The line under the title.*50 to 160/);
   assert.equal((await save(t, "/about", "/description", "x".repeat(161))).isError, true);
   assert.equal((await save(t, "/about", "/title", "x".repeat(61))).isError, true);
   assert.equal((await save(t, "/about", "/title", "   ")).isError, true);
@@ -78,11 +78,11 @@ test("a description of 30 characters, a title over 60 and a menu name over 24 ar
   assert.equal((await state(t, "/about")).draft.count, 0);
 });
 
-test("a title that another page already uses is refused by the build", async () => {
+test("a title that another page already uses is refused in the owner's words", async () => {
   const t = make();
   const repeated = await save(t, "/about", "/title", "A plain page");
   assert.equal(repeated.isError, true);
-  assert.match(problems(repeated).join(" "), /A plain page|same|repeat|another page/i);
+  assert.deepEqual(problems(repeated), ["Another page already uses this. Give this page its own."]);
   assert.equal((await state(t, "/about")).draft.count, 0);
 });
 
@@ -102,12 +102,14 @@ test("the state answer lists the pages and the meta fields with the draft's valu
   assert.deepEqual(before.pages?.[0], { path: "/", name: "Home" });
   assert.deepEqual(before.pages?.[1], { path: "/about", name: "About" });
   assert.ok(before.pages?.some((p) => p.path === "/plain" && p.name === "A plain page"));
+  // The menu's own links, as published, for a tap on one; a site whose menu is code sends none.
+  assert.deepEqual(before.menu?.filter((m) => m.path === "/about" || m.path === "/plain"), SITE.fixedMenu ? [] : [{ path: "/about", label: "About" }]);
   const menuFirst = before.pages?.findIndex((p) => p.path === "/about") ?? -1;
   const noMenu = before.pages?.findIndex((p) => p.path === "/plain") ?? -1;
   assert.ok(menuFirst < noMenu);
   assert.deepEqual(before.meta?.fields.map((f) => [f.pointer, f.label, f.value, f.kind === "text" ? [f.min, f.max] : null]), [
-    ["/title", "Title for search", "About", [1, 60]],
-    ["/description", "Description for search", "About the shop, who works in it and what we make there every week.", [50, 160]],
+    ["/title", "Title on Google", "About", [1, 60]],
+    ["/description", "The line under the title", "About the shop, who works in it and what we make there every week.", [50, 160]],
     ...(SITE.fixedMenu ? [] : [["/menu/label", "Name in the menu", "About", [1, 24]]]),
   ]);
   ok(await save(t, "/about", "/title", "About our shop"));
@@ -135,11 +137,16 @@ test("a button's link to an existing page is accepted; a missing page, a non-but
   ok(good);
   const s = await state(t, "/about");
   assert.deepEqual(s.draft.edits[0], { page: "/about", pointer: "/blocks/1/content/action/href", value: "/services", before: "/contact", label: s.draft.edits[0].label });
-  assert.match(s.draft.edits[0].label, /: where it goes$/);
+  assert.match(s.draft.edits[0].label, /^Button link$/);
   assert.deepEqual(operationsFor({ edits: s.draft.edits, layouts: {}, pages: {} }), [{ op: "set", page: "/about", pointer: "/blocks/1/content/action/href", value: "/services" }]);
+  // An address typed without its https:// is stored with it (the one tidy, src/settings/tidy-address.ts).
+  ok(await save(t, "/about", "/blocks/1/content/action/href", " orders.example.com/order"));
+  assert.equal((await state(t, "/about")).draft.edits[0].value, "https://orders.example.com/order");
+  ok(await save(t, "/about", "/blocks/1/content/action/href", "HTTPS://example.com/order"));
+  assert.equal((await state(t, "/about")).draft.edits[0].value, "https://example.com/order");
   const missing = await save(t, "/about", "/blocks/1/content/action/href", "/nowhere");
   assert.equal(missing.isError, true);
-  assert.ok(problems(missing).length > 0);
+  assert.deepEqual(problems(missing), ["That page isn't on your site. Pick one of your pages."]);
   for (const pointer of ["/blocks/1/content/heading/href", "/blocks/0/content/title/href", "/blocks/1/content/image/href", "/blocks/9/content/action/href"]) {
     const refused = await save(t, "/about", pointer, "/services");
     assert.equal(refused.isError, true, pointer);
@@ -311,10 +318,10 @@ test("an edit goes stale when the live value moves on: a meta edit after the tit
   t.github.commitToMain({ "src/content/pages/about.json": JSON.stringify(changedPage, null, 2) + "\n" });
   const late = await save(t, "/about", "/description", LONG);
   assert.equal(late.isError, true);
-  assert.match(problems(late)[0], /"Title for search" on \/about has changed since you edited it/);
+  assert.match(problems(late)[0], /"Title on Google" on \/about has changed since you edited it/);
   const review = await t.editor.editReview(owner);
   assert.equal(review.isError, true);
-  assert.match(review.text, /Title for search/);
+  assert.match(review.text, /Title on Google/);
   await t.editor.editDiscard(owner);
   const brand = JSON.parse(t.github.filesOn("main")["src/content/brand.json"]) as { colors: Record<string, string> };
   ok(await save(t, BRAND_TARGET, "/colors/accent", "#b91c1c"));

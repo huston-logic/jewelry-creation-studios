@@ -1,8 +1,11 @@
 // The one call to the AI (design A3): a plain `fetch` to the Messages API, no SDK. No tool results go back and nothing loops, so
 // one ask is one billed request. The key, the request body and every word in it are never logged.
 import { isObject } from "../../json.ts";
-import { ANTHROPIC_URL, ANTHROPIC_VERSION, ASK_LIMITS, ASK_SECTION_TOOLS, ASK_TOOLS, REACHES, SIZE_TOOL, SIZES, type AskModel } from "./contract.ts";
+import { ANTHROPIC_URL, ANTHROPIC_VERSION, ASK_LIMITS, ASK_SECTION_TOOLS, ASK_TOOLS, HOURS_TOOL, REACHES, SIZE_TOOL, SIZES, type AskModel } from "./contract.ts";
 import type { TokenCounts } from "./meter.ts";
+import { thrownReason } from "../../fail-reason.ts";
+
+export { thrownReason };
 
 /** The sections the ask may add (the pieces the editor offers): the enums of the section tools. */
 export interface SectionTools {
@@ -23,6 +26,10 @@ export interface ProviderInput {
   tools?: unknown[];
   /** The size_up tool is offered with the others (build 9, A1). */
   size?: boolean;
+  /** size_up also takes `price_change` (catalog editing is on, spec B1). */
+  priceChange?: boolean;
+  /** The special_hours tool is offered with the others (build 12). */
+  hours?: boolean;
   /** Pictures sent after the text (the plan call): base64 WebP. */
   images?: string[];
   /** The most the answer may write; the plan call needs more than an ask. */
@@ -34,14 +41,19 @@ export interface ProviderInput {
   fetch?: typeof fetch;
 }
 
-/** No answer at all (network, timeout, a non-200 reply): the credit is given back. */
+/**
+ * No answer at all (network, timeout, a non-200 reply): the credit is given back. `reason` is one fixed word for the log:
+ * "timeout", "limit" (the platform's call limit), "request" (the request could not be built or sent as written, such as a
+ * key that cannot be a header), "network", the API's own error type ("authentication_error", "invalid_request_error", ...)
+ * or "http".
+ */
 export type ProviderResult =
-  | { kind: "no-answer"; status: number }
+  | { kind: "no-answer"; status: number; reason: string }
   | { kind: "tool"; name: string; input: unknown; usage: TokenCounts }
   | { kind: "unusable"; usage: TokenCounts };
 
 /** Strict tool schemas use a subset of JSON Schema: no lengths or counts. The Worker enforces those. */
-export function askTools(fieldIds: string[], sections?: SectionTools, size = false): unknown[] {
+export function askTools(fieldIds: string[], sections?: SectionTools, size = false, priceChange = false, hours = false): unknown[] {
   const tools: unknown[] = [
     {
       name: ASK_TOOLS.change,
@@ -80,7 +92,8 @@ export function askTools(fieldIds: string[], sections?: SectionTools, size = fal
       input_schema: { type: "object", properties: { reason: { type: "string", description: "One short sentence in plain words saying what is needed." } }, required: ["reason"], additionalProperties: false },
     },
   ];
-  if (!sections) return size ? [...tools, sizeTool()] : tools;
+  const last = [...(size ? [sizeTool(priceChange)] : []), ...(hours ? [HOURS_TOOL_SCHEMA] : [])];
+  if (!sections) return [...tools, ...last];
   const number = (description: string) => ({ type: "integer", description });
   return [
     ...tools,
@@ -116,11 +129,46 @@ export function askTools(fieldIds: string[], sections?: SectionTools, size = fal
       strict: true,
       input_schema: { type: "object", properties: { section: number("The number of the section to remove, as listed.") }, required: ["section"], additionalProperties: false },
     },
-    ...(size ? [sizeTool()] : []),
+    ...last,
   ];
 }
 
-function sizeTool(): unknown {
+const HOURS_TOOL_SCHEMA = {
+  name: HOURS_TOOL,
+  description: "Set the days the business is closed or open at different hours than usual. Use it for certain days only, never for the hours of every week.",
+  strict: true,
+  input_schema: {
+    type: "object",
+    properties: {
+      from: { type: "string", description: "The first day, written YYYY-MM-DD." },
+      to: { type: "string", description: "The last day, written YYYY-MM-DD. The same as from for one day." },
+      closed: { type: "boolean", description: "true when the business is closed on those days, false when it opens at different hours." },
+      opens: { type: ["string", "null"], description: "When closed is false: the opening time in 24-hour time, like 09:00. Null when closed, or when the owner did not say." },
+      closes: { type: ["string", "null"], description: "When closed is false: the closing time in 24-hour time, like 14:00. Null when closed, or when the owner did not say." },
+      announce: { type: "boolean", description: "true only when the owner asked to tell visitors, for example at the top of the site. false otherwise." },
+    },
+    required: ["from", "to", "closed", "opens", "closes", "announce"],
+    additionalProperties: false,
+  },
+};
+
+/** The one optional key of size_up, only while catalog editing is on: null unless the owner asked to raise or lower prices by a percent. */
+const PRICE_CHANGE_SCHEMA = {
+  type: ["object", "null"],
+  description: "Only for medium, and only when the owner asked to raise or lower prices by a percent: the change to make. Null otherwise.",
+  properties: {
+    target: { type: "string", enum: ["choice", "base"], description: "choice: one option choice's price. base: every piece's base price." },
+    group: { type: ["string", "null"], description: "choice only: the option group id from <catalog_prices>." },
+    choice: { type: ["string", "null"], description: "choice only: the choice id from <catalog_prices>." },
+    percent: { type: "number", description: "From -50 to 100; up is positive, down negative. Only a number the owner gave." },
+    filter: { type: ["string", "null"], description: "base only: a filter id from <catalog_prices>, to change only pieces with one of its values; null for every piece." },
+    value: { type: ["string", "null"], description: "base only: that filter's value id; null when filter is null." },
+  },
+  required: ["target", "group", "choice", "percent", "filter", "value"],
+  additionalProperties: false,
+};
+
+function sizeTool(priceChange = false): unknown {
   return {
     name: SIZE_TOOL,
     description: "Say that the ask is not a small one: a medium ask the owner can have built after they say yes, or one that needs something Huston Logic has to build. Use it only when the other tools cannot do the whole ask.",
@@ -136,21 +184,22 @@ function sizeTool(): unknown {
         huston_part: { type: "string", description: "For medium: a short phrase, with no full stop, for the part of the ask the allowed steps cannot do and only Huston Logic can, like \"Connecting your calendar\" or \"Taking payments\". It is shown as \"<phrase> needs a one-time setup with Huston Logic.\" Empty when there is none." },
 
         reach: { type: "string", enum: [...REACHES], description: "For medium: page when the ask is about the page the owner is on only, site when it touches other pages or the whole site. page otherwise." },
+        ...(priceChange ? { price_change: PRICE_CHANGE_SCHEMA } : {}),
       },
-      required: ["size", "understood", "needs", "pages", "photos", "huston_part", "reach"],
+      required: ["size", "understood", "needs", "pages", "photos", "huston_part", "reach", ...(priceChange ? ["price_change"] : [])],
       additionalProperties: false,
     },
   };
 }
 
 /** The request body: no sampling parameters and no thinking setting (the API version refuses the first, and the model's default is fine). */
-export function askBody(input: Pick<ProviderInput, "model" | "system" | "user" | "fieldIds" | "sections" | "tools" | "size" | "images" | "maxTokens" | "forceTool">): Record<string, unknown> {
+export function askBody(input: Pick<ProviderInput, "model" | "system" | "user" | "fieldIds" | "sections" | "tools" | "size" | "priceChange" | "hours" | "images" | "maxTokens" | "forceTool">): Record<string, unknown> {
   const content = input.images && input.images.length > 0 ? [{ type: "text", text: input.user }, ...input.images.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/webp", data } }))] : input.user;
   return {
     model: input.model,
     max_tokens: input.maxTokens ?? ASK_LIMITS.maxOutputTokens,
     system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
-    tools: input.tools ?? askTools(input.fieldIds, input.sections, input.size === true),
+    tools: input.tools ?? askTools(input.fieldIds, input.sections, input.size === true, input.priceChange === true, input.hours === true),
     tool_choice: input.forceTool ? { type: "tool", name: input.forceTool, disable_parallel_tool_use: true } : { type: "auto", disable_parallel_tool_use: true },
     output_config: { effort: "low" },
     messages: [{ role: "user", content }],
@@ -176,20 +225,31 @@ export function parseAnswer(body: unknown): Exclude<ProviderResult, { kind: "no-
   return { kind: "tool", name: call.name, input: call.input, usage };
 }
 
+/** The API's own error type when it is a short word, else "http". The message is never read. */
+async function refusedReason(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const type = isObject(body) && isObject(body.error) ? body.error.type : null;
+    return typeof type === "string" && /^[a-z_]{1,40}$/.test(type) ? type : "http";
+  } catch {
+    return "http";
+  }
+}
+
 export async function callAsk(input: ProviderInput): Promise<ProviderResult> {
   const doFetch = input.fetch ?? fetch;
   let response: Response;
   try {
     response = await doFetch(ANTHROPIC_URL, {
       method: "POST",
-      headers: { "x-api-key": input.apiKey, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" },
+      headers: { "x-api-key": input.apiKey.trim(), "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" },
       body: JSON.stringify(askBody(input)),
       signal: AbortSignal.timeout(input.timeoutMs ?? ASK_LIMITS.timeoutMs),
     });
-  } catch {
-    return { kind: "no-answer", status: 0 };
+  } catch (caught) {
+    return { kind: "no-answer", status: 0, reason: thrownReason(caught) };
   }
-  if (response.status !== 200) return { kind: "no-answer", status: response.status };
+  if (response.status !== 200) return { kind: "no-answer", status: response.status, reason: await refusedReason(response) };
   // A 200 was billed even when its body cannot be read in time: it counts as an answer that cannot be used, never a refund.
   try {
     return parseAnswer(await response.json());

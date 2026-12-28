@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { activate, assets, axeClean, headline, HEADLINE_LABEL, openScreen, openSheet, ownerSession, sheet } from "./edit-sheet-support";
+import { activate, assets, axeClean, headline, HEADLINE_LABEL, ownerSession, sheet, openAsk } from "./edit-sheet-support";
 
 // Big builds (design 2026-12-13-edit-mode-big-asks-design.md, B9), off by default, in a real browser at 390 wide, signed in as the owner.
 // The Worker runs with the rig's scripted fake AI ("calculator" is a big ask) and a mock build runner: no real build exists yet.
@@ -17,17 +17,14 @@ async function start(page: Page, context: Parameters<typeof ownerSession>[1], br
   await page.setViewportSize({ width: 390, height: 844 });
   await ownerSession(page, context, browserName, undefined, { ai: { bigAsks: { perMonth, selfServe } }, bigRunner: runner, assets });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Edit mode" }).getByText("No unpublished changes")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Edit mode" }).getByText("No changes yet")).toBeVisible();
   return runner;
 }
 
 async function bigAsk(page: Page, touch: boolean): Promise<Locator> {
-  const dlg = await openSheet(page, headline(page), touch, HEADLINE_LABEL);
-  const text = await openScreen(page, dlg, "Text", touch);
-  await activate(page, text.getByRole("button", { name: "Rewrite it for me", exact: true }), touch);
-  const view = sheet(page, "Something else");
-  await expect(view).toBeVisible();
-  await view.getByLabel("What would you like to change?").fill("add a calculator that works out my prices");
+  await openAsk(page, headline(page), touch, HEADLINE_LABEL);
+  const view = sheet(page);
+  await view.getByLabel("Ask for a change").fill("add a calculator that works out my prices");
   await activate(page, view.getByRole("button", { name: "Send", exact: true }), touch);
   await expect(view.getByText("This needs Huston Logic to build.")).toBeVisible();
   return view;
@@ -126,7 +123,7 @@ test.describe("big builds, signed in, at 390 wide", () => {
     await activate(page, view.getByRole("button", { name: "Build a preview", exact: true }), touch);
     await activate(page, view.getByRole("button", { name: "Drop", exact: true }), touch);
     await activate(page, view.getByRole("button", { name: "Done", exact: true }), touch);
-    await view.getByLabel("What would you like to change?").fill("add a calculator that works out my prices");
+    await view.getByLabel("Ask for a change").fill("add a calculator that works out my prices");
     await activate(page, view.getByRole("button", { name: "Send", exact: true }), touch);
     await expect(view.getByText(/^You have used all 1 big builds this month\. They renew on [A-Z][a-z]+ 1\.$/)).toBeVisible(SLOW);
     const build = view.getByRole("button", { name: "Build a preview", exact: true });

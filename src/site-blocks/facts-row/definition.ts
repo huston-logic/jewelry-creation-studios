@@ -6,18 +6,18 @@ export const factsRowDefinition = defineBlock({
   description: "A quiet row of short facts, each a large value with a line under it. It can open with the Google rating, which is set in one place (src/content/google-rating.json).",
   source: "site",
   fields: {
-    rating: { kind: "boolean", label: "Open with the Google rating", required: false },
+    rating: { kind: "boolean", label: "Start with the Google rating", required: false },
     facts: {
       kind: "list",
-      label: "Facts",
+      label: "The facts",
       min: 2,
       max: 4,
       of: {
         kind: "object",
-        label: "Fact",
+        label: "One fact",
         fields: {
-          value: { kind: "text", label: "Value", max: 20 },
-          label: { kind: "text", label: "Line under it", max: 60 },
+          value: { kind: "text", label: "The large words or number", max: 20 },
+          label: { kind: "text", label: "The line under it", max: 60 },
         },
       },
     },

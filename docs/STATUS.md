@@ -24,8 +24,10 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 - **Live:** jewelrycreationstudios.com serves `main`: `/site-version.json` named commit 76fc821, built 2026-12-05 06:07 UTC (read
   2026-12-07). That day `/robots.txt` allowed every crawler and named the sitemap, and the sitemap listed 334 addresses (10 pages and
   324 designs), all on the bare https domain. A merge into `main` deploys through Workers Builds.
-- **Open:** the template port, four pull requests (the table under Needs Grant), and Dependabot #24 and #25. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the
-  live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
+- **Open:** #29, the last of the template port's four pull requests (below). The first three (#26, #28, #27) and Dependabot #24 and #25
+  were merged by Grant on 2026-12-27, 06:55 UTC and before. `main` (61bbb0f) is green on GitHub, and its Workers Build succeeded. The website
+  records Sheet had five sandbox orders on "PayPal orders preview" and no row on the live Submissions, Bookings, Gift cards or PayPal orders
+  tabs (read 2026-12-07).
 - **Google rating:** 4.9 and 90 reviews (Choice Jewelers'), on Home; update `src/content/google-rating.json`. Never in structured data.
 - **Tags:** GA4, Google Ads and Meta have no IDs, so none load; the privacy page says the site uses no outside analytics.
 - **Catalog:** 324 designs from Christian's export, each with its carat weight. The raw export stays in
@@ -45,22 +47,15 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 
 In order. Every step here is an account, a secret, DNS, money or a decision, so it is yours.
 
-**Look at and merge these four, in this order (this site is live, so nothing merges itself).** For each: open the preview, compare it with
-jewelrycreationstudios.com, then on GitHub choose **Create a merge commit** (not "Squash and merge": each one is built on the one before, and
-squashing makes the next one clash). Wait until `/site-version.json` on the live site names the merge before the next one. Before the first,
-in this repo's folder on your Mac: `git fetch`, `git switch claude/port-4-build-12`, `npm ci`, `npm run check:prices` (it needs Christian's
-export, which the cloud does not have), then `git switch main`.
-
-| Order | Pull request | Preview | What to look at |
-|---|---|---|---|
-| 1 | #26, the four improvements | https://763fe130-jewelry-creation-studios.granthuston7.workers.dev | `/`, `/designs`, one design, `/book`, `/cart`, `/contact`: the same as live |
-| 2 | #28, the search checks (replaces #23) | https://464bdfe1-jewelry-creation-studios.granthuston7.workers.dev | `/` and `/designs`: no page changes |
-| 3 | #27, the editor and Edit mode through build 10, off (replaces #18) | https://ea23192a-jewelry-creation-studios.granthuston7.workers.dev | `/workshop`, `/about`, `/book`, `/gift-certificates`, `/designs/51591`, `/cart`: the same as live |
-| 4 | #29, Edit mode builds 11 and 12 and the rest, off | https://aa697acb-jewelry-creation-studios.granthuston7.workers.dev | The same pages, and `/questions`. On a phone, swipe a design's photos: they now stop in the middle |
-
-After the fourth: send one message through the live contact form, and put one ring in the cart and open `/book` (no need to pay). Then close
-#18 and #23. Dependabot #25 is inside the fourth except one small package (Dependabot trims it by itself); #24 changes a workflow
-file, so it is yours to merge.
+**Look at and merge #29, the last of four.** It holds Edit mode builds 11 and 12 and the rest, all switched off. This site is live, so it does
+not merge itself.
+1. On your Mac, in this repo's folder: `git fetch`, `git switch claude/port-4-build-12`, `npm ci`, `npm run check:prices` (it needs Christian's
+   export, which the cloud does not have), then `git switch main`.
+2. Open the preview, https://5675227b-jewelry-creation-studios.granthuston7.workers.dev, and compare it with jewelrycreationstudios.com: `/`,
+   `/questions`, `/workshop`, `/about`, `/book`, `/gift-certificates`, `/designs/51591`, `/cart`. They should look the same. On a phone, swipe
+   a design's photos: they now stop in the middle.
+3. On GitHub choose **Create a merge commit**. When `/site-version.json` on the live site names that merge, send one message through the contact
+   form, put one ring in the cart and open `/book` (no need to pay).
 
 1. Done 2026-12-10: a sandbox booking ran end to end on a preview (a "Bookings preview" row, test calendar sessions, emails).
 2. Done 2026-12-04: the launch PR merged (#14).
@@ -79,21 +74,22 @@ file, so it is yours to merge.
 8. Optional, later: the owner's chat editor (its price tools still show totals before tax) and Cloudflare Web Analytics.
 9. The SEO launch rows that need your hands or Christian's are listed in the Drive doc "Jewelry Creation Studios: SEO Checklist (client
    copy)", Launch section. In this repo: `src/content/business.json` has no `social` links and `hours` is null.
-10. Turning the editor on for Christian, later: every new feature is in the code and off after the four pull requests above. It needs
+10. Turning the editor on for Christian, later: every new feature is in the code and off once #29 is in. It needs
     accounts and secrets of its own (docs/EDITING.md) and a reviewed pull request.
 
 ## For the master
 
 Earlier lines were copied to their homes on 2026-12-07 and moved to `docs/history/STATUS-history.md`.
 
-- Jewelry Creation Studios has everything the template has, waiting in four pull requests that Grant merges by hand; all of it is switched off and no page, price, booking or payment changes. One small fault is fixed: on a phone, a swiped photo could stop off-centre.
+- Jewelry Creation Studios has everything the template has, three of its four parts live and the last waiting for Grant; all of it is switched off and no page, price, booking or payment changes. One small fault is fixed: on a phone, a swiped photo could stop off-centre.
 - Suggestion for site-template: add `observability` to the `previews` block in `wrangler.jsonc`. Previews have no logging, which made
   the Dec 3 Sheet bug slow to find.
 
 ## Last run: the template's newest code, in four pull requests (2026-12-24)
 
 Step 3 of an autonomous run over four repos, in the cloud. Plan: `docs/superpowers/plans/2026-12-24-template-port.md`.
-- **Opened, not merged:** #26, #28, #27, #29, in that order. No auto-merge on any. Merge one only when all its checks are green on GitHub.
+- **Opened:** #26, #28, #27, #29, in that order, with no auto-merge. Grant merged the first three on 2026-12-27. #29 then clashed with
+  Dependabot #25 in `package-lock.json` only; the lockfile was written again with npm 10 and every check is green.
 - **Proof in each:** the ten pages, `/cart`, the thank-you page and three design pages pixel-identical at 390 and 1440 wide; the same 341 pages and
   334 addresses in the sitemap; payments, booking, cart, gift certificates, catalog and prices byte for byte as on `main`; no account value changed.
 - **Not run here:** `npm run check:prices` (Christian's export is only on Grant's Mac). Every file it reads from the repo is unchanged.
@@ -102,7 +98,7 @@ Step 3 of an autonomous run over four repos, in the cloud. Plan: `docs/superpowe
 - **Found and fixed (#29):** on a phone, a swiped photo on a design's page could stop up to 22 pixels off-centre (on the live site since its
   first design). Two rows shared one style name.
 - **Lines corrected in this file:** the open Dependabot numbers, and Needs Grant 10 (the port).
-- The section this one replaces (launch checks recorded, 2026-12-19) is in `docs/history/STATUS-history.md` once #27 is merged.
+- The section this one replaces (launch checks recorded, 2026-12-19) is in `docs/history/STATUS-history.md`.
 
 | Measure | Value |
 |---|---|

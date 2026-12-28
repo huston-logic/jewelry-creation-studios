@@ -27,6 +27,11 @@ action through `ActionLink`, which reads the owner's choice of button look (the 
 lists marks that wrap another mark or words that are not their own field, and text fields no element in the `/blocks`
 showcase marks.
 
+**Prices and days in Edit mode.** A text field that holds one price and nothing more ("$45", "from $750", "45 €") is a price to
+its owner: a tap lets them type only the number, and the words around it stay. Keep a price in a field of its own, never inside a
+sentence. A day is a `date` field, marked on the element that shows it: a tap opens a date box. An optional `date` field of the
+section itself can be given a day even while it has none.
+
 Repeated items are a list. Any items a block repeats (steps, cards, bullets, questions, logos, paragraphs) are one list field
 of objects, never numbered fields (`step1`, `step2`) and never a list of plain words. The owner can then add to the list, take
 from it, move an item up or down and hide an item or the whole section, all by tapping, with no AI. A hidden section or item
@@ -307,7 +312,7 @@ The pieces in the catalog, in the order you choose. Each is a page under the cat
 
 ### Events (`events`)
 
-Events with a day, a time and a place. The list shows the upcoming ones, soonest first, and leaves out events that have passed (at the next publish: the site is static).
+Events with a day, and a time, a place and a short description when they have them. The list shows the upcoming ones, soonest first, and leaves out events that have passed (at the next publish: the site is static).
 
 - **File.** `src/content/collections/events/<slug>.json`. Lowercase words and digits joined by hyphens, 1 to 60 characters. It is the file name and, for a post, the address (/blog/<slug>).
 - **Status.** Every item has a status: draft (built only outside production), live, or archived (never shown, never deleted).
@@ -316,10 +321,10 @@ Events with a day, a time and a place. The list shows the upcoming ones, soonest
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
 | `name` | Name | yes | up to 90 characters |
-| `start` | Starts. The day and time it begins, in your business's time zone, like 2026-03-27T18:30. | yes | a date and a time, YYYY-MM-DDTHH:MM, in the site's time zone |
+| `start` | Starts. The day it is on, with the time it begins when it has one, in your business's time zone: 2026-03-27 or 2026-03-27T18:30. | yes | a date and a time, YYYY-MM-DDTHH:MM, in the site's time zone, or a day alone, YYYY-MM-DD |
 | `end` | Ends | no | a date and a time, YYYY-MM-DDTHH:MM, in the site's time zone |
-| `place` | Place | yes | up to 120 characters |
-| `description` | Description | yes | up to 300 characters |
+| `place` | Place | no | up to 120 characters |
+| `description` | Description | no | up to 300 characters |
 | `link` | Link. A page with more about the event, like tickets or a sign-up. | no | a link (see Page rules) |
 
 **Example:**
@@ -350,6 +355,7 @@ The business details every page can show: name, phone, email, address, hours and
 | `email` | yes | One email address. "" for none. |
 | `address` | yes | Up to 4 address lines, each up to 80 characters. [] for none. |
 | `hours` | yes | null (no hours shown) or all seven days (monday, tuesday, wednesday, thursday, friday, saturday, sunday), each "closed" or { "opens": "09:00", "closes": "17:00" } in 24-hour time, closing after opening. |
+| `specialHours` | no | Days off and days with different hours, up to 30, each { "from", "to", "closed": true } or { "from", "to", "opens", "closes" }: the first and last day as YYYY-MM-DD (the same day for one day), times in 24-hour time, no day in two entries. A "label" of up to 40 characters is optional. They show under the weekly hours until the last day has passed. |
 | `hoursNote` | no | A note under the hours, up to 120 characters. |
 | `social` | yes | Up to 8 links, each { "network", "url" }. Networks: instagram, facebook, linkedin, youtube, tiktok, x, pinterest, threads. The address must be https:// and on that network's own site. |
 
@@ -363,7 +369,7 @@ The colors, fonts and logo. src/app/palette.css and src/lib/fonts.ts are generat
 - **accent:** `rust`. The accent color is `rust`.
 - **neutrals:** `silver`, `silver2`, `white`, `ink`, `ink2`, `line`. Text and background colors that Huston Logic sets; they are not changed by chat.
 
-**Contrast rule.** Every foreground and background pair the design puts together must keep its contrast: 17 text pairs need 4.5 to 1, and 7 pairs (large text, icons, control edges, the focus ring) need 3 to 1. A color that fails is refused with the nearest one that works.
+**Contrast rule.** Every foreground and background pair the design puts together must keep its contrast: 17 text pairs need 4.5 to 1, and 8 pairs (large text, icons, control edges, the focus ring) need 3 to 1. A color that fails is refused with the nearest one that works.
 
 **Fonts** (`fonts`). Each role takes one of its listed fonts, by id. The first of each role is the template default.
 
@@ -1318,7 +1324,208 @@ The upcoming events from your Events collection, soonest first, each with its da
 }
 ```
 
-## Hero with photo slideshow (`slideshow-hero`)
+## Special offer (`offer`)
+
+An offer with a last day: a small line, a headline, a line of text and an optional button. After its last day the section is left out of the page.
+
+**Where it can go:** anywhere, up to 2 times.
+
+**Variants** (set with `variant`; the first is used when it is left out):
+
+- `panel` (default): The offer sits on a tinted panel across the column. On wide screens the button is on the right; on phones it is under the text.
+- `plain`: The offer sits on the page with no panel, left-aligned, with the button under the text.
+
+**Fields** (inside `content`):
+
+| Field | What it is | Required | Limits |
+| --- | --- | --- | --- |
+| `eyebrow` | Small heading | no | up to 40 characters |
+| `heading` | Headline | yes | up to 80 characters |
+| `body` | Paragraph | no | up to 240 characters |
+| `action` | Button | no | button words up to 32 characters, a link, and optionally its look (button or link) |
+| `endsOn` | Last day. The last day the offer shows. Leave empty for an offer with no end. | no | a date, YYYY-MM-DD |
+
+**Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
+
+**Example:**
+
+```json
+{
+  "eyebrow": "A small line above it",
+  "heading": "A headline for a limited offer",
+  "body": "One or two plain sentences that say what the offer is and who it is for.",
+  "action": {
+    "label": "A short button label",
+    "href": "/contact"
+  }
+}
+```
+
+## Before and after (`before-after`)
+
+Pairs of photos that show a change: one before, one after, with a short line under each pair. The photos sit side by side; nothing slides.
+
+**Where it can go:** anywhere, up to 2 times.
+
+**Variants** (set with `variant`; the first is used when it is left out):
+
+- `side-by-side` (default): The two photos of a pair sit beside each other on every screen.
+- `stacked`: The two photos of a pair sit beside each other on wide screens and tablets, and one above the other on phones, where each is larger.
+
+**Fields** (inside `content`):
+
+| Field | What it is | Required | Limits |
+| --- | --- | --- | --- |
+| `heading` | Headline | yes | up to 90 characters |
+| `intro` | Paragraph | no | up to 240 characters |
+| `beforeWord` | Word over the first photo | yes | up to 20 characters |
+| `afterWord` | Word over the second photo | yes | up to 20 characters |
+| `pairs` | Pairs | yes | 1 to 6 items |
+| `pairs[].before` | Photo before. Cropped to a 4 by 3 shape, the same as the photo after. | yes | a picture under /images/ with real alt text, shape 4:3 |
+| `pairs[].after` | Photo after. Cropped to a 4 by 3 shape, the same as the photo before. | yes | a picture under /images/ with real alt text, shape 4:3 |
+| `pairs[].caption` | Caption | no | up to 140 characters |
+
+**Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
+
+**Example:**
+
+```json
+{
+  "heading": "A short heading that names the change",
+  "intro": "A sentence that says what the photos show.",
+  "beforeWord": "Before",
+  "afterWord": "After",
+  "pairs": [
+    {
+      "before": {
+        "src": "/images/examples/window-light.jpg",
+        "alt": "Abstract still life: a round stool and a plant pot beneath a bright window"
+      },
+      "after": {
+        "src": "/images/examples/vase-and-pears.jpg",
+        "alt": "Abstract still life: a pale vase and two pears in soft window light"
+      },
+      "caption": "A short line that says what changed in the first pair."
+    },
+    {
+      "before": {
+        "src": "/images/examples/candle-and-plate.jpg",
+        "alt": "Abstract still life: a candle in front of a plate, with a long soft shadow"
+      },
+      "after": {
+        "src": "/images/examples/bowl-and-lemons.jpg",
+        "alt": "Abstract still life: a shallow bowl with three lemons on a pale table"
+      },
+      "caption": "A short line that says what changed in the second pair."
+    }
+  ]
+}
+```
+
+## We're hiring (`hiring`)
+
+Open jobs: a headline, a line of text, a list of jobs with a title and a line each, and one button. Hide the section when nothing is open.
+
+**Where it can go:** anywhere, once.
+
+**Variants** (set with `variant`; the first is used when it is left out):
+
+- `list` (default): One row per job, divided by soft lines. On wide screens the headline and the button sit beside the rows; on phones the button is under them.
+- `cards`: The jobs are cards, two across on wide screens and tablets and one across on phones, with the button under them.
+
+**Fields** (inside `content`):
+
+| Field | What it is | Required | Limits |
+| --- | --- | --- | --- |
+| `heading` | Headline | yes | up to 80 characters |
+| `intro` | Paragraph | no | up to 300 characters |
+| `jobs` | Jobs | yes | 1 to 10 items |
+| `jobs[].title` | Name | yes | up to 80 characters |
+| `jobs[].detail` | Line under the name | no | up to 200 characters |
+| `action` | Button | no | button words up to 32 characters, a link, and optionally its look (button or link) |
+
+**Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
+
+**Example:**
+
+```json
+{
+  "heading": "A short headline that says you are hiring",
+  "intro": "One or two plain sentences about working here.",
+  "jobs": [
+    {
+      "title": "The name of the first job",
+      "detail": "A line with the hours, the place and what the work is."
+    },
+    {
+      "title": "The name of the second job",
+      "detail": "A line with the hours, the place and what the work is."
+    }
+  ],
+  "action": {
+    "label": "Ask about a job",
+    "href": "/contact"
+  }
+}
+```
+
+## Price list (`price-list`)
+
+A heading and a list of things with a price each, such as services, a menu or a price list. Each has a name, an optional line and a price.
+
+**Where it can go:** anywhere, up to 4 times.
+
+**Variants** (set with `variant`; the first is used when it is left out):
+
+- `list` (default): One column of rows: the name and its line on the left, the price on the right, with soft dividers. On wide screens the headline sits beside the rows.
+- `two-column`: The rows sit in two columns on wide screens and tablets, read down one and then the other, and in one column on phones.
+
+**Fields** (inside `content`):
+
+| Field | What it is | Required | Limits |
+| --- | --- | --- | --- |
+| `heading` | Headline | yes | up to 90 characters |
+| `intro` | Paragraph | no | up to 240 characters |
+| `items` | Items | yes | 1 to 30 items |
+| `items[].name` | Name | yes | up to 60 characters |
+| `items[].detail` | Line under the name | no | up to 140 characters |
+| `items[].price` | Price | yes | up to 24 characters |
+| `note` | Line at the end | no | up to 160 characters |
+
+**Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
+
+**Example:**
+
+```json
+{
+  "heading": "A short heading for the price list",
+  "intro": "A sentence that says what the prices cover.",
+  "items": [
+    {
+      "name": "A short name for the first thing",
+      "detail": "A line that says what is included.",
+      "price": "$00"
+    },
+    {
+      "name": "A short name for the second thing",
+      "price": "$00.00"
+    },
+    {
+      "name": "A short name for the third thing",
+      "detail": "A line that says what is included.",
+      "price": "from $00"
+    },
+    {
+      "name": "A longer name for the fourth thing, with one more detail",
+      "detail": "A line that says what is included, and what a visitor should know before asking.",
+      "price": "$000"
+    }
+  ],
+  "note": "A small line about the prices, such as what is extra."
+}
+```
+
+## Top of the home page: three photos that take turns (`slideshow-hero`)
 
 The top of the home page: three full-screen photos that crossfade slowly behind a large headline, with a button and a second link. It has a pause button.
 
@@ -1334,15 +1541,15 @@ The top of the home page: three full-screen photos that crossfade slowly behind 
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `kicker` | Small italic line above the headline | yes | up to 60 characters |
-| `title` | Headline. The page's one main heading, in white. | yes | up to 70 characters |
-| `titleAccent` | Last words of the headline. Shown in gold italic after the headline. | no | up to 30 characters |
-| `line` | Line under the rule | yes | up to 90 characters |
-| `action` | Button | yes | button words up to 30 characters, a link, and optionally its look (button or link) |
-| `link` | Second link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `slides` | Photos | yes | 3 to 3 items |
-| `slides[].image` | Wide photo. The first photo loads first; the other two after the page is ready. | yes | a picture under /images/ with real alt text, shape 3:2 |
-| `slides[].phone` | Photo for phones. Without one, the wide photo is cropped. | no | a picture under /images/ with real alt text, shape 4:5 |
+| `kicker` | The small line above the headline | yes | up to 60 characters |
+| `title` | The headline. The page's one main heading, in white. | yes | up to 70 characters |
+| `titleAccent` | The last words of the headline. Shown in gold italic after the headline. | no | up to 30 characters |
+| `line` | The line under the headline | yes | up to 90 characters |
+| `action` | The button | yes | button words up to 30 characters, a link, and optionally its look (button or link) |
+| `link` | The link beside the button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `slides` | The photos | yes | 3 to 3 items |
+| `slides[].image` | The photo on a computer. The first photo loads first; the other two after the page is ready. | yes | a picture under /images/ with real alt text, shape 3:2 |
+| `slides[].phone` | The photo on a phone. Without one, the wide photo is cropped. | no | a picture under /images/ with real alt text, shape 4:5 |
 
 **Motion:** No entrance motion. The first block is the first paint, so it shows at once and never waits on motion. It carries the page's one focal animation (slideshow): Three photos of the bench crossfade on an 18 second loop. It has a pause button and is off under reduced motion.
 
@@ -1403,10 +1610,10 @@ A quiet row of short facts, each a large value with a line under it. It can open
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `rating` | Open with the Google rating | no | yes or no |
-| `facts` | Facts | yes | 2 to 4 items |
-| `facts[].value` | Value | yes | up to 20 characters |
-| `facts[].label` | Line under it | yes | up to 60 characters |
+| `rating` | Start with the Google rating | no | yes or no |
+| `facts` | The facts | yes | 2 to 4 items |
+| `facts[].value` | The large words or number | yes | up to 20 characters |
+| `facts[].label` | The line under it | yes | up to 60 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1432,7 +1639,7 @@ A quiet row of short facts, each a large value with a line under it. It can open
 }
 ```
 
-## Statement (`statement`)
+## A few large words (`statement`)
 
 One large paragraph in the headline font under a small heading, with a link if wanted. Good for saying what the place is in a breath.
 
@@ -1447,9 +1654,9 @@ One large paragraph in the headline font under a small heading, with a link if w
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `heading` | Small heading | yes | up to 60 characters |
-| `text` | Text | yes | up to 420 characters |
-| `link` | Link | no | button words up to 50 characters, a link, and optionally its look (button or link) |
+| `heading` | The small heading | yes | up to 60 characters |
+| `text` | The large words | yes | up to 420 characters |
+| `link` | The link under the words | no | button words up to 50 characters, a link, and optionally its look (button or link) |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1466,7 +1673,7 @@ One large paragraph in the headline font under a small heading, with a link if w
 }
 ```
 
-## Feature with a photo to the edge (`feature`)
+## Large photo beside words (`feature`)
 
 A large photo that runs to the edge of the page beside a heading, text and a link. The photo opens and drifts gently as the page scrolls.
 
@@ -1481,13 +1688,13 @@ A large photo that runs to the edge of the page beside a heading, text and a lin
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Cropped close to square on wide screens, taller on phones. | yes | a picture under /images/ with real alt text, shape 1:1 |
-| `number` | Number under the photo. Like 01. Shown with the small line above the heading as the photo's caption. | no | up to 2 characters |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 70 characters |
-| `paragraphs` | Paragraphs | yes | 1 to 3 items |
-| `paragraphs[].text` | Paragraph | yes | up to 400 characters |
-| `link` | Link | no | button words up to 50 characters, a link, and optionally its look (button or link) |
+| `image` | The photo. Cropped close to square on wide screens, taller on phones. | yes | a picture under /images/ with real alt text, shape 1:1 |
+| `number` | The number under the photo. Like 01. Shown with the small line above the heading as the photo's caption. | no | up to 2 characters |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 70 characters |
+| `paragraphs` | The paragraphs | yes | 1 to 3 items |
+| `paragraphs[].text` | The paragraph | yes | up to 400 characters |
+| `link` | The link under the words | no | button words up to 50 characters, a link, and optionally its look (button or link) |
 
 **Motion:** No entrance motion. The photo has its own scroll-driven opening and drift (hl-feature-*, off under reduced motion).
 
@@ -1528,12 +1735,12 @@ Two to four numbered steps side by side on a quiet band, under a heading, with a
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 70 characters |
-| `aside` | Line beside the heading | no | up to 120 characters |
-| `steps` | Steps | yes | 2 to 4 items |
-| `steps[].lead` | Opening words | yes | up to 80 characters |
-| `steps[].body` | Text | yes | up to 280 characters |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 70 characters |
+| `aside` | The line beside the headline | no | up to 120 characters |
+| `steps` | The steps | yes | 2 to 4 items |
+| `steps[].lead` | The first words of the step | yes | up to 80 characters |
+| `steps[].body` | The words that explain it | yes | up to 280 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1565,7 +1772,7 @@ Two to four numbered steps side by side on a quiet band, under a heading, with a
 }
 ```
 
-## Image tiles (`image-tiles`)
+## Tall photos with links (`image-tiles`)
 
 Three or four tall photos, each with a title, a line and a link that says where it goes, under a centered heading.
 
@@ -1579,13 +1786,13 @@ Three or four tall photos, each with a title, a line and a link that says where 
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `tiles` | Tiles | yes | 3 to 4 items |
-| `tiles[].image` | Photo | yes | a picture under /images/ with real alt text, shape 4:5 |
-| `tiles[].title` | Title | yes | up to 40 characters |
-| `tiles[].body` | Text | yes | up to 140 characters |
-| `tiles[].link` | Link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `tiles` | The photos with their words | yes | 3 to 4 items |
+| `tiles[].image` | The photo | yes | a picture under /images/ with real alt text, shape 4:5 |
+| `tiles[].title` | The words under the photo | yes | up to 40 characters |
+| `tiles[].body` | The line that explains it | yes | up to 140 characters |
+| `tiles[].link` | The link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1636,7 +1843,7 @@ Three or four tall photos, each with a title, a line and a link that says where 
 }
 ```
 
-## Photo band (`photo-band`)
+## Wide photo with words over it (`photo-band`)
 
 A photo across the whole page with a few words and one link over a dark gradient.
 
@@ -1650,11 +1857,11 @@ A photo across the whole page with a few words and one link over a dark gradient
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Leave the left side quiet: the words sit there (at the bottom on phones). | yes | a picture under /images/ with real alt text, shape 16:9 |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `body` | Text | yes | up to 220 characters |
-| `link` | Link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `image` | The photo. Leave the left side quiet: the words sit there (at the bottom on phones). | yes | a picture under /images/ with real alt text, shape 16:9 |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `body` | The words under the headline | yes | up to 220 characters |
+| `link` | The link | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
@@ -1676,7 +1883,7 @@ A photo across the whole page with a few words and one link over a dark gradient
 }
 ```
 
-## Questions beside a heading (`questions`)
+## Questions beside a headline (`questions`)
 
 A heading at the left and questions at the right that open to show their answers, with a link under the heading if wanted.
 
@@ -1690,11 +1897,11 @@ A heading at the left and questions at the right that open to show their answers
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `heading` | Heading | yes | up to 60 characters |
-| `link` | Link under the heading | no | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `items` | Questions | yes | 1 to 12 items |
-| `items[].question` | Question | yes | up to 140 characters |
-| `items[].answer` | Answer | yes | up to 900 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `link` | The link under the headline | no | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `items` | The questions | yes | 1 to 12 items |
+| `items[].question` | The question | yes | up to 140 characters |
+| `items[].answer` | The answer | yes | up to 900 characters |
 
 **Motion:** Rises gently into place as it scrolls into view (it shows at once for visitors who prefer reduced motion).
 
@@ -1720,7 +1927,7 @@ A heading at the left and questions at the right that open to show their answers
 }
 ```
 
-## Closing call to action on dark (`closing-photo`)
+## Closing invitation on dark (`closing-photo`)
 
 The last block on a page: a large centered heading and one button on black, over a darkened photo if one is given, with the studio's phone number if wanted.
 
@@ -1735,12 +1942,12 @@ The last block on a page: a large centered heading and one button on black, over
 
 | Field | What it is | Required | Limits |
 | --- | --- | --- | --- |
-| `image` | Photo. Darkened behind the words. Used by the photo variant. | no | a picture under /images/ with real alt text, shape 16:9 |
-| `eyebrow` | Small line above the heading | no | up to 40 characters |
-| `heading` | Heading | yes | up to 60 characters |
-| `body` | Text | no | up to 220 characters |
-| `action` | Button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
-| `callLead` | Words before the phone number. Like Or call. The number comes from the business details. Leave out for no phone line. | no | up to 40 characters |
+| `image` | The photo. Darkened behind the words. Used by the photo variant. | no | a picture under /images/ with real alt text, shape 16:9 |
+| `eyebrow` | The small line above the headline | no | up to 40 characters |
+| `heading` | The headline | yes | up to 60 characters |
+| `body` | The words under the headline | no | up to 220 characters |
+| `action` | The button | yes | button words up to 40 characters, a link, and optionally its look (button or link) |
+| `callLead` | The words before the phone number. Like Or call. The number comes from the business details. Leave out for no phone line. | no | up to 40 characters |
 
 **Motion:** No entrance motion. A full-width band: rising into place would open a gap against the block above it.
 
