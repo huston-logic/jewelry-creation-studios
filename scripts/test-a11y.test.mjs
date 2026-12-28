@@ -125,11 +125,11 @@ describe("Playwright's list", () => {
 describe("the busy owner's page scans", () => {
   const code = { GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "feat/x" };
 
-  test("are shared between the second and the last shard on GitHub, for code only, and never follow a run of chosen tests", () => {
+  test("are shared between the first two shards on GitHub, for code only, and never follow a run of chosen tests", () => {
     // One copy a shard, and none with the first of three: its own tests are the longest on this site.
-    assert.deepEqual(copiesToScan(["--shard=1/3"], code), []);
+    assert.deepEqual(copiesToScan(["--shard=1/3"], code), ["spare"]);
     assert.deepEqual(copiesToScan(["--shard=2/3"], code), ["busy"]);
-    assert.deepEqual(copiesToScan(["--shard", "3/3"], code), ["spare"]);
+    assert.deepEqual(copiesToScan(["--shard", "3/3"], code), []);
     // Whatever the number of shards, each copy is scanned once.
     for (const of of [1, 2, 3, 4, 6]) assert.deepEqual(Array.from({ length: of }, (_, at) => copiesToScan([`--shard=${at + 1}/${of}`], code)).flat().sort(), ["busy", "spare"]);
     // The whole suite in one go, or a suite of one shard, scans both.

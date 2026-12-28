@@ -150,8 +150,9 @@ The template's pull requests #149 to #152 and the split of its page scans are in
 
 The a11y job runs in three shards (`a11y shard N of 3`) with an `a11y` aggregate job that is the required check. The
 Playwright cap in `playwright.config.ts` (`globalTimeout`) is 13 minutes per shard and CI uses three workers, which leaves two
-minutes inside the shard job's 15 minute limit. The busy owner's page scans follow the second shard (the busy copy) and the third
-(the spare one), not the first two as in the template: this site's first shard is its longest (`copiesToScan` in `scripts/test-a11y.mjs`). The preview server (`scripts/preview.mjs`) compresses each file once.
+minutes inside the shard job's 15 minute limit. The busy owner's page scans follow the first shard (the spare copy) and the second
+(the busy one), as in the template: on GitHub the third shard is this site's longest, about 11.5 minutes of tests, and a scan after it was
+cut off for time on pull request 30's first run (`copiesToScan` in `scripts/test-a11y.mjs`). The preview server (`scripts/preview.mjs`) compresses each file once.
 
 **More time for three browser specs.** `edit-mode-catalog.spec.ts` (6 of its 9 tests), `try-it-catalog.spec.ts` (2 of its 4) and
 `edit-mode-sections.spec.ts` (its one long test) call `test.slow()`, which the template's do not: 90 seconds in place of 30. The first
