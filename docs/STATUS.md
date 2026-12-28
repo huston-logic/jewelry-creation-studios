@@ -63,6 +63,13 @@ still off here, so a visitor gets the same pages: 680 screenshots match `main`. 
 its own three commits. Choose **Create a merge commit** again, and repeat step 3 above. Its three accessibility jobs were estimated at 12 to
 13 of their 15 minutes: if one runs out of time, tell Claude (the fix is a fourth job, a workflow file, so yours to copy in).
 
+**One file for you to copy in: five accessibility jobs instead of three.** This site's browser tests have outgrown three jobs: on #30
+the first one took 14 min 17 s of its 15-minute limit, and the same tests took under 9 minutes on another run, so a slow machine at
+GitHub can turn any pull request red for no fault of its own. Dylan's site already runs five. The file is ready at
+`docs/proposals/ci.yml.proposed` (only the count changes, in five lines; the required check `a11y` keeps its name). In your terminal,
+on a new branch: `cp docs/proposals/ci.yml.proposed .github/workflows/ci.yml`, then `node .claude/hooks/selftest.mjs` (last line
+"All N passed"), commit, push, open the pull request. Until then a red accessibility job that says nothing but the time gets one re-run.
+
 **A question about the live site (found by the review of #30, not caused by it).** The "payment stuck" alert (`worker/payments/finish.ts`,
 line 37) is sent From `contact.siteEmail`, christian@choiceji.com. Every other email here is sent From `contact.sendFromEmail`,
 hello@jewelrycreationstudios.com, the only domain the Resend key can send for (docs/SECRETS.md). If Resend refuses the other address, Christian
