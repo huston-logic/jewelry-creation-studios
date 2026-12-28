@@ -125,19 +125,9 @@ describe("Playwright's list", () => {
 describe("the busy owner's page scans", () => {
   const code = { GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "feat/x" };
 
-  test("are shared between the first two shards on GitHub, for code only, and never follow a run of chosen tests", () => {
-    // One copy a shard, and none with the first of three: its own tests are the longest on this site.
-    assert.deepEqual(copiesToScan(["--shard=1/3"], code), ["spare"]);
-    assert.deepEqual(copiesToScan(["--shard=2/3"], code), ["busy"]);
-    assert.deepEqual(copiesToScan(["--shard", "3/3"], code), []);
-    // Whatever the number of shards, each copy is scanned once.
-    for (const of of [1, 2, 3, 4, 6]) assert.deepEqual(Array.from({ length: of }, (_, at) => copiesToScan([`--shard=${at + 1}/${of}`], code)).flat().sort(), ["busy", "spare"]);
-    // The whole suite in one go, or a suite of one shard, scans both.
-    assert.deepEqual(copiesToScan([], code), ["busy", "spare"]);
-    assert.deepEqual(copiesToScan(["--shard=1/1"], code), ["busy", "spare"]);
-    for (const args of [["--shard", "3/6"], ["--shard=2/3", "--grep", "x"], ["--shard=2/3", "tests/a11y/site.a11y.spec.ts"]]) assert.deepEqual(copiesToScan(args, code), [], args.join(" "));
+  test("never follow an accessibility shard on this site: the check job scans both copies", () => {
+    for (const args of [[], ["--shard=1/3"], ["--shard=2/3"], ["--shard", "3/3"], ["--shard=1/1"], ["--shard=2/3", "--grep", "x"]]) assert.deepEqual(copiesToScan(args, code), [], args.join(" "));
     assert.deepEqual(copiesToScan(["--shard=2/3"], { ...code, GITHUB_HEAD_REF: "change/owner-x" }), []);
-    assert.deepEqual(copiesToScan(["--shard=2/3"], { ...code, A11Y_GROUP: "site" }), []);
     assert.deepEqual(copiesToScan(["--shard=2/3"], {}), []);
   });
 

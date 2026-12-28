@@ -6,12 +6,11 @@
 // spec in a copy of the site with the snapshot laid over the content, built first. The editor's specs then see the same pages in the
 // browser, on disk and in the fake GitHub, and none of it is anything the owner can change (docs/PROCESS.md rule 21).
 //
-// On GitHub, for code, the first two shards then each scan the pages of one of the busy owner's two copies (scripts/busy-owner.mjs, --stage scans).
+// On GitHub, for code, the template then scans the busy owner's two copies after the first two shards; this site scans them in the `check` job instead (scripts/busy-owner.mjs, --stage scans).
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { onGitHubForCode } from "./busy-owner/run.mjs";
 import { SNAPSHOT_DIR, SNAPSHOT_PLACES } from "./site-snapshot.mjs";
 import { cleanEnv, copyFolder, makeCopy } from "./site-copy.mjs";
 
@@ -103,19 +102,13 @@ function suite(args) {
 }
 
 /**
- * Which of the busy owner's two copies this run scans afterwards: none unless it is on GitHub, for code (never an owner's own publish)
- * and the whole suite was asked for. One copy a shard: the spare copy goes with the first and the busy one with the second, as in the
- * template. Measured on pull request 30's own run (27 December 2026): the three shards' tests took about 8.8, 9.3 and 11.5 minutes, so
- * the last has no room for a copy (its scan was cut off there) and the first has the most. A run with no shard, or a suite of one shard,
- * scans both. They run in this job because it is the one with a browser.
+ * Which of the busy owner's two copies this run scans afterwards. In the template, one copy after each of the first two shards. On this
+ * site, none: its three shards' own tests take 9 to 12 of the job's 15 minutes on GitHub (pull request 30's first two runs: a scan was cut
+ * off for time after the third shard, then after the first and the second), so the scans of both copies run in the required `check` job
+ * instead, which has the time (worker/editor/busy-owner.test.ts).
  */
-export function copiesToScan(args, env) {
-  if (!onGitHubForCode(env) || env.A11Y_GROUP || choosesTests(args)) return [];
-  const at = args.indexOf("--shard");
-  const shard = at === -1 ? args.find((arg) => arg.startsWith("--shard="))?.slice("--shard=".length) : args[at + 1];
-  const [number, of] = (shard ?? "1/1").split("/").map(Number);
-  if (of === 1) return ["busy", "spare"];
-  return [...(number === 1 ? ["spare"] : []), ...(number === 2 ? ["busy"] : [])];
+export function copiesToScan() {
+  return [];
 }
 
 /** GitHub stops the job at 15 minutes with no word of why, and its first steps take under one (45 s, read from a run of 27 December 2026). So the suite and the scans together get 800 s, and the scans at most 420 of them. */
