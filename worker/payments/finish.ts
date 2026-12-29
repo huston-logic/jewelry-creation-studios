@@ -29,12 +29,12 @@ export function whoText(metadata: Record<string, string>): string {
 }
 
 async function tellOwner(deps: GiftCardDeps, provider: PaymentProvider, session: PaymentSession): Promise<void> {
-  const { siteEmail, fromName } = deps.config;
+  const { siteEmail, fromName, fromEmail } = deps.config;
   const payment = session.payment;
   if (!siteEmail || !payment || payment.metadata[TOLD_MARK] !== undefined || deps.now() / 1000 - session.created < TELL_SECONDS) return;
   const { metadata } = session;
   const { subject, text } = stuckPaymentEmail({ order: payment.id, what: metadata["kind"] === "booking" ? `Booking ${metadata["ref"] ?? ""}`.trim() : "Gift card", who: whoText(metadata), paid: session.paymentStatus === "paid" });
-  if (await sendEmail(deps.env.RESEND_API_KEY, { from: `${fromName} <${siteEmail}>`, to: siteEmail, replyTo: siteEmail, subject, text }, `pay-${payment.id}-stuck`, "payment_stuck")) await provider.writeMarks(payment.id, { [TOLD_MARK]: "sent" });
+  if (await sendEmail(deps.env.RESEND_API_KEY, { from: `${fromName} <${fromEmail ?? siteEmail}>`, to: siteEmail, replyTo: siteEmail, subject, text }, `pay-${payment.id}-stuck`, "payment_stuck")) await provider.writeMarks(payment.id, { [TOLD_MARK]: "sent" });
 }
 
 export async function finishPayments(deps: GiftCardDeps): Promise<void> {
