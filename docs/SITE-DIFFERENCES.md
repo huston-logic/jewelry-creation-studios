@@ -136,7 +136,7 @@ The template's pull requests #149 to #152 and the split of its page scans are in
 - **This site must book from the cart** (`src/booking/cart-mode.test.ts` reads the live `booking.json`, for an owner too): only the `cart` key makes
   `/book` take money.
 - **Every new sender takes `fromEmail`** (put this back after each template update): an email's From is `config.fromEmail ?? siteEmail`, because Resend
-  sends only for the site's own domain (`contact.sendFromEmail`). The template's senders use `siteEmail`. `worker/editor/stopped-email.ts` is one.
+  sends only for the site's own domain (`contact.sendFromEmail`). The template's senders use `siteEmail`. `worker/editor/stopped-email.ts` and `worker/payments/finish.ts` are two.
 - **The browser specs run on `tests/site-snapshot/`**, all but the page scan. A developer who changes the booking form, prices, catalog settings or
   any page runs `npm run snapshot:site` in the same change, or the cart, booking and gift certificate specs test the old content. `npm run check:snapshot`
   (in `check:fast` and the required `check`) fails until they have, while the editor is off.

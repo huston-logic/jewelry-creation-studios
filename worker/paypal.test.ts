@@ -112,7 +112,7 @@ class FakeCalendar implements CalendarClient {
   }
 }
 
-type Email = { key: string; to: string; subject: string; text: string };
+type Email = { key: string; from: string; to: string; replyTo: string; subject: string; text: string };
 let clock = START;
 let paypal = new FakePayPal(() => clock);
 let sheet = new FakeSheet("webhook-test-secret", TABS);
@@ -144,8 +144,8 @@ beforeEach(() => {
     if (url === "https://api.resend.com/emails") {
       if (resendDown) return ok({}, 500);
       const key = (init.headers as Record<string, string>)["idempotency-key"] ?? "";
-      const body = JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string };
-      if (!emails.some((email) => email.key === key)) emails.push({ key, to: body.to[0] ?? "", subject: body.subject, text: body.text });
+      const body = JSON.parse(String(init.body)) as { from: string; to: string[]; reply_to?: string; subject: string; text: string };
+      if (!emails.some((email) => email.key === key)) emails.push({ key, from: body.from, to: body.to[0] ?? "", replyTo: body.reply_to ?? "", subject: body.subject, text: body.text });
       return ok({ id: "email" });
     }
     throw new Error(`Unexpected fetch: ${url}`);
@@ -372,6 +372,20 @@ describe("a gift card paid with PayPal", () => {
     await runTimer(w);
     assert.equal(sheet.rows("Gift cards").length, 1);
     assert.equal(sheet.rows("PayPal orders")[0]?.[3], "done");
+  });
+
+  test("the note about a stuck payment is sent From the address the site may send for, and goes to the owner's own", async () => {
+    const w = worker({ ...SITE, contact: { ...SITE.contact, sendFromEmail: "website@sending.example" } });
+    await buyCard(w);
+    paypal.approve();
+    paypal.next = ["pending"];
+    await confirmCard(w);
+    clock += 25 * 60 * MINUTE;
+    await runTimer(w);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0]?.from ?? "", /<website@sending\.example>$/);
+    assert.equal(emails[0]?.to, "hello@example.test");
+    assert.equal(emails[0]?.replyTo, "hello@example.test");
   });
 
   test("a row that could not be saved is tried again, because it is the certificate's account", async () => {

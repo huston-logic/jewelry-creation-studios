@@ -60,11 +60,8 @@ GitHub can turn any pull request red for no fault of its own. Dylan's site alrea
 on a new branch: `cp docs/proposals/ci.yml.proposed .github/workflows/ci.yml`, then `node .claude/hooks/selftest.mjs` (last line
 "All N passed"), commit, push, open the pull request. Until then a red accessibility job that says nothing but the time gets one re-run.
 
-**A question about the live site (found by the review of #30, not caused by it).** The "payment stuck" alert (`worker/payments/finish.ts`,
-line 37) is sent From `contact.siteEmail`, christian@choiceji.com. Every other email here is sent From `contact.sendFromEmail`,
-hello@jewelrycreationstudios.com, the only domain the Resend key can send for (docs/SECRETS.md). If Resend refuses the other address, Christian
-is never told that a PayPal payment has been stuck for a day. Not checked against Resend. The fix is one line (`deps.config.fromEmail ?? siteEmail`
-in the From) and a test; it is a payments file, so it was left out of #30. Say the word and Claude opens it as its own pull request.
+**Done, with this change (29 December, your word):** the "payment stuck" alert is now sent From `contact.sendFromEmail`, like every other email here,
+so the email service will not refuse it. It still goes to christian@choiceji.com, once, when a PayPal payment is not finished after a day.
 
 **Before the editor is turned on here:** decide how the booking terms on `/book` and `/questions` stay equal to the emails. Today a developer who
 rewords them on a page is stopped by a test; an owner would not be, and the next developer change would then fail until `src/content/terms.ts`
