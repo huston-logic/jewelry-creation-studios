@@ -24,10 +24,13 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 - **Live:** jewelrycreationstudios.com serves `main`: `/site-version.json` named commit 76fc821, built 2026-12-05 06:07 UTC (read
   2026-12-07). That day `/robots.txt` allowed every crawler and named the sitemap, and the sitemap listed 334 addresses (10 pages and
   324 designs), all on the bare https domain. A merge into `main` deploys through Workers Builds.
-- **Open:** #29, the last of the template port's four pull requests, and #30, which sits on top of it (both below). The first three
-  (#26, #28, #27) and Dependabot #24 and #25 were merged by Grant on 2026-12-27, 06:55 UTC and before. `main` (61bbb0f) is green on
-  GitHub, and its Workers Build succeeded. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on
-  the live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
+- **Open:** nothing but Dependabot #31 (a new Next.js among its six: compare the pages before merging). #29 and #30 are merged, `main` (d1b4a3c)
+  is green and its Workers Build succeeded: Edit mode through build 12, and a check that an owner's own change can never fail the
+  checks. All of it is off, and no page changed.
+- **On hold (Grant, 29 December 2026):** the port of the template's build 13 (its #156 to #168: asking for a change as a conversation, buttons,
+  the menu, Format, Build it for me). When he says so, a run takes the template from its #153 on, everything off, in a pull request Grant merges.
+- **From #29's text:** the website records Sheet had five sandbox orders on "PayPal orders preview" and no row on the live Submissions,
+  Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
 - **Google rating:** 4.9 and 90 reviews (Choice Jewelers'), on Home; update `src/content/google-rating.json`. Never in structured data.
 - **Tags:** GA4, Google Ads and Meta have no IDs, so none load; the privacy page says the site uses no outside analytics.
 - **Catalog:** 324 designs from Christian's export, each with its carat weight. The raw export stays in
@@ -47,21 +50,8 @@ runs, unchanged: `docs/history/STATUS-history.md`.
 
 In order. Every step here is an account, a secret, DNS, money or a decision, so it is yours.
 
-**Look at and merge #29, the last of four.** It holds Edit mode builds 11 and 12 and the rest, all switched off. This site is live, so it does
-not merge itself.
-1. On your Mac, in this repo's folder: `git fetch`, `git switch claude/port-4-build-12`, `npm ci`, `npm run check:prices` (it needs Christian's
-   export, which the cloud does not have), then `git switch main`.
-2. Open the preview, https://5675227b-jewelry-creation-studios.granthuston7.workers.dev, and compare it with jewelrycreationstudios.com: `/`,
-   `/questions`, `/workshop`, `/about`, `/book`, `/gift-certificates`, `/designs/51591`, `/cart`. They should look the same. On a phone, swipe
-   a design's photos: they now stop in the middle.
-3. On GitHub choose **Create a merge commit**. When `/site-version.json` on the live site names that merge, send one message through the contact
-   form, put one ring in the cart and open `/book` (no need to pay).
-
-**Then look at and merge #30** (the template's #149 to #155: no test may depend on this site's words or prices, a "busy owner" check
-that makes every change an owner could make and runs the checks on the result, and a change that is stopped loses nothing). The editor is
-still off here, so a visitor gets the same pages: 680 screenshots match `main`. It contains #29, so merge #29 first; #30 then shows only
-its own commits. Choose **Create a merge commit** again, and repeat step 3 above. The busy owner's page scans run in the `check` job
-here (8 min 40 s on GitHub), because the accessibility jobs have no room for them: see the next item.
+**After the merges of #29 and #30, if not done yet:** send one message through the contact form of the live site, put one ring in the cart and open
+`/book` (no need to pay). On your Mac run `npm run check:prices` once; the cloud does not have Christian's export.
 
 **One file for you to copy in: five accessibility jobs instead of three.** This site's browser tests have outgrown three jobs: on #30
 the first one took 14 min 17 s of its 15-minute limit, and the same tests took under 9 minutes on another run, so a slow machine at
@@ -104,7 +94,8 @@ says the same.
 
 Earlier lines were copied to their homes on 2026-12-07 and moved to `docs/history/STATUS-history.md`.
 
-- Jewelry Creation Studios has everything the template has, three of its four parts live and the last waiting for Grant; all of it is switched off and no page, price, booking or payment changes. One small fault is fixed: on a phone, a swiped photo could stop off-centre.
+- Jewelry Creation Studios has everything the template has, up to Edit mode build 12, live; all of it is switched off and no page, price, booking or payment changes. One small fault is fixed: on a phone, a swiped photo could stop off-centre.
+- The newest editor (build 13) waits for the jewelry site until Grant says so.
 - Suggestion for site-template: add `observability` to the `previews` block in `wrangler.jsonc`. Previews have no logging, which made
   the Dec 3 Sheet bug slow to find.
 

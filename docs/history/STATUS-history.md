@@ -892,3 +892,26 @@ Docs only, from a cloud session. Grant's facts from Dec 10 to 18 went into Curre
 | Commits | 1 |
 | Time in checks | about 3 minutes (`check`) |
 | Time waiting on CI | not waited |
+
+# Moved out of STATUS.md on 2026-12-29
+
+- **Open:** #29, the last of the template port's four pull requests, and #30, which sits on top of it (both below). The first three
+  (#26, #28, #27) and Dependabot #24 and #25 were merged by Grant on 2026-12-27, 06:55 UTC and before. `main` (61bbb0f) is green on
+  GitHub, and its Workers Build succeeded. The website records Sheet had five sandbox orders on "PayPal orders preview" and no row on
+  the live Submissions, Bookings, Gift cards or PayPal orders tabs (read 2026-12-07).
+
+**Look at and merge #29, the last of four.** It holds Edit mode builds 11 and 12 and the rest, all switched off. This site is live, so it does
+not merge itself.
+1. On your Mac, in this repo's folder: `git fetch`, `git switch claude/port-4-build-12`, `npm ci`, `npm run check:prices` (it needs Christian's
+   export, which the cloud does not have), then `git switch main`.
+2. Open the preview, https://5675227b-jewelry-creation-studios.granthuston7.workers.dev, and compare it with jewelrycreationstudios.com: `/`,
+   `/questions`, `/workshop`, `/about`, `/book`, `/gift-certificates`, `/designs/51591`, `/cart`. They should look the same. On a phone, swipe
+   a design's photos: they now stop in the middle.
+3. On GitHub choose **Create a merge commit**. When `/site-version.json` on the live site names that merge, send one message through the contact
+   form, put one ring in the cart and open `/book` (no need to pay).
+
+**Then look at and merge #30** (the template's #149 to #155: no test may depend on this site's words or prices, a "busy owner" check
+that makes every change an owner could make and runs the checks on the result, and a change that is stopped loses nothing). The editor is
+still off here, so a visitor gets the same pages: 680 screenshots match `main`. It contains #29, so merge #29 first; #30 then shows only
+its own commits. Choose **Create a merge commit** again, and repeat step 3 above. The busy owner's page scans run in the `check` job
+here (8 min 40 s on GitHub), because the accessibility jobs have no room for them: see the next item.
